@@ -246,8 +246,10 @@ Started on 23 December 2026, version 0.3.0 (20). Not finished.
 | Build 18 at rest | 0.24% | 82 MB |
 | Build 20, 32 minutes, sound in Chrome without the extension, windows hardly used | 2.5% | 80 MB, peak 85 MB |
 
-**Run:** the UI walk of all pages on a cloud Mac with build 19 passed. All 182 package tests pass on the MacBook Pro with build 20, `onlyTheVisibleIslandTakesClicks` in a run of its own: it failed while the settings window was not on the visible desktop, and passed there and on a cloud Mac. In the cleaner, a click-through on a cloud Mac with build 20 allowed a folder, scanned it, listed only the large file and asked before moving it.
+**Run:** the UI walk of all pages on a cloud Mac with build 19 passed. All 182 package tests pass on the MacBook Pro with build 20, `onlyTheVisibleIslandTakesClicks` in a run of its own: it failed while the settings window was not on the visible desktop, and passed there and on a cloud Mac. A click-through on a cloud Mac with the code of build 20 passed too: the cleaner moved a large file to the Trash after its question and left the small one, quiet hours turn on, the example notice shows, a download reports 40% beside the notch and then its arrival, and the focus timer starts.
 
 **Not measured:** build 20 in silence, music playback with the extension, several activities, the open island, the open system monitor, hours of use.
 
-**Untested:** the last click of a clean, quiet hours and the Downloads card. Their steps in the UI walk had mistakes, which are fixed but have not run.
+**Accessibility audit:** on the Notifications page, Apple's audit reports some text over the glass background as low in contrast, and the pop-up buttons as without an action. The pictures show dark text on a light background. A person should judge both with VoiceOver.
+
+**Untested:** a clean of real caches and downloads, downloads by real browsers, a notice held back during quiet hours by click, and VoiceOver.
