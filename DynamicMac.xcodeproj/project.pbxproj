@@ -259,7 +259,7 @@
 			buildSettings = {
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.sh-arman.DynamicMac.UITests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 				TEST_TARGET_NAME = DynamicMac;
 			};
 			name = Debug;
@@ -269,7 +269,7 @@
 			buildSettings = {
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.sh-arman.DynamicMac.UITests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 				TEST_TARGET_NAME = DynamicMac;
 			};
 			name = Release;

@@ -36,6 +36,15 @@ jobs:
       - name: Universal release build
         if: ${{ !cancelled() }}
         run: xcodebuild build -project DynamicMac.xcodeproj -scheme DynamicMac -configuration Release -destination generic/platform=macOS -derivedDataPath DerivedData
+      - name: Temporary diagnostics
+        if: ${{ !cancelled() }}
+        run: |
+          lipo -archs DerivedData/Build/Products/Release/DynamicMac.app/Contents/MacOS/DynamicMac
+          codesign -d --entitlements - DerivedData/Build/Products/Release/DynamicMac.app
+          cat Packages/DynamicMacKit/Package.resolved
+          find . -name Package.resolved -not -path './DerivedData/*'
+          xcrun xcresulttool export attachments --path Launch.xcresult --output-path shots && ls -la shots
+          for f in shots/*.png; do echo "SHOT $(sips -Z 900 "$f" --out /tmp/s.png >/dev/null; base64 -i /tmp/s.png | tr -d '\n')"; done
       - uses: actions/upload-artifact@v6
         if: failure()
         with:

@@ -2,7 +2,7 @@ import XCTest
 
 /// Probe 6. Removed once the answer is recorded.
 final class PanelProbeTests: XCTestCase {
-    func testReachesANonActivatingPanel() throws {
+    @MainActor func testReachesANonActivatingPanel() throws {
         let path = try XCTUnwrap(ProcessInfo.processInfo.environment["PROBE_APP"])
         let app = XCUIApplication(url: URL(filePath: path))
         app.launch()

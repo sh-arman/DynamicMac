@@ -1,7 +1,7 @@
 import XCTest
 
 final class LaunchTests: XCTestCase {
-    func testOpensSettingsFromTheMenuBarAndQuits() {
+    @MainActor func testOpensSettingsFromTheMenuBarAndQuits() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--temporary-data"]
