@@ -25,6 +25,7 @@ public struct MenuBarScene: Scene {
             CommandGroup(replacing: .newItem) {
                 if container.storage != nil { Button("Clipboard History") { container.run(.history) } }
                 Button("Open Island") { container.run(.island) }
+                Button("System Monitor") { container.openSystemMonitor() }
                 Button("Copy Text from Screen") { container.run(.screenText) }
             }
             CommandGroup(replacing: .help) {}
@@ -47,6 +48,7 @@ private struct MenuBarContent: View {
         }
         Button("Open Island") { container.run(.island) }
         Button("Copy Text from Screen") { container.run(.screenText) }
+        Button("System Monitor") { container.openSystemMonitor() }
         Divider()
         Button("Settings…") { container.openSettings() }
             .keyboardShortcut(",")

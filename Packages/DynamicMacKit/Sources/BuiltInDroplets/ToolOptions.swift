@@ -27,3 +27,42 @@ public struct BatteryOptions: View {
         Toggle("Warn at 20, 10 and 5 percent", isOn: $settings.warnsWhenLow)
     }
 }
+
+public struct SystemOptions: View {
+    private let droplet: SystemDroplet
+
+    public init(droplet: SystemDroplet) { self.droplet = droplet }
+
+    public var body: some View {
+        @Bindable var settings = droplet.settings
+        Section {
+            Picker("Look every", selection: $settings.interval) {
+                ForEach(SystemPreferences.intervals, id: \.self) { seconds in
+                    Text(seconds == 1 ? "Second" : "\(seconds) seconds").tag(seconds)
+                }
+            }
+            Picker("Graph on the card", selection: $settings.graph) { values }
+            Picker("Beside the notch", selection: $settings.besideNotch) {
+                Text("Nothing").tag(SystemPreferences.Value?.none)
+                ForEach(SystemPreferences.Value.allCases, id: \.self) { Text($0.title).tag(Optional($0)) }
+            }
+        } footer: {
+            Text("Looking more often uses more of the processor and battery.")
+        }
+        Section("Warn when") {
+            Toggle("The Mac is hot and slows down", isOn: $settings.warnsAboutHeat)
+            Toggle("Memory is running out", isOn: $settings.warnsAboutMemory)
+            Toggle("The processor has been over 90% for a minute", isOn: $settings.warnsAboutProcessor)
+            Toggle("The disk is almost full", isOn: $settings.warnsAboutSpace)
+            if settings.warnsAboutSpace {
+                Picker("Less free space than", selection: $settings.leastSpace) {
+                    ForEach(SystemPreferences.spaces, id: \.self) { Text("\($0) GB").tag($0) }
+                }
+            }
+        }
+    }
+
+    private var values: some View {
+        ForEach(SystemPreferences.Value.allCases, id: \.self) { Text($0.title).tag($0) }
+    }
+}

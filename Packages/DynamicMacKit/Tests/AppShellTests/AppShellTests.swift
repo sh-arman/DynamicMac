@@ -143,20 +143,64 @@ struct AppShellTests {
     }
 
     @Test func systemReadsRealNumbers() async throws {
-        let droplet = SystemDroplet()
+        let droplet = SystemDroplet(defaults: defaults)
         droplet.sample()
-        #expect(droplet.processor.isEmpty)
+        #expect(droplet.history.isEmpty)
         let memory = try #require(droplet.memory)
         #expect(memory.total == ProcessInfo.processInfo.physicalMemory)
         #expect((0.05...1).contains(memory.share))
         try await Task.sleep(for: .milliseconds(300))
         droplet.sample()
-        #expect((0...1).contains(try #require(droplet.processor.last)))
+        #expect((0...1).contains(try #require(droplet.current?.processor)))
+        #expect(SystemReadings.network() != nil)
+        let space = try #require(await SystemReadings.space())
+        #expect(space.available > 0 && space.available <= space.total)
         droplet.stop()
-        #expect(droplet.processor.isEmpty && droplet.memory == nil)
+        #expect(droplet.history.isEmpty && droplet.memory == nil)
         // The counter has started over.
-        let share = SystemDroplet.Ticks(busy: 4, idle: 5).share(since: .init(busy: .max, idle: 0))
+        let share = SystemReadings.Ticks(busy: 4, idle: 5).share(since: .init(busy: .max, idle: 0))
         #expect(share == 0.5)
+    }
+
+    @Test func speedsNeedACounterThatGrows() {
+        let old = SystemReadings.Traffic(incoming: 1000, outgoing: 500)
+        let new = SystemReadings.Traffic(incoming: 5000, outgoing: 500)
+        #expect(new.rate(since: old, seconds: 2) == SystemReadings.Rate(incoming: 2000, outgoing: 0))
+        #expect(old.rate(since: new, seconds: 2) == nil)
+        #expect(new.rate(since: old, seconds: 0) == nil)
+        #expect(SystemPreferences.Value.scaled([0, 50_000]) == [0, 0.5])
+        #expect(SystemPreferences.Value.scaled([200_000, 100_000]) == [1, 0.5])
+        #expect(SystemDroplet.speed(.nan) == "0 KB/s")
+        #expect(SystemDroplet.speed(.infinity) == "0 KB/s")
+    }
+
+    @Test func warnsOnceUntilThingsAreFineAgain() {
+        var notices = 0
+        let droplet = SystemDroplet(defaults: defaults) { _, _, _ in notices += 1 }
+        droplet.settings.warnsAboutProcessor = true
+        let minute = 60 / droplet.interval
+        for _ in 1..<minute { droplet.add(.init(processor: 0.95)) }
+        #expect(notices == 0)
+        for _ in 0..<minute { droplet.add(.init(processor: 0.95)) }
+        #expect(notices == 1)
+        droplet.add(.init(processor: 0.8))
+        for _ in 0..<minute { droplet.add(.init(processor: 0.95)) }
+        #expect(notices == 1)
+        droplet.add(.init(processor: 0.2))
+        for _ in 0..<minute { droplet.add(.init(processor: 0.95)) }
+        #expect(notices == 2)
+        for _ in 0..<SystemDroplet.capacity { droplet.add(.init()) }
+        #expect(droplet.history.count == SystemDroplet.capacity)
+    }
+
+    @Test func onlyTheChosenValueIsBesideTheNotch() {
+        let droplet = SystemDroplet(defaults: defaults)
+        droplet.add(.init(processor: 0.42, memory: 0.5))
+        #expect(droplet.status == nil)
+        droplet.settings.besideNotch = .processor
+        #expect(droplet.status?.text == "42%")
+        droplet.settings.besideNotch = .network
+        #expect(droplet.status == nil)
     }
 
     @Test func aFinishedSetupWithoutAnArrangementGetsTheNewOne() {

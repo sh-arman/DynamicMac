@@ -15,6 +15,7 @@ struct SettingsView: View {
         case fileTray = "File Tray"
         case capture = "Screenshots"
         case tools = "Timer and Battery"
+        case system = "System Monitor"
         case calendar = "Calendar"
         case mail = "Mail"
         case nowPlaying = "Now Playing"
@@ -31,7 +32,7 @@ struct SettingsView: View {
         static let groups: [(title: String, pages: [Page])] = [
             ("App", [.general, .appearance, .shortcuts]),
             ("Island", [.island, .layout]),
-            ("Content", [.clipboard, .fileTray, .capture, .tools]),
+            ("Content", [.clipboard, .fileTray, .capture, .tools, .system]),
             (
                 "Integrations",
                 [.calendar, .mail, .nowPlaying, .music, .spotify, .youTube, .youTubeMusic, .safari, .chrome]
@@ -52,6 +53,7 @@ struct SettingsView: View {
             case .fileTray: "tray.full.fill"
             case .capture: "text.viewfinder"
             case .tools: "timer"
+            case .system: "gauge.with.dots.needle.33percent"
             case .calendar: "calendar"
             case .mail: "envelope.fill"
             case .nowPlaying: "play.fill"
@@ -78,7 +80,7 @@ struct SettingsView: View {
             case .capture: .purple
             case .calendar, .music, .youTube, .youTubeMusic: .red
             case .spotify, .chrome: .green
-            case .privacy: .teal
+            case .privacy, .system: .teal
             }
         }
     }
@@ -163,6 +165,16 @@ struct SettingsView: View {
             }
             integration(container.tools.battery.info) {
                 Section { BatteryOptions(droplet: container.tools.battery) }
+            }
+        case .system:
+            let system = container.tools.system
+            integration(system.info) {
+                Section {
+                    LabeledContent("Graphs, disk, network, battery and heat") {
+                        Button("Open System Monitor") { container.openSystemMonitor() }
+                    }
+                }
+                SystemOptions(droplet: system)
             }
         case .capture:
             if let storage = container.storage {

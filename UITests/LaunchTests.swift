@@ -62,12 +62,18 @@ final class LaunchTests: XCTestCase {
         choose("Open Island", in: app)
         close(app)
 
+        choose("System Monitor", in: app)
+        XCTAssertTrue(app.windows["System Monitor"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 8)
+        capture("7 System Monitor")
+        app.windows["System Monitor"].buttons[XCUIIdentifierCloseWindow].click()
+
         choose("Settings…", in: app)
         let settings = app.windows["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         for page in [
             "General", "Appearance", "Shortcuts", "Island", "Clipboard", "File Tray", "Screenshots",
-            "Timer and Battery", "Calendar", "Mail",
+            "Timer and Battery", "System Monitor", "Calendar", "Mail",
             "Now Playing", "Apple Music", "Spotify", "YouTube", "YouTube Music", "Safari", "Google Chrome", "Privacy",
             "Storage",
             "About", "Layout",

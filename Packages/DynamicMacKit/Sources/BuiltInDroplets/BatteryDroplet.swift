@@ -11,6 +11,8 @@ struct BatteryState: Equatable {
     var isPluggedIn: Bool
     /// Until empty or full. `nil` while macOS is still working it out.
     var minutesLeft: Int?
+    /// What macOS says about its condition, such as "Good". Not every Mac tells.
+    var health: String?
 
     var symbol: String {
         if isPluggedIn { return "battery.100percent.bolt" }
@@ -42,7 +44,7 @@ struct BatteryState: Equatable {
             return BatteryState(
                 percent: capacity * 100 / maximum, isCharging: isCharging,
                 isPluggedIn: values[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue,
-                minutesLeft: minutes.flatMap { $0 > 0 ? $0 : nil })
+                minutesLeft: minutes.flatMap { $0 > 0 ? $0 : nil }, health: values[kIOPSBatteryHealthKey] as? String)
         }
         return nil
     }

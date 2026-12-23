@@ -43,6 +43,7 @@ public final class AppContainer {
     struct Tools {
         let timer: TimerDroplet
         let battery: BatteryDroplet
+        let system: SystemDroplet
     }
 
     struct Storage {
@@ -80,13 +81,18 @@ public final class AppContainer {
             timer: TimerDroplet(defaults: defaults) {
                 link.notice("Time is up", "bell.fill", .orange, for: .seconds(8), priority: .urgent)
             },
-            battery: BatteryDroplet(defaults: defaults) { link.notice($0, $1, $2) })
+            battery: BatteryDroplet(defaults: defaults) { link.notice($0, $1, $2) },
+            system: SystemDroplet(defaults: defaults) {
+                link.notice($0, $1, $2, for: .seconds(5))
+            } open: {
+                link.openSystemMonitor()
+            })
         self.tools = tools
         let apps = AppsDroplet(defaults: defaults)
         var droplets: [any Droplet] = [
             integrations.music,
             integrations.calendar,
-            SystemDroplet(),
+            tools.system,
             tools.timer,
             tools.battery,
             ActionDroplet(
@@ -146,6 +152,7 @@ public final class AppContainer {
         link.island = island
         if !registry.isArranged { island.arrange() }
         link.openSettings = { [weak self] in self?.openSettings() }
+        link.openSystemMonitor = { [weak self] in self?.openSystemMonitor() }
         link.captureScreenText = { [weak self] in self?.run(.screenText) }
         connectNotices()
     }
@@ -154,6 +161,7 @@ public final class AppContainer {
     private final class Link {
         weak var island: IslandManager?
         var openSettings: () -> Void = {}
+        var openSystemMonitor: () -> Void = {}
         var captureScreenText: () -> Void = {}
 
         func notice(
@@ -223,6 +231,7 @@ public final class AppContainer {
         island.reset()
         tools.timer.settings.reset()
         tools.battery.settings.reset()
+        tools.system.settings.reset()
         integrations.calendar.settings.reset()
         integrations.mail.settings.reset()
         integrations.music.settings.reset()
@@ -263,6 +272,13 @@ public final class AppContainer {
         }
     }
 
+    func openSystemMonitor() {
+        island.close()
+        windows.show("System Monitor", size: CGSize(width: 720, height: 640)) {
+            SystemMonitorView(container: self).styled(by: appearance)
+        }
+    }
+
     func showOnboarding() {
         windows.show("Welcome", size: CGSize(width: 600, height: 600)) {
             OnboardingView(container: self) { [weak self] in
@@ -278,6 +294,7 @@ public final class AppContainer {
         let menu = NSMenu()
         if storage != nil { menu.addItem(ActionItem.make("Clipboard History") { [weak self] in self?.run(.history) }) }
         menu.addItem(ActionItem.make("Open Island") { [weak self] in self?.run(.island) })
+        menu.addItem(ActionItem.make("System Monitor") { [weak self] in self?.openSystemMonitor() })
         menu.addItem(ActionItem.make("Settings…") { [weak self] in self?.openSettings() })
         return menu
     }

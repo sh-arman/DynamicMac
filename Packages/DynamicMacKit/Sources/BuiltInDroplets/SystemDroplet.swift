@@ -1,137 +1,302 @@
-import Darwin
+import CoreKit
 import DesignSystem
 import DropletKit
 import Foundation
 import Observation
 import SwiftUI
 
-/// Processor and memory use, from the public Mach calls that also work in the sandbox. There is no public call for
-/// the graphics processor or for temperatures, so they are left out.
+public typealias SystemSettings = PreferenceStore<SystemPreferences>
+
+public nonisolated struct SystemPreferences: Preferences {
+    /// What the graph of the card, or the place beside the notch, shows.
+    public enum Value: String, CaseIterable, Codable, Sendable {
+        case processor, memory, network
+
+        var title: String {
+            switch self {
+            case .processor: "Processor"
+            case .memory: "Memory"
+            case .network: "Network"
+            }
+        }
+    }
+
+    static let intervals = [1, 2, 3, 5, 10]
+    static let spaces = [5, 10, 20, 50]
+
+    /// Seconds between two looks.
+    var interval = 3
+    var graph = Value.processor
+    /// `nil` shows nothing beside the notch.
+    var besideNotch: Value?
+    var warnsAboutHeat = true
+    var warnsAboutMemory = true
+    var warnsAboutSpace = true
+    /// In gigabytes.
+    var leastSpace = 10
+    var warnsAboutProcessor = false
+
+    public init() {}
+
+    public enum CodingKeys: String, CodingKey, CaseIterable {
+        case interval = "systemInterval"
+        case graph = "systemGraph"
+        case besideNotch = "systemBesideNotch"
+        case warnsAboutHeat = "systemWarnsHeat"
+        case warnsAboutMemory = "systemWarnsMemory"
+        case warnsAboutSpace = "systemWarnsSpace"
+        case leastSpace = "systemLeastSpace"
+        case warnsAboutProcessor = "systemWarnsProcessor"
+    }
+}
+
+/// Watches the Mac: processor, memory, disk, network and heat.
 @Observable
 public final class SystemDroplet: Droplet {
     public let info = DropletInfo(
         id: "system", name: "System", symbol: "gauge.with.dots.needle.33percent",
-        summary: "How busy the processor and the memory are.", placement: .widget, units: 3)
+        summary: "How busy the processor, memory, disk and network are.", placement: .widget, units: 3)
 
-    struct Memory: Equatable {
-        var used: UInt64
-        var total: UInt64
+    public let settings: SystemSettings
 
-        var share: Double { total > 0 ? Double(used) / Double(total) : 0 }
+    /// macOS only says when this changes. Until then all is well, as far as anyone knows.
+    enum Pressure: Equatable { case normal, warning, critical }
+
+    /// The values of one look. What macOS did not tell is `nil`.
+    struct Sample: Equatable {
+        var processor: Double?
+        var memory: Double?
+        var network: SystemReadings.Rate?
+        var disk: SystemReadings.Rate?
     }
 
-    /// Two minutes, with one value every three seconds.
-    static let capacity = 40
+    static let capacity = 200
+    /// How many of them fit on the card.
+    static let shortCapacity = 40
 
-    /// From 0 to 1, the newest last.
-    private(set) var processor: [Double] = []
-    private(set) var memory: Memory?
-    @ObservationIgnored private var ticks: Ticks?
+    /// The newest last. Kept only while the app runs.
+    private(set) var history: [Sample] = []
+    private(set) var memory: SystemReadings.Memory?
+    private(set) var space: SystemReadings.Space?
+    private(set) var pressure = Pressure.normal
+    private(set) var heat = ProcessInfo.ThermalState.nominal
+    @ObservationIgnored private var last: Counters?
+    @ObservationIgnored private var alarms = Alarms()
     @ObservationIgnored private var task: Task<Void, Never>?
-    /// Every call of `mach_host_self` takes another reference to the port, so there is only one.
-    @ObservationIgnored private let host = mach_host_self()
+    @ObservationIgnored private var pressureSource: (any DispatchSourceMemoryPressure)?
+    @ObservationIgnored private var spaceCheckedAt = Date.distantPast
+    @ObservationIgnored private let onNotice: (_ title: String, _ symbol: String, _ tint: Color) -> Void
+    @ObservationIgnored private let open: () -> Void
 
-    public init() {}
+    private struct Counters {
+        var ticks: SystemReadings.Ticks?
+        var network: SystemReadings.Traffic?
+        var disk: SystemReadings.Traffic?
+        var date: ContinuousClock.Instant
+    }
+
+    public init(
+        defaults: UserDefaults,
+        onNotice: @escaping (_ title: String, _ symbol: String, _ tint: Color) -> Void = { _, _, _ in },
+        open: @escaping () -> Void = {}
+    ) {
+        settings = SystemSettings(defaults: defaults)
+        self.onNotice = onNotice
+        self.open = open
+    }
+
+    var current: Sample? { history.last }
+
+    public var status: CompactStatus? {
+        guard let value = settings.besideNotch, let current else { return nil }
+        switch value {
+        case .processor:
+            return current.processor.map { CompactStatus(symbol: "cpu", text: Self.percent($0), tint: .orange) }
+        case .memory:
+            return current.memory.map { CompactStatus(symbol: "memorychip", text: Self.percent($0), tint: .purple) }
+        case .network:
+            return current.network.map {
+                CompactStatus(symbol: "arrow.down", text: Self.speed($0.incoming), tint: .cyan)
+            }
+        }
+    }
 
     public func start() {
         guard task == nil else { return }
+        watchPressure()
         task = Task { [weak self] in
             while !Task.isCancelled {
                 self?.sample()
+                await self?.checkSpace()
                 // The first look has nothing to compare with, so the second one comes sooner.
-                let pause: Duration = self?.processor.isEmpty == true ? .milliseconds(500) : .seconds(3)
-                try? await Task.sleep(for: pause, tolerance: .milliseconds(500))
+                let pause: Duration = self?.history.isEmpty == true ? .milliseconds(500) : .seconds(self?.interval ?? 3)
+                try? await Task.sleep(for: pause, tolerance: pause / 6)
             }
         }
     }
 
     public func stop() {
         task?.cancel()
-        (task, ticks, memory, processor) = (nil, nil, nil, [])
+        pressureSource?.cancel()
+        (task, pressureSource, last, memory, space) = (nil, nil, nil, nil, nil)
+        (history, pressure, spaceCheckedAt) = ([], .normal, .distantPast)
+        alarms = Alarms()
     }
 
     public func setAwake(_ isAwake: Bool) { if isAwake { start() } else { stop() } }
 
-    public func makeView() -> AnyView { AnyView(SystemWidget(info: info, droplet: self)) }
+    public func makeView() -> AnyView { AnyView(SystemWidget(info: info, droplet: self, open: open)) }
+
+    var interval: Int { max(settings.interval, 1) }
+
+    private func watchPressure() {
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: .all, queue: .main)
+        source.setEventHandler { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, let event = self.pressureSource?.data else { return }
+                self.pressure = event.contains(.critical) ? .critical : event.contains(.warning) ? .warning : .normal
+            }
+        }
+        source.activate()
+        pressureSource = source
+    }
 
     func sample() {
-        if let new = readTicks() {
-            if let share = ticks.flatMap({ new.share(since: $0) }) {
-                processor = Array((processor + [share]).suffix(Self.capacity))
-            }
-            ticks = new
+        let new = Counters(
+            ticks: SystemReadings.ticks(), network: SystemReadings.network(), disk: SystemReadings.disk(), date: .now)
+        let memory = SystemReadings.memory()
+        if memory != self.memory { self.memory = memory }
+        let heat = ProcessInfo.processInfo.thermalState
+        if heat != self.heat { self.heat = heat }
+        if let last {
+            let seconds = last.date.duration(to: new.date) / .seconds(1)
+            add(
+                Sample(
+                    processor: last.ticks.flatMap { new.ticks?.share(since: $0) }, memory: memory?.share,
+                    network: last.network.flatMap { new.network?.rate(since: $0, seconds: seconds) },
+                    disk: last.disk.flatMap { new.disk?.rate(since: $0, seconds: seconds) }))
         }
-        let current = readMemory()
-        if current != memory { memory = current }
+        last = new
     }
 
-    /// Time the processor has spent since the Mac started. The counters start over when they are full.
-    struct Ticks: Equatable {
-        var busy: UInt32
-        var idle: UInt32
+    func add(_ sample: Sample) {
+        history = Array((history + [sample]).suffix(Self.capacity))
+        warn()
+    }
 
-        func share(since old: Ticks) -> Double? {
-            let (busy, idle) = (Double(busy &- old.busy), Double(idle &- old.idle))
-            return busy + idle > 0 ? busy / (busy + idle) : nil
+    /// Space changes slowly, and asking for it is slow too.
+    private func checkSpace() async {
+        guard spaceCheckedAt.timeIntervalSinceNow < -60 else { return }
+        spaceCheckedAt = .now
+        let space = await SystemReadings.space()
+        guard task != nil else { return }
+        self.space = space
+    }
+
+    // MARK: Warnings
+
+    /// Each warning comes once, and again only after things were fine in between.
+    struct Alarms {
+        private var active: Set<String> = []
+
+        /// Whether to warn now.
+        mutating func update(_ name: String, isBad: Bool, isFine: Bool) -> Bool {
+            if isBad { return active.insert(name).inserted }
+            if isFine { active.remove(name) }
+            return false
         }
     }
 
-    private func readTicks() -> Ticks? {
-        var load = host_cpu_load_info()
-        var count = mach_msg_type_number_t(
-            MemoryLayout<host_cpu_load_info>.stride / MemoryLayout<integer_t>.stride)
-        let result = withUnsafeMutablePointer(to: &load) { pointer in
-            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                host_statistics(host, HOST_CPU_LOAD_INFO, $0, &count)
+    private func warn() {
+        if settings.warnsAboutHeat,
+            alarms.update("heat", isBad: heat == .serious || heat == .critical, isFine: heat == .nominal)
+        {
+            onNotice("This Mac is hot and slows down", "thermometer.high", .red)
+        }
+        if settings.warnsAboutMemory,
+            alarms.update("memory", isBad: pressure == .critical, isFine: pressure == .normal)
+        {
+            onNotice("Memory is running out", "memorychip", .red)
+        }
+        if settings.warnsAboutSpace, let space {
+            let least = Int64(settings.leastSpace) * 1_000_000_000
+            if alarms.update("space", isBad: space.available < least, isFine: space.available > least * 5 / 4) {
+                let left = space.available.formatted(.byteCount(style: .file))
+                onNotice("Only \(left) left on the disk", "internaldrive.fill", .orange)
             }
         }
-        guard result == KERN_SUCCESS else { return nil }
-        // User, system, idle and nice.
-        let (user, system, idle, nice) = load.cpu_ticks
-        return Ticks(busy: user &+ system &+ nice, idle: idle)
+        if settings.warnsAboutProcessor {
+            // Busy for a whole minute. A short peak is normal.
+            let count = max(60 / interval, 2)
+            let minute = history.suffix(count).compactMap(\.processor)
+            let isBad = minute.count == count && minute.allSatisfy { $0 > 0.9 }
+            if alarms.update("processor", isBad: isBad, isFine: (minute.last ?? 0) < 0.7) {
+                onNotice("The processor has been busy for a minute", "cpu", .orange)
+            }
+        }
     }
 
-    /// What apps use, what is wired and what is compressed, without files that macOS only keeps around.
-    private func readMemory() -> Memory? {
-        var statistics = vm_statistics64()
-        var count = mach_msg_type_number_t(
-            MemoryLayout<vm_statistics64>.stride / MemoryLayout<integer_t>.stride)
-        let result = withUnsafeMutablePointer(to: &statistics) { pointer in
-            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                host_statistics64(host, HOST_VM_INFO64, $0, &count)
-            }
+    // MARK: Text
+
+    static func percent(_ share: Double) -> String { "\(Int((share * 100).rounded()))%" }
+
+    /// "1.2 MB/s". Below a kilobyte nothing worth telling happens.
+    static func speed(_ bytes: Double) -> String {
+        guard bytes.isFinite, bytes >= 1000 else { return "0 KB/s" }
+        return Int64(min(bytes, 1e15)).formatted(.byteCount(style: .decimal)) + "/s"
+    }
+}
+
+extension SystemPreferences.Value {
+    var color: Color {
+        switch self {
+        case .processor: .orange
+        case .memory: .purple
+        case .network: .cyan
         }
-        var pageSize: vm_size_t = 0
-        guard result == KERN_SUCCESS, host_page_size(host, &pageSize) == KERN_SUCCESS else { return nil }
-        let apps =
-            UInt64(statistics.internal_page_count)
-            - min(
-                UInt64(statistics.purgeable_count), UInt64(statistics.internal_page_count))
-        let pages = apps + UInt64(statistics.wire_count) + UInt64(statistics.compressor_page_count)
-        let total = ProcessInfo.processInfo.physicalMemory
-        return Memory(used: min(pages * UInt64(pageSize), total), total: total)
+    }
+
+    /// From 0 to 1. A speed has no upper end, so its graph is measured against the fastest moment in it.
+    @MainActor func line(_ history: ArraySlice<SystemDroplet.Sample>) -> [Double] {
+        switch self {
+        case .processor: history.compactMap(\.processor)
+        case .memory: history.compactMap(\.memory)
+        case .network: Self.scaled(history.compactMap { $0.network.map { $0.incoming + $0.outgoing } })
+        }
+    }
+
+    static func scaled(_ values: [Double]) -> [Double] {
+        // Otherwise a few bytes in the background would look like a storm.
+        let top = max(values.max() ?? 0, 100_000)
+        return values.map { $0 / top }
     }
 }
 
 private struct SystemWidget: View {
     let info: DropletInfo
     let droplet: SystemDroplet
+    let open: () -> Void
 
     var body: some View {
-        let processor = droplet.processor.last
-        let memory = droplet.memory
+        let current = droplet.current
         VStack(alignment: .leading, spacing: Spacing.small) {
-            WidgetHeader(info: info)
+            WidgetHeader(info: info, open: ("Open System Monitor", open))
             HStack(spacing: Spacing.small) {
-                gauge(processor, symbol: "cpu", name: "CPU", color: .orange)
-                gauge(memory?.share, symbol: "memorychip", name: "Memory", color: .purple)
+                gauge(current?.processor, symbol: "cpu", name: "CPU", color: .orange)
+                gauge(droplet.memory?.share, symbol: "memorychip", name: "Memory", color: .purple)
             }
             HStack(spacing: Spacing.small) {
-                caption("\(ProcessInfo.processInfo.activeProcessorCount) cores")
-                caption(memory.map(Self.describe) ?? "")
+                if droplet.settings.graph == .network {
+                    caption("↓ " + (current?.network.map { SystemDroplet.speed($0.incoming) } ?? "–"))
+                    caption("↑ " + (current?.network.map { SystemDroplet.speed($0.outgoing) } ?? "–"))
+                } else {
+                    caption("\(ProcessInfo.processInfo.activeProcessorCount) cores")
+                    caption(droplet.memory.map(Self.describe) ?? "")
+                }
             }
-            // Until it has two minutes of values, the line starts with what there is.
-            Sparkline(droplet.processor, capacity: max(droplet.processor.count, 8), color: .orange)
+            let line = droplet.settings.graph.line(droplet.history.suffix(SystemDroplet.shortCapacity))
+            // Until it is full, the line starts with what there is.
+            Sparkline(line, capacity: max(line.count, 8), color: droplet.settings.graph.color)
                 .frame(maxHeight: .infinity)
         }
     }
@@ -154,7 +319,7 @@ private struct SystemWidget: View {
     }
 
     /// "9.9 / 16 GB"
-    private static func describe(_ memory: SystemDroplet.Memory) -> String {
+    private static func describe(_ memory: SystemReadings.Memory) -> String {
         let gigabyte = 1_073_741_824.0
         let used = (Double(memory.used) / gigabyte).formatted(.number.precision(.fractionLength(1)))
         return "\(used) / \(Int((Double(memory.total) / gigabyte).rounded())) GB"
