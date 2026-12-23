@@ -1,6 +1,6 @@
 import CoreKit
 
-public enum PersistenceError: UserFacingError, Equatable {
+public enum StorageError: UserFacingError, Equatable {
     /// The file was written by a newer app version, so opening it could lose data.
     case newerSchema
     case cannotOpen(reason: String)

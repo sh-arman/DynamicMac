@@ -12,12 +12,12 @@ public final class AppContainer {
 
     public let dataDirectory: URL
     public let loginItem: LoginItemModel
-    public let database: Result<AppDatabase, PersistenceError>
+    public let database: Result<AppDatabase, StorageError>
 
     public init(dataDirectory: URL, loginItem: any LoginItem) {
         self.dataDirectory = dataDirectory
         self.loginItem = LoginItemModel(service: loginItem)
-        do throws(PersistenceError) {
+        do throws(StorageError) {
             database = .success(try AppDatabase.open(in: dataDirectory))
         } catch {
             Log.app.error("Database unavailable: \(String(describing: error), privacy: .private)")

@@ -8,11 +8,11 @@ public struct AppDatabase: Sendable {
 
     let pool: DatabasePool
 
-    public static func open(in directory: URL) throws(PersistenceError) -> AppDatabase {
+    public static func open(in directory: URL) throws(StorageError) -> AppDatabase {
         try open(in: directory, migrator: Schema.migrator)
     }
 
-    static func open(in directory: URL, migrator: DatabaseMigrator) throws(PersistenceError) -> AppDatabase {
+    static func open(in directory: URL, migrator: DatabaseMigrator) throws(StorageError) -> AppDatabase {
         let pool: DatabasePool
         let applied: Set<String>
         let isSuperseded: Bool

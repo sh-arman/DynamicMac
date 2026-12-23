@@ -86,7 +86,7 @@ struct AppDatabaseTests {
         var broken = Schema.migrator
         broken.registerMigration("v2-broken") { try $0.execute(sql: "DELETE FROM clip; SELECT * FROM missing") }
 
-        #expect(throws: PersistenceError.self) { try AppDatabase.open(in: directory, migrator: broken) }
+        #expect(throws: StorageError.self) { try AppDatabase.open(in: directory, migrator: broken) }
 
         let count = try AppDatabase.open(in: directory).pool.read {
             try Int.fetchOne($0, sql: "SELECT count(*) FROM clip")
@@ -99,6 +99,6 @@ struct AppDatabaseTests {
         var newer = Schema.migrator
         newer.registerMigration("v99-future") { _ in }
         _ = try AppDatabase.open(in: directory, migrator: newer)
-        #expect(throws: PersistenceError.newerSchema) { try AppDatabase.open(in: directory) }
+        #expect(throws: StorageError.newerSchema) { try AppDatabase.open(in: directory) }
     }
 }
