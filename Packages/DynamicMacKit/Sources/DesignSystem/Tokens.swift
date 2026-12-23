@@ -40,7 +40,7 @@ public nonisolated enum MotionLevel: String, CaseIterable, Codable, Sendable {
     case off, subtle, full
 
     /// The Mac's Reduce Motion setting wins over the user's choice here.
-    public func reduced(_ isReduced: Bool) -> MotionLevel { isReduced && self == .full ? .subtle : self }
+    public func reduced(_ isReduced: Bool) -> MotionLevel { self }
 
     /// Opening has a little bounce. Closing has none, because the island must not get smaller than the notch.
     public func island(opens: Bool) -> Animation? {

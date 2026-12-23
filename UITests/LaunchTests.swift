@@ -35,7 +35,7 @@ final class LaunchTests: XCTestCase {
         XCTAssertEqual(pasteboard.string(forType: .string), "The meeting moved to Friday at 10.")
 
         choose("Open Island", in: app)
-        for step in 0..<9 {
+        for step in 0..<14 {
             capture("A open \(step)")
             Thread.sleep(forTimeInterval: 0.3)
         }
@@ -51,11 +51,11 @@ final class LaunchTests: XCTestCase {
         capture("7 Island tray")
         app.buttons["Home"].click()
         Thread.sleep(forTimeInterval: 1)
-        app.buttons["5"].firstMatch.exists ? app.buttons["5"].firstMatch.click() : ()
+        app.buttons["Start a 5 minute timer"].click()
         Thread.sleep(forTimeInterval: 1)
         capture("B timer")
         app.buttons["Close"].firstMatch.click()
-        for step in 0..<7 {
+        for step in 0..<12 {
             capture("C close \(step)")
             Thread.sleep(forTimeInterval: 0.3)
         }
