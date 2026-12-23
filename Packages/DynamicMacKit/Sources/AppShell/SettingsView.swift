@@ -14,6 +14,7 @@ struct SettingsView: View {
         case clipboard = "Clipboard"
         case fileTray = "File Tray"
         case notes = "Notes"
+        case calculator = "Calculator"
         case capture = "Screenshots"
         case tools = "Timer and Battery"
         case system = "System Monitor"
@@ -28,7 +29,7 @@ struct SettingsView: View {
         static let groups: [(title: String, pages: [Page])] = [
             ("App", [.general, .appearance, .shortcuts]),
             ("Island", [.island, .layout]),
-            ("Content", [.clipboard, .fileTray, .notes, .capture, .tools, .system]),
+            ("Content", [.clipboard, .fileTray, .notes, .calculator, .capture, .tools, .system]),
             ("Integrations", [.calendar, .mail, .music, .youTube]),
             ("Trust", [.privacy, .storage, .about]),
         ]
@@ -45,6 +46,7 @@ struct SettingsView: View {
             case .clipboard: "doc.on.clipboard.fill"
             case .fileTray: "tray.full.fill"
             case .notes: "note.text"
+            case .calculator: "plus.forwardslash.minus"
             case .capture: "text.viewfinder"
             case .tools: "timer"
             case .system: "gauge.with.dots.needle.33percent"
@@ -64,7 +66,7 @@ struct SettingsView: View {
             case .appearance, .music: .pink
             case .shortcuts: .indigo
             case .island: .black
-            case .layout, .tools: .orange
+            case .layout, .tools, .calculator: .orange
             case .notes: .yellow
             case .clipboard, .fileTray, .mail: .blue
             case .capture: .purple
@@ -92,7 +94,9 @@ struct SettingsView: View {
                             .padding(.top, group.title == Page.groups[0].title ? 0 : Spacing.small)
                             .accessibilityAddTraits(.isHeader)
                         ForEach(group.pages) { item in
-                            SidebarRow(page: item, isSelected: item == page) {
+                            SidebarRow(
+                                title: item.rawValue, symbol: item.symbol, color: item.color, isSelected: item == page
+                            ) {
                                 container.settingsPage = item
                                 // The keyboard ring follows the selection instead of staying behind.
                                 if focusedPage != nil { focusedPage = item }
@@ -154,6 +158,7 @@ struct SettingsView: View {
             } else {
                 unavailable
             }
+        case .calculator: CalculatorPage(container: container, calculator: container.tools.calculator)
         case .tools:
             integration(container.tools.timer.info) {
                 Section { TimerOptions(droplet: container.tools.timer) }
@@ -166,7 +171,7 @@ struct SettingsView: View {
             integration(system.info) {
                 Section {
                     LabeledContent("Graphs, disk, network, battery and heat") {
-                        Button("Open System Monitor") { container.openSystemMonitor() }
+                        Button("Open System Monitor") { container.openMain(.system) }
                     }
                 }
                 SystemOptions(droplet: system)
@@ -220,8 +225,10 @@ struct SettingsView: View {
     }
 }
 
-private struct SidebarRow: View {
-    let page: SettingsView.Page
+struct SidebarRow: View {
+    let title: String
+    let symbol: String
+    let color: Color
     let isSelected: Bool
     let select: () -> Void
     @State private var isHovered = false
@@ -229,8 +236,8 @@ private struct SidebarRow: View {
     var body: some View {
         Button(action: select) {
             HStack(spacing: Spacing.small) {
-                SymbolTile(page.symbol, color: page.color)
-                Text(page.rawValue)
+                SymbolTile(symbol, color: color)
+                Text(title)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, Spacing.small)
@@ -239,7 +246,7 @@ private struct SidebarRow: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .accessibilityLabel(page.rawValue)
+        .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

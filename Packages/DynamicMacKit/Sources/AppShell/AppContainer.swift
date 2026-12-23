@@ -1,5 +1,6 @@
 import AppKit
 import BuiltInDroplets
+import CalculatorKit
 import CaptureKit
 import ClipboardKit
 import CoreKit
@@ -31,6 +32,8 @@ public final class AppContainer {
     let tools: Tools
     /// The page the settings window shows.
     var settingsPage = SettingsView.Page.general
+    /// What the main window shows.
+    var place = MainView.Place.calendar
     /// `nil` when the database could not be opened. Everything that does not store data still works.
     let storage: Storage?
     let problem: (any UserFacingError)?
@@ -46,6 +49,7 @@ public final class AppContainer {
         let timer: TimerDroplet
         let battery: BatteryDroplet
         let system: SystemDroplet
+        let calculator: Calculator
     }
 
     struct Storage {
@@ -60,6 +64,7 @@ public final class AppContainer {
 
     @ObservationIgnored private let windows = WindowPresenter()
     @ObservationIgnored private var activity: SystemActivity?
+    @ObservationIgnored private lazy var palette = CommandPalette(container: self)
     @ObservationIgnored private var textCapture: ScreenTextCapture?
 
     public init(
@@ -78,7 +83,11 @@ public final class AppContainer {
         let online = OnlineAccounts(defaults: defaults)
         let integrations = Integrations(
             online: online,
-            calendar: CalendarDroplet(defaults: defaults, online: online) { link.island?.show($0) },
+            calendar: CalendarDroplet(defaults: defaults, online: online) {
+                link.openMain(.calendar)
+            } present: {
+                link.island?.show($0)
+            },
             mail: MailDroplet(defaults: defaults, online: online) { link.island?.show($0) },
             music: MusicDroplet(defaults: defaults, closeIsland: { link.island?.close() }) { link.island?.show($0) })
         self.integrations = integrations
@@ -90,11 +99,12 @@ public final class AppContainer {
             system: SystemDroplet(defaults: defaults) {
                 link.notice($0, $1, $2, for: .seconds(5))
             } open: {
-                link.openSystemMonitor()
-            })
+                link.openMain(.system)
+            }, calculator: Calculator(defaults: defaults, pasteboard: pasteboard))
         self.tools = tools
         let apps = AppsDroplet(defaults: defaults)
         var droplets: [any Droplet] = [
+            CalculatorDroplet(calculator: tools.calculator),
             integrations.music,
             integrations.calendar,
             tools.system,
@@ -161,7 +171,7 @@ public final class AppContainer {
         link.island = island
         if !registry.isArranged { island.arrange() }
         link.openSettings = { [weak self] in self?.openSettings() }
-        link.openSystemMonitor = { [weak self] in self?.openSystemMonitor() }
+        link.openMain = { [weak self] in self?.openMain($0) }
         link.captureScreenText = { [weak self] in self?.run(.screenText) }
         connectNotices()
     }
@@ -170,7 +180,7 @@ public final class AppContainer {
     private final class Link {
         weak var island: IslandManager?
         var openSettings: () -> Void = {}
-        var openSystemMonitor: () -> Void = {}
+        var openMain: (MainView.Place) -> Void = { _ in }
         var captureScreenText: () -> Void = {}
 
         func notice(
@@ -241,6 +251,7 @@ public final class AppContainer {
         tools.timer.settings.reset()
         tools.battery.settings.reset()
         tools.system.settings.reset()
+        tools.calculator.resetSettings()
         integrations.calendar.settings.reset()
         integrations.mail.settings.reset()
         integrations.music.settings.reset()
@@ -253,6 +264,9 @@ public final class AppContainer {
 
     func run(_ command: AppCommand) {
         switch command {
+        case .palette: palette.toggle()
+        case .window: openMain()
+        case .newNote: writeNote()
         case .history: storage?.history.toggle()
         case .island: island.toggle()
         case .screenText: captureScreenText()
@@ -282,16 +296,34 @@ public final class AppContainer {
         }
     }
 
+    /// The island is closest. Where Notes is not part of it, the main window takes over.
     func writeNote() {
         storage?.notes.add()
-        island.open(page: "notes")
+        if droplets.enabledIDs.contains("notes") { island.open(page: "notes") } else { openMain(.notes) }
     }
 
-    func openSystemMonitor() {
-        island.close()
-        windows.show("System Monitor", size: CGSize(width: 720, height: 640)) {
-            SystemMonitorView(container: self).styled(by: appearance)
+    func writeNoteFromCopy() {
+        guard let notes = storage?.notes else { return }
+        guard notes.insertCopy(inNewNote: true) else {
+            return notice("There is no copied text to save", "doc.on.clipboard")
         }
+        openMain(.notes)
+    }
+
+    func openMain(_ place: MainView.Place? = nil) {
+        if let place { self.place = place }
+        island.close()
+        windows.show("DynamicMac", size: CGSize(width: 960, height: 660), isResizable: true) {
+            MainView(container: self).styled(by: appearance)
+        }
+    }
+
+    public func openMainWindow() { openMain() }
+
+    func addEvent() {
+        openMain(.calendar)
+        let calendar = integrations.calendar
+        if calendar.canWrite { calendar.addEvent() }
     }
 
     func showOnboarding() {
@@ -307,9 +339,10 @@ public final class AppContainer {
     /// The menu of the Dock icon.
     public func makeDockMenu() -> NSMenu {
         let menu = NSMenu()
+        menu.addItem(ActionItem.make("Open DynamicMac") { [weak self] in self?.openMain() })
+        menu.addItem(ActionItem.make("Command Search") { [weak self] in self?.run(.palette) })
         if storage != nil { menu.addItem(ActionItem.make("Clipboard History") { [weak self] in self?.run(.history) }) }
         menu.addItem(ActionItem.make("Open Island") { [weak self] in self?.run(.island) })
-        menu.addItem(ActionItem.make("System Monitor") { [weak self] in self?.openSystemMonitor() })
         menu.addItem(ActionItem.make("Settings…") { [weak self] in self?.openSettings() })
         return menu
     }

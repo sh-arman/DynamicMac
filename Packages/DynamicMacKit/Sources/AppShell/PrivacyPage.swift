@@ -25,7 +25,7 @@ struct PrivacyPage: View {
             } else {
                 fact(
                     "Online only for your mail and calendar",
-                    "It only asks \(online.formatted(.list(type: .and))) for what the island shows. Your copies, files and notes never leave this Mac.",
+                    "It only asks \(online.formatted(.list(type: .and))) for what DynamicMac shows. Your copies, files and notes never leave this Mac.",
                     "envelope.badge.shield.half.filled")
             }
             fact(
@@ -47,7 +47,7 @@ struct PrivacyPage: View {
             }
             reader(
                 container.integrations.calendar.info,
-                "Events are read from this Mac and the accounts you connect, for the island and its reminders. Never saved."
+                "Events are read from this Mac and the accounts you connect, for the island, the calendar window and reminders. An event changes only when you press Save or Delete."
             )
             reader(
                 container.integrations.mail.info,
@@ -62,6 +62,12 @@ struct PrivacyPage: View {
             } label: {
                 Text("Notes")
                 Text("What you write is saved on this Mac until you delete it.")
+            }
+            LabeledContent {
+                Button("Settings") { container.settingsPage = .calculator }
+            } label: {
+                Text("Calculator")
+                Text("Your last 50 results are saved on this Mac, unless you turn that off.")
             }
         } header: {
             Text("What DynamicMac reads and keeps")

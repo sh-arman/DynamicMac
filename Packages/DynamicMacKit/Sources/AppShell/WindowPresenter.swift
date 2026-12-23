@@ -6,16 +6,18 @@ import SwiftUI
 final class WindowPresenter {
     private var windows: [String: NSWindow] = [:]
 
-    func show(_ title: String, size: CGSize, @ViewBuilder content: () -> some View) {
-        let window = window(title, size: size, content: content)
+    func show(_ title: String, size: CGSize, isResizable: Bool = false, @ViewBuilder content: () -> some View) {
+        let window = window(title, size: size, isResizable: isResizable, content: content)
         // The plain `activate()` is only a request, and macOS can turn it down for a menu bar app at launch.
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
     }
 
-    func window(_ title: String, size: CGSize, @ViewBuilder content: () -> some View) -> NSWindow {
-        let window = windows[title] ?? makeWindow(title, size: size)
+    func window(
+        _ title: String, size: CGSize, isResizable: Bool = false, @ViewBuilder content: () -> some View
+    ) -> NSWindow {
+        let window = windows[title] ?? makeWindow(title, size: size, isResizable: isResizable)
         windows[title] = window
         if !(window.contentView is NSHostingView<AnyView>) {
             let host = NSHostingView(
@@ -42,12 +44,16 @@ final class WindowPresenter {
         windows[title] = nil
     }
 
-    private func makeWindow(_ title: String, size: CGSize) -> NSWindow {
+    private func makeWindow(_ title: String, size: CGSize, isResizable: Bool) -> NSWindow {
         let window = ContentWindow(
             contentRect: CGRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: true)
         window.title = title
         window.isReleasedWhenClosed = false
+        if isResizable {
+            window.styleMask.insert(.resizable)
+            window.contentMinSize = size
+        }
         // The content draws its own glass up to the edges.
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden

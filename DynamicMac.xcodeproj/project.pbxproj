@@ -235,7 +235,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Shows and controls what plays in Music, Spotify and YouTube, and shows unread mail from the Mail app. Nothing leaves this Mac.";
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Shows your next events in the island. Nothing leaves this Mac.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Shows your events, and adds, changes or deletes one only when you ask for it.";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.sh-arman.DynamicMac";
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -252,7 +252,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Shows and controls what plays in Music, Spotify and YouTube, and shows unread mail from the Mail app. Nothing leaves this Mac.";
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Shows your next events in the island. Nothing leaves this Mac.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Shows your events, and adds, changes or deletes one only when you ask for it.";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.sh-arman.DynamicMac";
 				PRODUCT_NAME = "$(TARGET_NAME)";

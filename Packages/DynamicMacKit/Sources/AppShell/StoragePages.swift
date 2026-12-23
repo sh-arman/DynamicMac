@@ -1,4 +1,5 @@
 import AppKit
+import CalculatorKit
 import DesignSystem
 import IslandKit
 import NotesKit
@@ -68,7 +69,9 @@ struct NotesPage: View {
             LabeledContent("Saved notes") { Text(notes.notes.count, format: .number) }
             DeleteNotesButton(notes: notes)
         } footer: {
-            Text("Notes are saved as you type, only on this Mac. They are not encrypted, so don't keep passwords here.")
+            Text(
+                "Write #word to tag a note. Notes are saved as you type, only on this Mac. They are not encrypted, so don't keep passwords here."
+            )
         }
     }
 }
@@ -86,6 +89,42 @@ private struct DeleteNotesButton: View {
             } message: {
                 Text("Pinned notes are deleted too. This cannot be undone.")
             }
+    }
+}
+
+struct CalculatorPage: View {
+    let container: AppContainer
+    let calculator: Calculator
+
+    var body: some View {
+        @Bindable var settings = calculator.settings
+        Section {
+            Toggle(
+                "Show the calculator in the island",
+                isOn: Binding {
+                    container.droplets.enabledIDs.contains("calculator")
+                } set: {
+                    container.droplets.setEnabled($0, "calculator")
+                })
+            LabeledContent("Larger, in a window") { Button("Open Calculator") { container.openMain(.calculator) } }
+        }
+        Section {
+            Toggle("Scientific keys", isOn: $settings.isScientific)
+            Picker("Angles", selection: $settings.usesDegrees) {
+                Text("Degrees").tag(true)
+                Text("Radians").tag(false)
+            }
+            .pickerStyle(.segmented)
+        } footer: {
+            Text("You can also type a formula, such as 2 × (3 + sin 30), there or in the command search.")
+        }
+        Section {
+            Toggle("Keep the history after quitting", isOn: $settings.keepsHistory)
+                .onChange(of: settings.keepsHistory) { calculator.saveHistory() }
+            Button("Clear History", role: .destructive) { calculator.clearHistory() }.disabled(!calculator.hasHistory)
+        } footer: {
+            Text("The last 50 results, only on this Mac.")
+        }
     }
 }
 
@@ -120,6 +159,8 @@ struct StoragePage: View {
             EraseHistoryButton(clipboard: clipboard)
             ClearTrayButton(tray: storage.tray)
             DeleteNotesButton(notes: storage.notes)
+            Button("Clear Calculator History", role: .destructive) { container.tools.calculator.clearHistory() }
+                .disabled(!container.tools.calculator.hasHistory)
         } header: {
             Text("Delete")
         } footer: {

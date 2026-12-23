@@ -57,7 +57,7 @@ extension ConnectionStatus {
 
 extension Set {
     /// A switch that is on while `element` is not in the set.
-    @MainActor fileprivate static func isMissing(_ element: Element, from set: Binding<Set>) -> Binding<Bool> {
+    @MainActor static func isMissing(_ element: Element, from set: Binding<Set>) -> Binding<Bool> {
         Binding {
             !set.wrappedValue.contains(element)
         } set: {
@@ -392,17 +392,7 @@ public struct CalendarOptions: View {
         if !droplet.sources.isEmpty {
             Section("Which ones") {
                 ForEach(droplet.sources) { source in
-                    DisclosureGroup(source.name) {
-                        ForEach(source.calendars, id: \.id) { calendar in
-                            Toggle(isOn: Set.isMissing(calendar.id, from: $settings.hiddenCalendars)) {
-                                Label {
-                                    Text(calendar.name)
-                                } icon: {
-                                    Circle().fill(calendar.color).frame(width: 10, height: 10)
-                                }
-                            }
-                        }
-                    }
+                    DisclosureGroup(source.name) { CalendarToggles(droplet: droplet, source: source) }
                 }
             }
         }
@@ -426,6 +416,24 @@ public struct CalendarOptions: View {
             }
             if settings.reminderMinutes > 0 {
                 Toggle("Only about meetings", isOn: $settings.remindsOnlyMeetings)
+            }
+        }
+    }
+}
+
+struct CalendarToggles: View {
+    let droplet: CalendarDroplet
+    let source: CalendarDroplet.Source
+
+    var body: some View {
+        @Bindable var settings = droplet.settings
+        ForEach(source.calendars, id: \.id) { calendar in
+            Toggle(isOn: Set.isMissing(calendar.id, from: $settings.hiddenCalendars)) {
+                Label {
+                    Text(calendar.name)
+                } icon: {
+                    Circle().fill(calendar.color).frame(width: 10, height: 10)
+                }
             }
         }
     }

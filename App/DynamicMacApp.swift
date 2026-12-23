@@ -21,9 +21,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         container.start()
     }
 
-    /// Opening the app again leads to its settings, also when the menu bar icon is hidden.
+    /// Opening the app again leads to its main window, also when the menu bar icon is hidden.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        container.openSettings()
+        container.openMainWindow()
         return false
     }
 

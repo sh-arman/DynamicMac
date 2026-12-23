@@ -59,6 +59,11 @@ public final class TimerDroplet: Droplet {
     public func stop() { cancel() }
     public func makeView() -> AnyView { AnyView(TimerWidget(timer: self)) }
 
+    /// The lengths the user picked.
+    public var minutes: [Int] { settings.values.choices }
+    public var isActive: Bool { state != .idle }
+    public func begin(minutes: Int) { begin(TimeInterval(minutes * 60)) }
+
     func begin(_ seconds: TimeInterval) {
         total = seconds
         run(until: .now.addingTimeInterval(seconds))

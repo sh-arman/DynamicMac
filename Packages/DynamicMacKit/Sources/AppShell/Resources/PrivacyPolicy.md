@@ -6,7 +6,7 @@ DynamicMac works on your Mac. It has no account, no ads and no statistics, and i
 
 ## What it saves
 
-What you copy, if you turned on the clipboard history, together with the name of the app you copied from and the time. New screenshots, if you chose a folder for them. The text found in saved pictures. The files, texts and pictures you put in the tray. The notes you write. Your settings, with the addresses of the accounts you signed in to.
+What you copy, if you turned on the clipboard history, together with the name of the app you copied from and the time. New screenshots, if you chose a folder for them. The text found in saved pictures. The files, texts and pictures you put in the tray. The notes you write. The last 50 results of the calculator, unless you turn that off. Your settings, with the addresses of the accounts you signed in to.
 
 All of it is in the app's own folder in your user account. It is not encrypted by DynamicMac. FileVault protects it when your Mac is off.
 
@@ -28,7 +28,7 @@ Sign Out deletes the key from your Keychain, and also cancels it at Google. At M
 
 ## What it reads from other apps
 
-Only what you connect. From Mail: the sender, subject and date of the newest messages, the number of unread messages and the names of your accounts. From your calendars: the title, time, place, notes and link of coming events, to find the meeting link. From Music and Spotify: what plays. From Safari and Chrome: the addresses of your tabs, to find YouTube, and the player on YouTube pages.
+Only what you connect. From Mail: the sender, subject and date of the newest messages, the number of unread messages and the names of your accounts. From your calendars: the title, time, place, notes and link of events, to show them and to find the meeting link. The calendar window can also add, change and delete events in the calendars on this Mac, each time only after you press Save or confirm Delete. macOS then passes the change on to the service the calendar belongs to, such as iCloud. From Music and Spotify: what plays. From Safari and Chrome: the addresses of your tabs, to find YouTube, and the player on YouTube pages.
 
 When you use Copy Text from Screen, it reads one picture of the area you select and does not keep it.
 

@@ -109,6 +109,9 @@ enum Schema {
                     );
                     """)
         }
+        migrator.registerMigration("v4-note-folders") { db in
+            try db.execute(sql: "ALTER TABLE note ADD COLUMN folder TEXT NOT NULL DEFAULT ''")
+        }
         return migrator
     }
 }

@@ -4,13 +4,16 @@ import Observation
 import PlatformKit
 
 enum AppCommand: String, CaseIterable, Identifiable {
-    case history, island, screenText, pause
+    case palette, history, island, window, newNote, screenText, pause
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .palette: "Command search"
         case .history: "Clipboard history"
+        case .window: "Open the main window"
+        case .newNote: "New note"
         case .island: "Open the island"
         case .screenText: "Copy text from the screen"
         case .pause: "Pause or resume the clipboard"
@@ -19,10 +22,11 @@ enum AppCommand: String, CaseIterable, Identifiable {
 
     var defaultShortcut: Shortcut? {
         switch self {
+        case .palette: Shortcut(keyCode: kVK_ANSI_K, modifiers: controlKey | optionKey)
         case .history: Shortcut(keyCode: kVK_ANSI_V, modifiers: cmdKey | shiftKey)
         case .island: Shortcut(keyCode: kVK_ANSI_I, modifiers: controlKey | optionKey)
         case .screenText: Shortcut(keyCode: kVK_ANSI_T, modifiers: controlKey | optionKey)
-        case .pause: nil
+        case .window, .newNote, .pause: nil
         }
     }
 }

@@ -20,6 +20,8 @@ public nonisolated enum CalendarSpan: String, Codable, CaseIterable, Identifiabl
 public nonisolated struct CalendarPreferences: Preferences {
     var hiddenCalendars: Set<String> = []
     var span = CalendarSpan.day
+    /// What the calendar window shows.
+    public var boardSpan = BoardSpan.week
     var showsAllDay = false
     var showsOnlyMeetings = false
     /// 0 is no reminder.
@@ -32,6 +34,7 @@ public nonisolated struct CalendarPreferences: Preferences {
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case hiddenCalendars = "calendarHidden"
         case span = "calendarSpan"
+        case boardSpan = "calendarBoardSpan"
         case showsAllDay = "calendarAllDay"
         case showsOnlyMeetings = "calendarOnlyMeetings"
         case reminderMinutes = "calendarReminder"
@@ -58,6 +61,14 @@ public final class CalendarDroplet: Droplet {
         let isAllDay: Bool
         let color: Color
         let meeting: URL?
+        var place: String?
+        var notes: String?
+        var calendar: String?
+        /// How macOS finds the event again. Only events on this Mac have one.
+        var reference: String?
+        var isRepeating = false
+        /// Whether this app may change it. An event with guests is not one of them, as macOS would write to the guests.
+        var isEditable = false
     }
 
     struct Source: Identifiable {
@@ -83,19 +94,29 @@ public final class CalendarDroplet: Droplet {
     private(set) var events: [Event] = []
     /// Everything in the week or month on the card.
     private(set) var shown: [Event] = []
+    /// The days in the calendar window, while it is open, and everything in them.
+    private(set) var boardDays: DateInterval?
+    private(set) var board: [Event] = []
+    /// The event that is being written in the calendar window.
+    var draft: EventDraft?
     /// The day picked on the card. Without one it is today.
     private(set) var pickedDay: Date?
     private(set) var now = Date.now
-    @ObservationIgnored private var store: EKEventStore?
+    @ObservationIgnored private(set) var store: EKEventStore?
     @ObservationIgnored private var observer: (any NSObjectProtocol)?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var onlineTask: Task<Void, Never>?
     @ObservationIgnored private var isOn = false
     private(set) var loadedAt = Date.distantPast
     @ObservationIgnored private var reminded: Set<String> = []
+    @ObservationIgnored private let openWindow: () -> Void
     @ObservationIgnored private let present: (IslandNotice) -> Void
 
-    public init(defaults: UserDefaults, online: OnlineAccounts, present: @escaping (IslandNotice) -> Void) {
+    public init(
+        defaults: UserDefaults, online: OnlineAccounts, openWindow: @escaping () -> Void = {},
+        present: @escaping (IslandNotice) -> Void
+    ) {
+        self.openWindow = openWindow
         settings = CalendarSettings(defaults: defaults)
         self.online = online
         self.present = present
@@ -164,7 +185,7 @@ public final class CalendarDroplet: Droplet {
         (pages, problems) = ([], [:])
         (observer, task, store) = (nil, nil, nil)
         loadedAt = .distantPast
-        (events, shown, pickedDay) = ([], [], nil)
+        (events, shown, board, pickedDay, draft) = ([], [], [], nil, nil)
     }
 
     public func makeView() -> AnyView { AnyView(CalendarWidget(droplet: self)) }
@@ -174,7 +195,10 @@ public final class CalendarDroplet: Droplet {
         start()
     }
 
-    func open() {
+    func open() { openWindow() }
+
+    /// Opens the calendar app or page that the events come from.
+    func openSource() {
         if access != .granted, let account = connected.first {
             NSWorkspace.shared.open(account.calendarPage)
         } else {
@@ -230,6 +254,7 @@ public final class CalendarDroplet: Droplet {
     }
 
     func events(on day: Date) -> [Event] { Self.events(shown, on: day) }
+    func board(on day: Date) -> [Event] { Self.events(board, on: day) }
 
     static func events(_ events: [Event], on day: Date, calendar: Calendar = .current) -> [Event] {
         guard let range = calendar.dateInterval(of: .day, for: day) else { return [] }
@@ -268,7 +293,35 @@ public final class CalendarDroplet: Droplet {
         let next = Array(find(in: comingDays).filter { $0.end > now }.prefix(20))
         if events != next { events = next }
         loadShown()
+        loadBoard()
         remind()
+    }
+
+    /// Keeps the events of these days up to date, until the calendar window closes or shows others.
+    func look(at days: DateInterval?) {
+        guard days != boardDays else { return }
+        boardDays = days
+        loadBoard()
+        refreshOnline()
+    }
+
+    private func loadBoard() {
+        let found = boardDays.map { find(in: $0, all: true) } ?? []
+        if board != found { board = found }
+    }
+
+    /// Everything within a year that has these words. The online accounts are searched only in what is loaded.
+    func search(_ text: String) -> [Event] {
+        let words = text.split(whereSeparator: \.isWhitespace)
+        let calendar = Calendar.current
+        guard !words.isEmpty, let start = calendar.date(byAdding: .year, value: -1, to: now),
+            let end = calendar.date(byAdding: .year, value: 1, to: now)
+        else { return [] }
+        let found = Self.merged(findOnMac(from: start, to: end, all: true), onlineEvents(all: true) { _ in true })
+        return found.filter { event in
+            let content = [event.title, event.place, event.notes].compactMap(\.self).joined(separator: " ")
+            return words.allSatisfy { content.localizedStandardContains($0) }
+        }
     }
 
     private var comingDays: DateInterval {
@@ -286,19 +339,28 @@ public final class CalendarDroplet: Droplet {
     }
 
     private func loadShown() {
-        let found = shownDays.map(find) ?? []
+        let found = shownDays.map { find(in: $0) } ?? []
         if shown != found { shown = found }
     }
 
-    /// An event that is in the calendar of this Mac and also in an online account counts once.
-    private func find(in range: DateInterval) -> [Event] {
-        let online = pages.filter { $0.range == range && connected.contains($0.account) }.flatMap(\.events)
-            .filter { settings.showsAllDay || !$0.isAllDay }
-            .filter { !settings.showsOnlyMeetings || $0.meeting != nil }
-        let local = findOnMac(from: range.start, to: range.end)
+    /// The settings for the card leave some events out. `all` brings them back, for the calendar window.
+    private func find(in range: DateInterval, all: Bool = false) -> [Event] {
+        let online = onlineEvents(all: all) { $0 == range }
+        let local = findOnMac(from: range.start, to: range.end, all: all)
         return online.isEmpty ? local : Self.merged(local, online)
     }
 
+    private func onlineEvents(all: Bool, in isWanted: (DateInterval) -> Bool) -> [Event] {
+        var ids: Set<String> = []
+        return pages.filter { isWanted($0.range) && connected.contains($0.account) }.flatMap(\.events)
+            .filter { ids.insert($0.id).inserted && isShown($0, all: all) }
+    }
+
+    private func isShown(_ event: Event, all: Bool) -> Bool {
+        all || (settings.showsAllDay || !event.isAllDay) && (!settings.showsOnlyMeetings || event.meeting != nil)
+    }
+
+    /// An event that is in the calendar of this Mac and also in an online account counts once.
     static func merged(_ first: [Event], _ second: [Event]) -> [Event] {
         nonisolated struct Key: Hashable { let title: String, start: Date }
         let known = Set(first.map { Key(title: $0.title, start: $0.start) })
@@ -306,7 +368,7 @@ public final class CalendarDroplet: Droplet {
             .sorted { $0.start < $1.start }
     }
 
-    private func findOnMac(from start: Date, to end: Date) -> [Event] {
+    private func findOnMac(from start: Date, to end: Date, all: Bool = false) -> [Event] {
         guard let store else { return [] }
         let calendars = store.calendars(for: .event).filter {
             !settings.hiddenCalendars.contains($0.calendarIdentifier)
@@ -314,16 +376,10 @@ public final class CalendarDroplet: Droplet {
         // An empty list would mean every calendar.
         guard !calendars.isEmpty else { return [] }
         return store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: calendars))
-            .filter { $0.status != .canceled && (settings.showsAllDay || !$0.isAllDay) }
+            .filter { $0.status != .canceled }
             .sorted { $0.startDate < $1.startDate }
-            .map { event in
-                Event(
-                    id: "\(event.eventIdentifier ?? "")\(event.startDate.timeIntervalSince1970)",
-                    title: event.title ?? "Untitled", start: event.startDate, end: event.endDate,
-                    isAllDay: event.isAllDay, color: Color(cgColor: event.calendar.cgColor),
-                    meeting: MeetingLink.find(in: event.url, event.location, event.notes))
-            }
-            .filter { !settings.showsOnlyMeetings || $0.meeting != nil }
+            .map(Event.init)
+            .filter { isShown($0, all: all) }
     }
 
     // MARK: Google and Microsoft
@@ -347,7 +403,7 @@ public final class CalendarDroplet: Droplet {
     }
 
     private func loadOnline() async {
-        let ranges = [comingDays] + (shownDays.map { [$0] } ?? [])
+        let ranges = [comingDays] + [shownDays, boardDays].compactMap(\.self)
         for account in connected {
             for range in ranges {
                 let old = pages.first { $0.account == account && $0.range == range }
@@ -398,10 +454,21 @@ public final class CalendarDroplet: Droplet {
 }
 
 extension CalendarDroplet.Event {
+    init(_ event: EKEvent) {
+        self.init(
+            id: "\(event.eventIdentifier ?? "")\(event.startDate.timeIntervalSince1970)",
+            title: event.title ?? "Untitled", start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
+            color: Color(cgColor: event.calendar.cgColor),
+            meeting: MeetingLink.find(in: event.url, event.location, event.notes), place: event.location,
+            notes: event.notes, calendar: event.calendar.title, reference: event.eventIdentifier,
+            isRepeating: event.hasRecurrenceRules,
+            isEditable: event.calendar.allowsContentModifications && !event.hasAttendees)
+    }
+
     init(_ event: OnlineEvent, of account: OnlineAccount) {
         self.init(
             id: "\(account.id) \(event.id)", title: event.title, start: event.start, end: event.end,
-            isAllDay: event.isAllDay, color: account.provider.tint, meeting: event.meeting)
+            isAllDay: event.isAllDay, color: account.provider.tint, meeting: event.meeting, calendar: account.address)
     }
 }
 

@@ -3,6 +3,7 @@ import Carbon.HIToolbox
 import ClipboardKit
 import DesignSystem
 import DropletKit
+@preconcurrency import EventKit
 import IslandKit
 import Observation
 import PersistenceKit
@@ -58,7 +59,7 @@ struct AppShellTests {
     @Test func dockMenuItemsKeepTheirTargets() {
         defer { try? FileManager.default.removeItem(at: directory) }
         let menu = makeContainer().makeDockMenu()
-        #expect(menu.items.count == 4)
+        #expect(menu.items.count == 5)
         #expect(menu.items.allSatisfy { ($0.target as? NSObject)?.responds(to: $0.action) == true })
     }
 
@@ -774,5 +775,91 @@ struct AppShellTests {
         #expect(MotionLevel.off.reduced(true) == .off)
         #expect(MotionLevel.full.reduced(false) == .full)
         #expect(MotionLevel.off.island(opens: true) == nil)
+    }
+
+    @Test func overlappingEventsStandSideBySide() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let day = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 23)))
+        func event(_ id: String, _ from: Double, _ to: Double) -> (id: String, start: Date, end: Date) {
+            (id, day.addingTimeInterval(from * 3600), day.addingTimeInterval(to * 3600))
+        }
+        let places = TimelinePlace.places(
+            [event("late", 14, 14.1), event("a", 9, 11), event("b", 10, 12), event("c", 11, 12)], on: day,
+            calendar: calendar)
+        #expect(places.map(\.id) == ["a", "b", "c", "late"])
+        #expect(places.map(\.lane) == [0, 1, 0, 0] && places.map(\.lanes) == [2, 2, 2, 1])
+        // A short event keeps room for its title, and a long one stays inside its day.
+        #expect(places[3].bottom == 14.5)
+        let night = TimelinePlace.places([event("night", -2, 30)], on: day, calendar: calendar)
+        #expect(night.map(\.top) == [0] && night.map(\.bottom) == [24])
+        // The clock jumps from 2 to 3 on this day, and noon still stands at 12.
+        let spring = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 8)))
+        let noon = try #require(calendar.date(bySettingHour: 12, minute: 0, second: 0, of: spring))
+        let place = TimelinePlace.places(
+            [("noon", noon, noon.addingTimeInterval(3600))], on: spring, calendar: calendar)
+        #expect(place.first?.top == 12)
+        #expect(BoardSpan.agenda.days(around: day, calendar: calendar).count == BoardSpan.agendaDays)
+        #expect(calendar.component(.month, from: BoardSpan.month.turn(day, by: 1, calendar: calendar)) == 1)
+    }
+
+    /// Nothing here touches a calendar: the event is never saved.
+    @Test func aDraftChangesOnlyWhatTheUserChanged() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var draft = EventDraft(from: start)
+        #expect(!draft.isComplete)
+        draft.title = " Review "
+        draft.calendarID = "1"
+        draft.move(to: start.addingTimeInterval(7200))
+        #expect(draft.isComplete && draft.end == start.addingTimeInterval(10800))
+        let event = EKEvent(eventStore: EKEventStore())
+        (event.location, event.notes) = ("Room 4", "Old")
+        draft.place = "Room 4"
+        CalendarDroplet.fill(event, from: draft)
+        #expect(event.title == "Review" && event.location == "Room 4" && event.notes == nil)
+        #expect(event.startDate == draft.start && event.endDate == draft.end)
+        let droplet = CalendarDroplet(defaults: defaults, online: OnlineAccounts(defaults: defaults)) { _ in }
+        #expect(!droplet.canWrite)
+        #expect(throws: EventProblem.self) { try droplet.save(draft, laterToo: false) }
+    }
+
+    @Test func commandsAreFoundByTheStartOfTheirWords() {
+        func rank(_ query: String, _ title: String, _ words: String = "") -> Int? {
+            Command.rank(query, title: title, words: words)
+        }
+        #expect(rank("cal", "Calendar Settings") == 0)
+        #expect(rank("CÁL set", "Calendar Settings") == 0)
+        #expect(rank("open mon", "Open System Monitor") == 1)
+        #expect(rank("settings", "Calendar Settings") == 2)
+        #expect(rank("google", "Calendar Settings", "google outlook") == 3)
+        #expect(rank("endar", "Calendar Settings") == nil)
+        #expect(rank("calendar mail", "Calendar Settings") == nil)
+    }
+
+    @Test func theCommandSearchFindsPagesResultsAndNotes() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let container = makeContainer()
+        #expect(Set(container.commands.map(\.id)).count == container.commands.count)
+        #expect(!container.commands.contains { $0.title == "New Event" })
+        #expect(container.answers(to: "3*4").map(\.title) == ["= 12"])
+        #expect(container.answers(to: "calendar").isEmpty)
+        var ran: [String] = []
+        let model = PaletteModel { _ in
+            []
+        } close: {
+            ran.append("closed")
+        }
+        model.open(
+            ["Open Notes", "Notes Settings"].map { title in
+                Command(id: title, title: title, detail: "", symbol: "star") { ran.append(title) }
+            })
+        model.query = "notes"
+        #expect(model.found.map(\.title) == ["Notes Settings", "Open Notes"])
+        model.move(by: 5)
+        model.run()
+        #expect(ran == ["closed", "Open Notes"])
+        model.query = "nothing"
+        model.run()
+        #expect(ran.count == 2 && model.selection == 0)
     }
 }

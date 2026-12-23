@@ -18,22 +18,42 @@ public final class NotesDroplet: Droplet {
     public func makeView() -> AnyView { AnyView(NotesView(service: service)) }
 }
 
-private struct NotesView: View {
-    let service: NotesService
+/// All notes and one of them, in the island and in the main window.
+public struct NotesView: View {
+    private let service: NotesService
+    private let isWindow: Bool
+    @State private var isNamingFolder = false
+    @State private var folderName = ""
     @Environment(\.takeKeyboard) private var takeKeyboard
     @FocusState private var isWriting: Bool
 
-    var body: some View {
+    public init(service: NotesService, isWindow: Bool = false) {
+        self.service = service
+        self.isWindow = isWindow
+    }
+
+    public var body: some View {
+        @Bindable var service = service
         HStack(spacing: Spacing.small) {
             VStack(alignment: .leading, spacing: Spacing.snug) {
                 HStack(spacing: 0) {
-                    Text("Notes").font(.cardTitle).padding(.leading, Spacing.small)
+                    filter
                     Spacer(minLength: 0)
                     IconButton("New Note", symbol: "square.and.pencil", action: add)
                 }
+                if service.notes.count > 1 || !service.query.isEmpty {
+                    TextField("Search notes", text: $service.query)
+                        .textFieldStyle(.plain).font(.control)
+                        .padding(.horizontal, Spacing.small).frame(height: 24)
+                        .background(.primary.opacity(0.07), in: .capsule)
+                        .simultaneousGesture(TapGesture().onEnded { takeKeyboard() })
+                }
                 ScrollView {
+                    if service.found.isEmpty, !service.notes.isEmpty {
+                        Text("Nothing found").font(.detail).foregroundStyle(.secondary).padding(Spacing.small)
+                    }
                     LazyVStack(spacing: Spacing.hair) {
-                        ForEach(service.sorted) { note in
+                        ForEach(service.found) { note in
                             NoteRow(note: note, isSelected: note.id == service.selected?.id) {
                                 service.selectedID = note.id
                             }
@@ -43,7 +63,7 @@ private struct NotesView: View {
                 .scrollIndicators(.never)
             }
             .padding(Spacing.small)
-            .frame(width: 210)
+            .frame(width: isWindow ? 240 : 210)
             .cardSurface(radius: Radius.widget)
             Group {
                 if let note = service.selected {
@@ -62,6 +82,11 @@ private struct NotesView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .cardSurface(radius: Radius.widget)
         }
+        .alert("New Folder", isPresented: $isNamingFolder) {
+            TextField("Name", text: $folderName)
+            Button("Move Note") { if let note = service.selected { service.move(note.id, to: folderName) } }
+            Button("Cancel", role: .cancel) {}
+        }
         .onDisappear {
             service.finish()
             Task { await service.flush() }
@@ -79,6 +104,12 @@ private struct NotesView: View {
                 }
                 undo
                 Spacer(minLength: 0)
+                IconButton(
+                    service.isReading ? "Edit" : "Show Formatted", symbol: service.isReading ? "pencil" : "textformat",
+                    isSelected: service.isReading
+                ) { service.isReading.toggle() }
+                IconButton("Insert Copied Text", symbol: "doc.on.clipboard") { service.insertCopy() }
+                folderMenu(note)
                 IconButton(note.isPinned ? "Unpin Note" : "Pin Note", symbol: note.isPinned ? "pin.fill" : "pin") {
                     service.togglePin(note.id)
                 }
@@ -87,32 +118,102 @@ private struct NotesView: View {
                 IconButton("Delete Note", symbol: "trash") { service.delete(note) }
             }
             .frame(height: 24)
-            TextEditor(
-                text: Binding {
-                    note.body
-                } set: {
-                    service.write($0, in: note.id)
-                }
-            )
-            .font(.system(size: service.settings.size.points))
-            .scrollContentBackground(.hidden)
-            .focused($isWriting)
-            .overlay(alignment: .topLeading) {
-                if note.body.isEmpty {
-                    Text("Write a note…")
-                        .font(.system(size: service.settings.size.points))
-                        .foregroundStyle(.tertiary)
-                        // Where the text view starts its text.
-                        .padding(.leading, 5)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
+            if service.isReading {
+                MarkdownView(text: note.body, size: service.settings.size.points) { service.write($0, in: note.id) }
+                    .id(note.id)
+            } else {
+                writer(note)
             }
-            .accessibilityLabel("Note")
-            // Another note must not inherit the cursor and the undo steps of this one.
-            .id(note.id)
         }
         .padding(Spacing.medium)
+    }
+
+    private func writer(_ note: Note) -> some View {
+        TextEditor(
+            text: Binding {
+                note.body
+            } set: {
+                service.write($0, in: note.id)
+            }
+        )
+        .font(.system(size: service.settings.size.points))
+        .scrollContentBackground(.hidden)
+        .focused($isWriting)
+        .overlay(alignment: .topLeading) {
+            if note.body.isEmpty {
+                Text("Write a note…")
+                    .font(.system(size: service.settings.size.points))
+                    .foregroundStyle(.tertiary)
+                    // Where the text view starts its text.
+                    .padding(.leading, 5)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityLabel("Note")
+        // Another note must not inherit the cursor and the undo steps of this one.
+        .id(note.id)
+    }
+
+    private var filter: some View {
+        Menu {
+            Picker("Show", selection: Bindable(service).filter) {
+                Text("All Notes").tag(NoteFilter.all)
+                if !service.folders.isEmpty {
+                    Section("Folders") {
+                        ForEach(service.folders, id: \.self) { Text($0).tag(NoteFilter.folder($0)) }
+                    }
+                }
+                if !service.tags.isEmpty {
+                    Section("Tags") { ForEach(service.tags, id: \.self) { Text("#\($0)").tag(NoteFilter.tag($0)) } }
+                }
+            }
+            .pickerStyle(.inline).labelsHidden()
+        } label: {
+            Text(filterName).font(.cardTitle)
+        }
+        .menuStyle(.button).buttonStyle(.plain).fixedSize(horizontal: false, vertical: true)
+        .padding(.leading, Spacing.small)
+        .accessibilityLabel("Shown notes: \(filterName)")
+    }
+
+    private var filterName: String {
+        switch service.filter {
+        case .all: "Notes"
+        case .folder(let name): name
+        case .tag(let tag): "#\(tag)"
+        }
+    }
+
+    private func folderMenu(_ note: Note) -> some View {
+        Menu {
+            Picker(
+                "Folder",
+                selection: Binding {
+                    note.folder
+                } set: {
+                    service.move(note.id, to: $0)
+                }
+            ) {
+                Text("No Folder").tag("")
+                ForEach(service.folders, id: \.self) { Text($0).tag($0) }
+            }
+            .pickerStyle(.inline).labelsHidden()
+            // The island cannot show a window that asks for a name.
+            if isWindow {
+                Button("New Folder…") {
+                    folderName = ""
+                    isNamingFolder = true
+                }
+            }
+        } label: {
+            Image(systemName: note.folder.isEmpty ? "folder" : "folder.fill").font(.control)
+                .frame(width: 28, height: 24).contentShape(.rect)
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .foregroundStyle(.secondary)
+        .help(note.folder.isEmpty ? "Folder" : "Folder: \(note.folder)")
+        .accessibilityLabel(note.folder.isEmpty ? "Folder" : "Folder \(note.folder)")
     }
 
     @ViewBuilder private var undo: some View {
@@ -136,16 +237,11 @@ private struct NoteRow: View {
     let select: () -> Void
     @State private var isHovered = false
 
-    private var title: String {
-        note.body.split(whereSeparator: \.isNewline).first { !$0.allSatisfy(\.isWhitespace) }
-            .map { String($0.prefix(80)) } ?? "New note"
-    }
-
     var body: some View {
         Button(action: select) {
             HStack(spacing: Spacing.snug) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(.control).lineLimit(1)
+                    Text(note.title.isEmpty ? "New note" : note.title).font(.control).lineLimit(1)
                     Text(note.changedAt, format: .relative(presentation: .named)).font(.caption)
                         .foregroundStyle(.secondary).lineLimit(1)
                 }

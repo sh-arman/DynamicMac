@@ -50,6 +50,10 @@ final class LaunchTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         capture("7 Island notes")
         XCTAssertEqual(app.textViews.firstMatch.value as? String, "Buy milk and call Ada")
+        app.buttons["Calculator"].click()
+        for key in ["7", "Multiply", "6", "Equals"] { app.buttons[key].firstMatch.click() }
+        XCTAssertTrue(app.buttons["7×6 equals 42"].waitForExistence(timeout: 3))
+        capture("7 Island calculator")
         app.buttons["Edit Island"].click()
         Thread.sleep(forTimeInterval: 1)
         capture("7 Island editor")
@@ -68,17 +72,44 @@ final class LaunchTests: XCTestCase {
         choose("Open Island", in: app)
         close(app)
 
-        choose("System Monitor", in: app)
-        XCTAssertTrue(app.windows["System Monitor"].waitForExistence(timeout: 5))
+        choose("Open DynamicMac", in: app)
+        let main = app.windows["DynamicMac"]
+        XCTAssertTrue(main.waitForExistence(timeout: 5))
+        capture("7 Main calendar")
+        main.buttons["Notes"].click()
+        XCTAssertTrue(main.textViews.firstMatch.waitForExistence(timeout: 3))
+        main.buttons["New Note"].firstMatch.click()
+        app.typeText("# Trip\n- [ ] Pack **bags** #travel\n- [x] Book")
+        main.buttons["Show Formatted"].click()
+        XCTAssertTrue(main.buttons["To do: Pack **bags** #travel"].waitForExistence(timeout: 3))
+        capture("7 Main notes")
+        main.buttons["Calculator"].click()
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText("2(3+4)^2\r")
+        XCTAssertTrue(main.buttons["2(3+4)^2 equals 98"].waitForExistence(timeout: 3))
+        capture("7 Main calculator")
+        main.buttons["System Monitor"].click()
         Thread.sleep(forTimeInterval: 8)
-        capture("7 System Monitor")
-        app.windows["System Monitor"].buttons[XCUIIdentifierCloseWindow].click()
+        capture("7 Main system monitor")
+
+        main.buttons["Command Search"].click()
+        let commands = app.textFields.element(boundBy: 0)
+        XCTAssertTrue(commands.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        capture("7 Command search")
+        app.typeText("6*7")
+        XCTAssertTrue(app.buttons["= 42"].waitForExistence(timeout: 3))
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeText("trip\r")
+        XCTAssertTrue(main.buttons["Show Formatted"].waitForExistence(timeout: 3) || main.buttons["Edit"].exists)
+        main.buttons[XCUIIdentifierCloseWindow].click()
 
         choose("Settings…", in: app)
         let settings = app.windows["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         for page in [
-            "General", "Appearance", "Shortcuts", "Island", "Clipboard", "File Tray", "Notes", "Screenshots",
+            "General", "Appearance", "Shortcuts", "Island", "Clipboard", "File Tray", "Notes", "Calculator",
+            "Screenshots",
             "Timer and Battery", "System Monitor", "Calendar", "Mail",
             "Music", "YouTube", "Privacy",
             "Storage",

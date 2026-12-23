@@ -42,6 +42,8 @@ let package = Package(
             swiftSettings: mainActor
         ),
         .target(
+            name: "CalculatorKit", dependencies: ["CoreKit", "DesignSystem", "DropletKit"], swiftSettings: mainActor),
+        .target(
             name: "CaptureKit",
             dependencies: ["ClipboardKit", "CoreKit", "PersistenceKit", "PlatformKit"],
             swiftSettings: mainActor
@@ -51,8 +53,8 @@ let package = Package(
         .target(
             name: "AppShell",
             dependencies: [
-                "BuiltInDroplets", "CaptureKit", "ClipboardKit", "CoreKit", "DesignSystem", "DropletKit", "IslandKit",
-                "NotesKit", "PersistenceKit", "PlatformKit", "TrayKit",
+                "BuiltInDroplets", "CalculatorKit", "CaptureKit", "ClipboardKit", "CoreKit", "DesignSystem", "DropletKit",
+                "IslandKit", "NotesKit", "PersistenceKit", "PlatformKit", "TrayKit",
             ],
             resources: [.process("Resources")],
             swiftSettings: mainActor
@@ -69,6 +71,7 @@ let package = Package(
             swiftSettings: mainActor),
         .testTarget(
             name: "NotesKitTests", dependencies: ["CoreKit", "NotesKit", "PersistenceKit"], swiftSettings: mainActor),
+        .testTarget(name: "CalculatorKitTests", dependencies: ["CalculatorKit", "CoreKit"], swiftSettings: mainActor),
         .testTarget(
             name: "AppShellTests",
             dependencies: ["AppShell", "BuiltInDroplets", "ClipboardKit", "DesignSystem", "DropletKit", "IslandKit"],

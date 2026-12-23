@@ -3,7 +3,7 @@ import DesignSystem
 import DropletKit
 import SwiftUI
 
-private struct JoinButton: View {
+struct JoinButton: View {
     let meeting: URL
 
     var body: some View {
@@ -52,20 +52,7 @@ struct CalendarWidget: View {
                 if span == .day { dayView } else { DaysView(droplet: droplet) }
             } else {
                 today("Your next events and meetings") {}
-                HStack(spacing: Spacing.snug) {
-                    SignInButtons(online: droplet.online)
-                    Button(OnlineProvider.available.isEmpty ? "Connect" : "Mac") {
-                        if droplet.access == .denied {
-                            CalendarDroplet.openPrivacySettings()
-                        } else {
-                            Task { await droplet.requestAccess() }
-                        }
-                    }
-                    .help("The calendars on this Mac")
-                    .accessibilityLabel("Connect the calendars on this Mac")
-                }
-                .fixedSize()
-                .quietButton()
+                CalendarConnectButtons(droplet: droplet)
             }
         }
         // The next look starts at today again.
@@ -111,6 +98,28 @@ struct CalendarWidget: View {
             Spacer(minLength: 0)
         }
         .frame(maxHeight: .infinity)
+    }
+}
+
+/// One click for each kind of calendar.
+struct CalendarConnectButtons: View {
+    let droplet: CalendarDroplet
+
+    var body: some View {
+        HStack(spacing: Spacing.snug) {
+            SignInButtons(online: droplet.online)
+            Button(OnlineProvider.available.isEmpty ? "Connect" : "Mac") {
+                if droplet.access == .denied {
+                    CalendarDroplet.openPrivacySettings()
+                } else {
+                    Task { await droplet.requestAccess() }
+                }
+            }
+            .help("The calendars on this Mac")
+            .accessibilityLabel("Connect the calendars on this Mac")
+        }
+        .fixedSize()
+        .quietButton()
     }
 }
 

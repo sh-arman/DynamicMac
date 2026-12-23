@@ -101,4 +101,21 @@ struct AppDatabaseTests {
         _ = try AppDatabase.open(in: directory, migrator: newer)
         #expect(throws: StorageError.newerSchema) { try AppDatabase.open(in: directory) }
     }
+
+    @Test func notesFromBeforeFoldersStay() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let old = try DatabasePool(path: directory.appending(path: AppDatabase.fileName).path(percentEncoded: false))
+        try Schema.migrator.migrate(old, upTo: "v3-notes")
+        let id = UUID()
+        try await old.write {
+            try $0.execute(
+                sql: "INSERT INTO note (id, body, is_pinned, created_at, changed_at) VALUES (?, 'Sample', 1, 1, 2)",
+                arguments: [id.uuidString])
+        }
+        try old.close()
+        let store = NoteStore(database: try AppDatabase.open(in: directory))
+        let note = try #require(try await store.notes().first)
+        #expect(note.id == id && note.body == "Sample" && note.isPinned && note.folder.isEmpty)
+    }
 }
