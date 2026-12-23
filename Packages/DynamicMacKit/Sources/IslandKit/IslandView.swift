@@ -22,7 +22,8 @@ struct IslandView: View {
             .shadow(color: .black.opacity(phase == .compact ? 0 : 0.35), radius: 12, y: 6)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .environment(\.colorScheme, .dark)
-            .tint(.accentColor)
+            // The standard blue is too dark on this background.
+            .tint(Color(red: 0.42, green: 0.71, blue: 1))
     }
 
     @ViewBuilder private var content: some View {

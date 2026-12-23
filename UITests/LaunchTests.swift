@@ -48,7 +48,7 @@ final class LaunchTests: XCTestCase {
 
         choose("Settings…", in: app)
         for page in [
-            "General", "Island", "Clipboard", "Privacy", "Screenshots & Text", "Droplets", "Shortcuts", "About",
+            "General", "Island", "Clipboard", "Privacy", "Screenshots", "Droplets", "Shortcuts", "About",
         ] {
             let row = app.outlines.staticTexts[page].firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 5), page)

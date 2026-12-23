@@ -7,7 +7,7 @@ struct SettingsView: View {
         case island = "Island"
         case clipboard = "Clipboard"
         case privacy = "Privacy"
-        case capture = "Screenshots & Text"
+        case capture = "Screenshots"
         case droplets = "Droplets"
         case shortcuts = "Shortcuts"
         case about = "About"
@@ -36,7 +36,7 @@ struct SettingsView: View {
             List(Page.allCases, selection: $page) { page in
                 Label(page.rawValue, systemImage: page.symbol).tag(page)
             }
-            .navigationSplitViewColumnWidth(210)
+            .navigationSplitViewColumnWidth(min: 190, ideal: 200)
             .toolbar(removing: .sidebarToggle)
         } detail: {
             Form { content }

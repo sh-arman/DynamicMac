@@ -8,7 +8,8 @@ final class WindowPresenter {
     func show(_ title: String, size: CGSize, @ViewBuilder content: () -> some View) {
         let window = windows[title] ?? makeWindow(title, size: size, content: content())
         windows[title] = window
-        NSApp.activate()
+        // The plain `activate()` is only a request, and macOS can turn it down for a menu bar app at launch.
+        NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
     }

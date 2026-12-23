@@ -12,9 +12,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  package:
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
       - run: sw_vers && xcodebuild -version && swift --version
@@ -22,8 +22,13 @@ jobs:
         run: xcrun swift-format lint --strict --recursive App Packages/DynamicMacKit/Sources Packages/DynamicMacKit/Tests UITests
       - name: Unit and integration tests
         run: swift test --package-path Packages/DynamicMacKit
+
+  walkthrough:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
       - name: Temporary desktop for the screenshots
-        if: ${{ !cancelled() }}
         run: |
           defaults read com.apple.universalaccess reduceTransparency || true
           defaults write com.apple.universalaccess reduceTransparency -bool false || true
@@ -41,21 +46,59 @@ jobs:
           print("transparency reduced:", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
           EOF
           sleep 2
-      - name: Launch test
-        if: ${{ !cancelled() }}
+      - name: UI walk-through
         run: xcodebuild test -project DynamicMac.xcodeproj -scheme DynamicMac -destination platform=macOS -resultBundlePath Launch.xcresult
-      - name: Universal release build
-        if: ${{ !cancelled() }}
-        run: xcodebuild build -project DynamicMac.xcodeproj -scheme DynamicMac -configuration Release -destination generic/platform=macOS -derivedDataPath DerivedData
-      - name: Temporary diagnostics
+      - name: Temporary screenshots
         if: ${{ !cancelled() }}
         run: |
-          codesign -d --entitlements - DerivedData/Build/Products/Release/DynamicMac.app || true
-          [ -d Launch.xcresult ] || exit 0
           xcrun xcresulttool export attachments --path Launch.xcresult --output-path shots
           for f in shots/*.png; do sips -s format jpeg -s formatOptions 70 "$f" --out /tmp/s.jpg >/dev/null; echo "SHOT $(base64 -i /tmp/s.jpg | tr -d '\n')"; done
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
-          name: launch-test
+          name: walkthrough
           path: Launch.xcresult
+
+  release:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: Universal release build
+        run: xcodebuild build -project DynamicMac.xcodeproj -scheme DynamicMac -configuration Release -destination generic/platform=macOS -derivedDataPath DerivedData
+      - name: Check architectures and entitlements
+        run: |
+          app=DerivedData/Build/Products/Release/DynamicMac.app
+          lipo "$app/Contents/MacOS/DynamicMac" -verify_arch arm64 x86_64
+          codesign -d --entitlements - "$app" | tee entitlements.txt
+          grep -q com.apple.security.app-sandbox entitlements.txt
+          # A shipped app must not be open to debuggers, and this one promises to stay offline.
+          ! grep -E "get-task-allow|com.apple.security.network" entitlements.txt
+          ditto -c -k --keepParent "$app" DynamicMac.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: DynamicMac
+          path: DynamicMac.zip
+
+  older-macos:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: DynamicMac
+      - name: Start the app and keep it running
+        run: |
+          sw_vers
+          ditto -x -k DynamicMac.zip .
+          DynamicMac.app/Contents/MacOS/DynamicMac --temporary-data > app.log 2>&1 &
+          pid=$!
+          sleep 15
+          screencapture -x screen.png && sips -s format jpeg screen.png --out screen.jpg > /dev/null && echo "SHOT $(base64 -i screen.jpg | tr -d '\n')" || true
+          if ! kill -0 $pid; then cat app.log; cat ~/Library/Logs/DiagnosticReports/DynamicMac* || true; exit 1; fi
+          kill $pid
