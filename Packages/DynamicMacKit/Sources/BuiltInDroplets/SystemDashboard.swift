@@ -32,10 +32,10 @@ public struct SystemDashboard: View {
             .padding(Spacing.large)
         }
         .scrollIndicators(.never)
-        // Read only while this page is open.
-        .task { await droplet.watch() }
-        .task(id: droplet.interval) { await watchApps() }
-        .task {
+        // Read only while someone can see this page.
+        .whileVisible { await droplet.watch() }
+        .whileVisible(id: droplet.interval) { await watchApps() }
+        .whileVisible {
             while !Task.isCancelled {
                 battery = BatteryState.current()
                 try? await Task.sleep(for: .seconds(30))
@@ -67,7 +67,7 @@ public struct SystemDashboard: View {
             EmptyView()
         } content: {
             if let apps, !apps.isEmpty {
-                ForEach(apps.prefix(5)) { app in
+                ForEach(Self.listed(apps)) { app in
                     HStack(spacing: Spacing.small) {
                         Group { if let id = app.bundleID { AppIcon(bundleID: id) } }.frame(width: 18, height: 18)
                         Text(app.name).lineLimit(1)
@@ -136,10 +136,16 @@ public struct SystemDashboard: View {
         } content: {
             if let battery {
                 Row("Power", battery.isCharging ? "Charging" : battery.isPluggedIn ? "Plugged in" : "On battery")
+                if let minutes = battery.minutesLeft {
+                    Row(
+                        battery.isCharging ? "Full in" : "Lasts",
+                        Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow)))
+                }
                 Row("Condition", battery.health)
             } else {
                 Row("Power", "Power adapter")
             }
+            Row("Low Power Mode", ProcessInfo.processInfo.isLowPowerModeEnabled ? "On" : "Off")
         }
     }
 
@@ -157,16 +163,22 @@ public struct SystemDashboard: View {
     private func graph(_ values: [Double], _ color: Color) -> some View {
         Sparkline(values, capacity: max(values.count, SystemDroplet.shortCapacity), color: color).frame(height: 56)
             .overlay(alignment: .bottomLeading) {
-                Text("Last \(Self.span(of: values.count, every: droplet.interval))").font(.caption2)
-                    .foregroundStyle(.tertiary)
+                if values.count > 1 {
+                    Text("Last \(Self.text(for: droplet.span))").font(.caption2).foregroundStyle(.tertiary)
+                }
             }
     }
 
     // MARK: Text
 
-    static func span(of count: Int, every seconds: Int) -> String {
-        let total = count * seconds
-        return total < 120 ? "\(total) seconds" : "\(total / 60) minutes"
+    static func text(for seconds: TimeInterval) -> String {
+        seconds < 120 ? "\(Int(seconds.rounded())) seconds" : "\(Int(seconds / 60)) minutes"
+    }
+
+    /// The five busiest, and always this app, so that nobody has to wonder what it costs.
+    static func listed(_ apps: [SystemReadings.AppUse]) -> [SystemReadings.AppUse] {
+        let own = ProcessInfo.processInfo.processIdentifier
+        return apps.prefix(5) + apps.dropFirst(5).filter { $0.id == own }
     }
 
     private static func memory(_ bytes: UInt64) -> String {

@@ -63,6 +63,7 @@ struct MainView: View {
         .disabled(container.palette.isOpen)
         .overlay { if container.palette.isOpen { PaletteView(model: container.palette) } }
         .background { Pane(shape: .rect) }
+        .tracksVisibility()
     }
 
     private var page: some View {
@@ -161,7 +162,7 @@ private struct PageRouter: View {
         case .calendar: droplet(container.integrations.calendar) { CalendarBoard(droplet: $0) }
         case .mail:
             droplet(container.integrations.mail) {
-                $0.makeView().padding(Spacing.large).cardSurface(radius: Radius.widget)
+                MailBoard(droplet: $0) { container.navigation.showsOptions = true }
             }
         case .music:
             droplet(container.integrations.music) {

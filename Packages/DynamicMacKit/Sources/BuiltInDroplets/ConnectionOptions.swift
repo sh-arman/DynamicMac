@@ -107,7 +107,7 @@ public struct MusicOptions: View {
         } footer: {
             Text("When several play, Music comes first, then Spotify, Safari and Chrome.")
         }
-        .task { await droplet.watch(isWatched: true) }
+        .whileVisible { await droplet.watch(isWatched: true) }
         SourceSection(droplet: droplet, source: .music)
         SourceSection(droplet: droplet, source: .spotify)
     }
@@ -133,7 +133,7 @@ public struct YouTubeOptions: View {
             )
         }
         .onChange(of: settings.skippedSites) { Task { await droplet.refresh(isWatched: true) } }
-        .task { await droplet.watch(isWatched: true) }
+        .whileVisible { await droplet.watch(isWatched: true) }
         SourceSection(droplet: droplet, source: .chrome)
         if MusicDroplet.available.contains(.chrome), settings.sources.contains(.chrome),
             Automation.isInstalled(MediaSource.chrome.bundleID)
@@ -445,33 +445,39 @@ private struct OnlineAccountsSection: View {
     let state: (OnlineAccount) -> (checkedAt: Date?, problem: OnlineError?)
 
     var body: some View {
-        if !OnlineProvider.available.isEmpty || !online.connected.isEmpty {
-            Section {
-                ForEach(online.connected) { account in
-                    let state = self.state(account)
-                    OnlineAccountRow(
-                        online: online, account: account, checkedAt: state.checkedAt, problem: state.problem)
-                    Toggle(use, isOn: Set.isMissing(account.id, from: $hidden))
-                }
-                ForEach(OnlineProvider.available) { provider in
-                    LabeledContent {
+        Section {
+            ForEach(online.connected) { account in
+                let state = self.state(account)
+                OnlineAccountRow(
+                    online: online, account: account, checkedAt: state.checkedAt, problem: state.problem)
+                Toggle(use, isOn: Set.isMissing(account.id, from: $hidden))
+            }
+            ForEach(OnlineProvider.allCases) { provider in
+                let isAvailable = OnlineProvider.available.contains(provider)
+                LabeledContent {
+                    if isAvailable {
                         Button("Connect…") { Task { await online.signIn(to: provider) } }
                             .disabled(online.isSigningIn)
-                    } label: {
-                        Text(
-                            online.connected.contains { $0.provider == provider }
-                                ? "Another \(provider.name) account" : provider.name)
-                        Text("Mail and calendar. You sign in on \(provider.company)'s own page.")
+                    } else {
+                        Text("Not ready in this version")
                     }
+                } label: {
+                    Text(
+                        online.connected.contains { $0.provider == provider }
+                            ? "Another \(provider.name) account" : provider.name)
+                    Text(
+                        isAvailable
+                            ? "Mail and calendar. You sign in on \(provider.company)'s own page."
+                            : "DynamicMac is not registered with \(provider.company) yet.")
                 }
-                if let problem = online.problem { Text(problem).foregroundStyle(.orange) }
-            } header: {
-                Text("Gmail and Outlook")
-            } footer: {
-                Text(
-                    "DynamicMac asks Google and Microsoft, straight from this Mac, for the sender, subject and date of unread messages, and for the title, time, place and meeting link of events in your main calendar. It cannot read the text of a message or change anything. The key to each account is in your Keychain. DynamicMac never sees your password."
-                )
             }
+            if let problem = online.problem { Text(problem).foregroundStyle(.orange) }
+        } header: {
+            Text("Gmail and Outlook")
+        } footer: {
+            Text(
+                "DynamicMac asks Google and Microsoft, straight from this Mac, for the sender, subject, date and state of the newest messages, and for the title, time, place and meeting link of events in your main calendar. It cannot read the text of a message or change anything. The key to each account is in your Keychain. DynamicMac never sees your password."
+            )
         }
     }
 }

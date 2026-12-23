@@ -74,16 +74,16 @@ public final class OnlineAccounts {
         _ account: OnlineAccount, _ request: (OnlineClient, OnlineTokens) async throws -> Answer
     ) async throws -> Answer {
         let client = OnlineClient(provider: account.provider, load: load)
-        let token = try await token(for: account, client)
+        let answer: Answer
         do {
-            let answer = try await request(client, token)
-            guard connected.contains(account) else { throw OnlineError.cancelled }
-            return answer
+            answer = try await request(client, try await token(for: account, client))
         } catch OnlineError.refused(401) {
-            // The next request gets a new pass.
+            // The provider ended the pass early. One more try, with a new one.
             tokens[account.id] = nil
-            throw OnlineError.refused(401)
+            answer = try await request(client, try await token(for: account, client))
         }
+        guard connected.contains(account) else { throw OnlineError.cancelled }
+        return answer
     }
 
     /// The mail and the calendar may ask at the same time, but a key is only used once.

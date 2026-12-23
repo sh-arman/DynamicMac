@@ -419,7 +419,7 @@ struct ControlsGuide: View {
             step(3, "Allow JavaScript from Apple Events")
         }
         .fixedSize(horizontal: false, vertical: true)
-        .task { await droplet.watch(isWatched: true) }
+        .whileVisible { await droplet.watch(isWatched: true) }
     }
 
     /// The words are those of the menu, so they must never be shortened.
@@ -465,7 +465,7 @@ private struct MusicWidget: View {
                     .accessibilityHidden(true)
             }
         }
-        .task { await droplet.watch() }
+        .whileVisible { await droplet.watch() }
     }
 
     private func tall(_ track: MediaSource.Track, _ source: MediaSource) -> some View {

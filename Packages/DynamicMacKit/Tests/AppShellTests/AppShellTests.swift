@@ -207,6 +207,17 @@ struct AppShellTests {
         #expect(MusicDroplet.isDue(now - 1.9, after: 2, now: now))
     }
 
+    @Test func theBusiestAppsAlwaysNameThisOne() {
+        func use(_ id: pid_t) -> SystemReadings.AppUse {
+            SystemReadings.AppUse(id: id, name: "Sample", bundleID: nil, processor: 0, memory: 0)
+        }
+        let own = ProcessInfo.processInfo.processIdentifier
+        let others = (1...6).map { use(own + $0) }
+        #expect(SystemDashboard.listed(others + [use(own)]).map(\.id) == others.prefix(5).map(\.id) + [own])
+        #expect(SystemDashboard.listed([use(own)] + others).count == 5)
+        #expect(SystemDashboard.text(for: 90.4) == "90 seconds" && SystemDashboard.text(for: 600) == "10 minutes")
+    }
+
     @Test func speedsNeedACounterThatGrows() {
         let old = SystemReadings.Traffic(incoming: 1000, outgoing: 500)
         let new = SystemReadings.Traffic(incoming: 5000, outgoing: 500)
@@ -694,6 +705,41 @@ struct AppShellTests {
         #expect(mail.messages.isEmpty)
     }
 
+    @Test func theInboxPageFindsMessages() {
+        func message(_ id: String, _ subject: String, isUnread: Bool = true, isImportant: Bool = false)
+            -> MailDroplet.Message
+        {
+            MailDroplet.Message(
+                id: id, subject: subject, sender: "Ada <a@example.com>", date: .now, account: "Work",
+                isUnread: isUnread, isImportant: isImportant)
+        }
+        let all = [message("1", "Résumé", isImportant: true), message("2", "Lunch", isUnread: false)]
+        func ids(_ search: String = "", isUnread: Bool = false, isImportant: Bool = false) -> [String] {
+            MailDroplet.filtered(all, isUnread: isUnread, isImportant: isImportant, search: search).map(\.id)
+        }
+        #expect(ids() == ["1", "2"] && ids(isUnread: true) == ["1"] && ids(isImportant: true) == ["1"])
+        #expect(ids("resume ada") == ["1"] && ids("work") == ["1", "2"] && ids("nothing").isEmpty)
+        // Mail that was read already is not new, and not on the card.
+        var notices = 0
+        let mail = MailDroplet(defaults: defaults, online: OnlineAccounts(defaults: defaults)) { _ in notices += 1 }
+        mail.update(total: 0, found: [])
+        mail.update(total: 0, found: [all[1]])
+        #expect(notices == 0 && mail.messages.isEmpty)
+    }
+
+    @Test func anEndedPassIsRenewedAtOnce() async throws {
+        let vault = TestVault()
+        let online = OnlineAccounts(defaults: defaults, vault: vault) { _ in
+            (Data(#"{"access_token":"b","expires_in":3600}"#.utf8), 200)
+        }
+        try await online.add(Self.tokens(), from: .gmail)
+        let answer = try await online.ask(OnlineAccount(provider: .gmail, address: "a@example.com")) {
+            if $1.access == "a" { throw OnlineError.refused(401) }
+            return $1.access
+        }
+        #expect(answer == "b")
+    }
+
     @Test func signInFollowsTheStandard() throws {
         // The example in RFC 7636.
         #expect(
@@ -721,12 +767,16 @@ struct AppShellTests {
                 switch url.path() {
                 case "/token", "/common/oauth2/v2.0/token": #"{"access_token":"a","expires_in":3600}"#
                 case "/gmail/v1/users/me/labels/INBOX": #"{"messagesUnread":7}"#
-                case "/gmail/v1/users/me/messages": #"{"messages":[{"id":"g1"}]}"#
+                case "/gmail/v1/users/me/messages":
+                    url.query()?.contains("UNREAD") == true
+                        ? #"{"messages":[{"id":"g1"}]}"# : #"{"messages":[{"id":"g2"},{"id":"g1"}]}"#
+                case "/gmail/v1/users/me/messages/g2":
+                    #"{"id":"g2","internalDate":"1700000001000","payload":{"headers":[{"name":"From","value":"Bo"}]}}"#
                 case "/gmail/v1/users/me/messages/g1":
-                    #"{"id":"g1","internalDate":"1700000000000","payload":{"headers":[{"name":"From","value":"Ada <a@example.com>"},{"name":"Subject","value":"Hi"},{"name":"Message-Id","value":"<m1@example.com>"}]}}"#
+                    #"{"id":"g1","internalDate":"1700000000000","labelIds":["IMPORTANT"],"payload":{"headers":[{"name":"From","value":"Ada <a@example.com>"},{"name":"Subject","value":"Hi"},{"name":"Message-Id","value":"<m1@example.com>"}]}}"#
                 case "/v1.0/me/mailFolders/inbox": #"{"unreadItemCount":3}"#
                 case "/v1.0/me/mailFolders/inbox/messages":
-                    #"{"value":[{"id":"o1","subject":"Hi","from":{"emailAddress":{"name":"Ada"}},"receivedDateTime":"2023-11-14T22:13:20Z","internetMessageId":"<m1@example.com>","webLink":"https://outlook.live.com/x"}]}"#
+                    #"{"value":[{"id":"o2","isRead":true,"receivedDateTime":"2023-11-14T22:13:21Z"},{"id":"o1","isRead":false,"importance":"high","subject":"Hi","from":{"emailAddress":{"name":"Ada"}},"receivedDateTime":"2023-11-14T22:13:20Z","internetMessageId":"<m1@example.com>","webLink":"https://outlook.live.com/x"}]}"#
                 default: "{}"
                 }
             return (Data(answer.utf8), 200)
@@ -736,7 +786,9 @@ struct AppShellTests {
             let account = OnlineAccount(provider: provider, address: "a@example.com")
             let found = try await client.inbox(try await client.renew("key"), of: account, known: [])
             #expect(found.unread == unread)
-            let message = try #require(found.messages.first)
+            #expect(found.messages.map(\.isUnread) == [false, true])
+            let message = try #require(found.messages.last)
+            #expect(message.isImportant)
             #expect(message.id == "m1@example.com" && message.name == "Ada" && message.subject == "Hi")
             #expect(message.date == Date(timeIntervalSince1970: 1_700_000_000))
             #expect(message.url?.scheme == "https")

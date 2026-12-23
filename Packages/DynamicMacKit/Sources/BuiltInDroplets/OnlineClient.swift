@@ -288,7 +288,8 @@ nonisolated struct OnlineClient: Sendable {
 
     // MARK: Reading
 
-    /// The number of unread messages, and the newest ten. Messages in `known` are not asked for again.
+    /// The number of unread messages, the newest ones, and the newest unread ones. Messages in `known` are not asked
+    /// for again.
     func inbox(_ token: OnlineTokens, of account: OnlineAccount, known: [MailDroplet.Message]) async throws -> (
         unread: Int, messages: [MailDroplet.Message]
     ) {
@@ -314,23 +315,36 @@ nonisolated struct OnlineClient: Sendable {
             nonisolated struct Payload: Decodable { let headers: [Header]? }
             let id: String
             let internalDate: String
+            let labelIds: [String]?
             let payload: Payload?
         }
-        let unread = try await get(Self.gmail + "labels/INBOX?fields=messagesUnread", token, as: Label.self)
-        let list = try await get(
-            Self.gmail + "messages?labelIds=INBOX&labelIds=UNREAD&maxResults=10&fields=messages/id", token,
-            as: List.self)
+        func list(_ filter: String) async throws -> [String] {
+            try await get(
+                Self.gmail + "messages?labelIds=INBOX\(filter)&fields=messages/id", token, as: List.self
+            ).messages?.map(\.id) ?? []
+        }
+        let count = try await get(Self.gmail + "labels/INBOX?fields=messagesUnread", token, as: Label.self)
+        let unread = try await list("&labelIds=UNREAD&maxResults=25")
+        let latest = try await list("&maxResults=25")
+        // Of the 25 latest, every unread one is also among the 25 latest unread ones.
         var messages: [MailDroplet.Message] = []
-        for item in list.messages ?? [] {
-            let page = URL(string: "\(account.page)#inbox/\(item.id.formEncoded)")
-            if let old = known.first(where: { $0.page == page }) {
+        for id in latest + unread.prefix(10).filter({ !latest.contains($0) }) {
+            let page = URL(string: "\(account.page)#inbox/\(id.formEncoded)")
+            if var old = known.first(where: { $0.page == page }) {
+                old.isUnread = unread.contains(id)
                 messages.append(old)
                 continue
             }
-            let found = try await get(
-                Self.gmail + "messages/\(item.id.formEncoded)?format=metadata&metadataHeaders=From"
-                    + "&metadataHeaders=Subject&metadataHeaders=Message-ID&fields=id,internalDate,payload/headers",
-                token, as: Message.self)
+            let found: Message
+            do {
+                found = try await get(
+                    Self.gmail + "messages/\(id.formEncoded)?format=metadata&metadataHeaders=From"
+                        + "&metadataHeaders=Subject&metadataHeaders=Message-ID"
+                        + "&fields=id,internalDate,labelIds,payload/headers", token, as: Message.self)
+            } catch OnlineError.refused(404) {
+                // Deleted since the list was made.
+                continue
+            }
             func header(_ name: String) -> String? {
                 found.payload?.headers?.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.value
             }
@@ -339,9 +353,11 @@ nonisolated struct OnlineClient: Sendable {
                     id: Self.trimmed(header("Message-ID")) ?? found.id, subject: header("Subject") ?? "",
                     sender: header("From") ?? "",
                     date: Date(timeIntervalSince1970: (Double(found.internalDate) ?? 0) / 1000),
-                    account: account.address, page: page))
+                    account: account.address, page: page,
+                    isUnread: unread.contains(id),
+                    isImportant: found.labelIds?.contains("IMPORTANT") == true))
         }
-        return (unread.messagesUnread ?? messages.count, messages)
+        return (count.messagesUnread ?? unread.count, messages)
     }
 
     private func outlook(
@@ -360,21 +376,30 @@ nonisolated struct OnlineClient: Sendable {
                 let receivedDateTime: Date
                 let internetMessageId: String?
                 let webLink: String?
+                let isRead: Bool?
+                let importance: String?
             }
             let value: [Item]
         }
+        func list(_ filter: String) async throws -> [List.Item] {
+            try await get(
+                Self.graph + "/messages?$select=id,subject,from,receivedDateTime,internetMessageId,webLink,isRead,"
+                    + "importance&$orderby=receivedDateTime%20desc" + filter, token, as: List.self
+            ).value
+        }
         let folder = try await get(Self.graph + "?$select=unreadItemCount", token, as: Folder.self)
+        let latest = try await list("&$top=25")
         // Sorting by date needs the date in the filter too.
-        let filter = "receivedDateTime ge 1970-01-02T00:00:00Z and isRead eq false".formEncoded
-        let list = try await get(
-            Self.graph + "/messages?$select=id,subject,from,receivedDateTime,internetMessageId,webLink&$top=10"
-                + "&$orderby=receivedDateTime%20desc&$filter=" + filter, token, as: List.self)
-        let messages = list.value.map { item in
+        let unread = try await list(
+            "&$top=10&$filter=" + "receivedDateTime ge 1970-01-02T00:00:00Z and isRead eq false".formEncoded)
+        let items = latest + unread.filter { item in !latest.contains { $0.id == item.id } }
+        let messages = items.map { item in
             MailDroplet.Message(
                 id: Self.trimmed(item.internetMessageId) ?? item.id, subject: item.subject ?? "",
                 sender: item.from?.emailAddress?.name ?? item.from?.emailAddress?.address ?? "",
                 date: item.receivedDateTime, account: account.address,
-                page: item.webLink.flatMap(URL.init).flatMap { $0.scheme == "https" ? $0 : nil } ?? account.page)
+                page: item.webLink.flatMap(URL.init).flatMap { $0.scheme == "https" ? $0 : nil } ?? account.page,
+                isUnread: item.isRead != true, isImportant: item.importance == "high")
         }
         return (folder.unreadItemCount, messages)
     }

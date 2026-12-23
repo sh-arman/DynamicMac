@@ -68,6 +68,7 @@ public final class SystemDroplet: Droplet {
         var memory: Double?
         var network: SystemReadings.Rate?
         var disk: SystemReadings.Rate?
+        var date = Date.now
     }
 
     static let capacity = 200
@@ -108,6 +109,9 @@ public final class SystemDroplet: Droplet {
     }
 
     var current: Sample? { history.last }
+
+    /// How far back the graphs go. The pace changes, so counting the values would not tell.
+    var span: TimeInterval { history.last?.date.timeIntervalSince(history.first?.date ?? .now) ?? 0 }
 
     public var status: CompactStatus? {
         guard let value = settings.besideNotch, let current else { return nil }
@@ -321,7 +325,7 @@ private struct SystemWidget: View {
             Sparkline(line, capacity: max(line.count, 8), color: droplet.settings.graph.color)
                 .frame(maxHeight: .infinity)
         }
-        .task { await droplet.watch() }
+        .whileVisible { await droplet.watch() }
     }
 
     private func gauge(_ value: Double?, symbol: String, name: String, color: Color) -> some View {

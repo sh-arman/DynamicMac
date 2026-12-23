@@ -52,6 +52,9 @@ public final class MailDroplet: Droplet {
         let account: String
         /// The message on the provider's website.
         var page: URL?
+        var isUnread = true
+        /// What Gmail and the sender in Outlook call important, and what is flagged in the Mail app.
+        var isImportant = false
 
         /// Opens the message where it came from.
         var url: URL? {
@@ -74,6 +77,7 @@ public final class MailDroplet: Droplet {
         var unread = 0
         /// What the source said, before accounts were left out.
         var total = 0
+        /// Unread ones, and also the newest others as far as the source told.
         var messages: [Message] = []
         /// Everything seen before, or `nil` before the first look.
         var known: Set<String>?
@@ -102,6 +106,8 @@ public final class MailDroplet: Droplet {
     @ObservationIgnored private var readUntil = Date.distantPast
     /// How many cards are on the screen.
     @ObservationIgnored private var watchers = 0
+    /// How many inbox pages are on the screen. They also show what was read.
+    @ObservationIgnored private var readers = 0
     @ObservationIgnored private let present: (IslandNotice) -> Void
 
     public init(defaults: UserDefaults, online: OnlineAccounts, present: @escaping (IslandNotice) -> Void) {
@@ -138,9 +144,33 @@ public final class MailDroplet: Droplet {
 
     var unread: Int { shown.reduce(0) { $0 + $1.unread } }
 
-    var messages: [Message] {
+    /// The unread ones, for the card.
+    var messages: [Message] { Self.merged(shown).filter(\.isUnread) }
+
+    /// The newest messages of one source, or of all.
+    func latest(in source: String) -> [Message] {
+        Self.merged(sources.filter { [Self.everything, $0.id].contains(source) }.compactMap { inboxes[$0.id] })
+    }
+
+    /// A message that two sources have counts once.
+    private static func merged(_ inboxes: [Inbox]) -> [Message] {
         var seen: Set<String> = []
-        return shown.flatMap(\.messages).filter { seen.insert($0.id).inserted }.sorted { $0.date > $1.date }
+        return inboxes.flatMap(\.messages).filter { seen.insert($0.id).inserted }.sorted { $0.date > $1.date }
+    }
+
+    /// What the inbox page shows. Every word has to be in the sender, the subject or the account.
+    static func filtered(
+        _ messages: [Message], isUnread: Bool, isImportant: Bool, search: String
+    ) -> [Message] {
+        let words = search.split(separator: " ")
+        return messages.filter { message in
+            (!isUnread || message.isUnread) && (!isImportant || message.isImportant)
+                && words.allSatisfy { word in
+                    [message.sender, message.subject, message.account].contains {
+                        $0.localizedStandardContains(word)
+                    }
+                }
+        }
     }
 
     /// Whether at least one source on the card could be read.
@@ -209,10 +239,14 @@ public final class MailDroplet: Droplet {
         await refreshMailApp()
     }
 
-    /// Keeps the card current while it is on the screen.
-    func watch() async {
+    /// Keeps the card, or the page with all messages, current while it is on the screen.
+    func watch(isReader: Bool = false) async {
         watchers += 1
-        defer { watchers -= 1 }
+        if isReader { readers += 1 }
+        defer {
+            watchers -= 1
+            if isReader { readers -= 1 }
+        }
         await refresh(olderThan: 60)
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(60))
@@ -250,7 +284,7 @@ public final class MailDroplet: Droplet {
         }
         access = await Automation.access(to: Self.bundleID, asking: false)
         guard access == .granted else { return }
-        let result = await Automation.run(Self.script, in: Self.bundleID)?.items ?? []
+        let result = await Automation.run(readers > 0 ? Self.fullScript : Self.script, in: Self.bundleID)?.items ?? []
         // It may have been turned off while Mail was thinking.
         guard task != nil, settings.usesMailApp else { return }
         didFail = result.count != 3
@@ -295,13 +329,13 @@ public final class MailDroplet: Droplet {
         let known = inboxes.values.reduce(into: Set<String>()) { $0.formUnion($1.known ?? []) }
         // Mail counts all accounts together, so with a filter only the messages listed here count.
         inboxes[source] = Inbox(
-            unread: hidden.isEmpty ? total : visible.count, total: total, messages: visible,
-            known: (inboxes[source]?.known ?? []).union(found.map(\.id)), checkedAt: .now)
+            unread: hidden.isEmpty ? total : visible.count(where: \.isUnread), total: total, messages: visible,
+            known: Self.remembered(inboxes[source]?.known ?? [], found), checkedAt: .now)
         let new =
             isFirst
             ? []
             : visible.filter {
-                !known.contains($0.id)
+                $0.isUnread && !known.contains($0.id)
                     && !settings.mutedAccounts.contains(source == Self.mailApp ? $0.account : source)
             }
         guard let first = new.first else { return }
@@ -313,6 +347,11 @@ public final class MailDroplet: Droplet {
                         self.open(new.count == 1 ? first.url : nil)
                     })
             })
+    }
+
+    /// Grows with each message, so it starts over when it is long.
+    private static func remembered(_ known: Set<String>, _ found: [Message]) -> Set<String> {
+        (known.count < 2000 ? known : []).union(found.map(\.id))
     }
 
     /// Opens a message, or the inbox of what the card shows.
@@ -336,32 +375,40 @@ public final class MailDroplet: Droplet {
 
     private static func message(_ row: ScriptValue) -> Message? {
         let values = row.items
-        guard values.count == 5, let id = values[0].stringValue, !id.isEmpty else { return nil }
+        guard values.count == 7, let id = values[0].stringValue, !id.isEmpty else { return nil }
         return Message(
             id: id, subject: values[1].stringValue ?? "", sender: values[2].stringValue ?? "",
-            date: values[3].dateValue ?? .distantPast, account: values[4].stringValue ?? "")
+            date: values[3].dateValue ?? .distantPast, account: values[4].stringValue ?? "",
+            isUnread: !values[5].booleanValue, isImportant: values[6].booleanValue)
     }
 
+    private static let script = makeScript(withRead: false)
+    private static let fullScript = makeScript(withRead: true)
+
     /// Looks only at the newest messages, so a large inbox stays fast. Never reads the text of a message.
-    private static let script = """
+    private static func makeScript(withRead: Bool) -> String {
+        """
         set messageCount to count messages of inbox
         if messageCount > 25 then set messageCount to 25
         set foundMessages to {}
         if messageCount > 0 then
-            set {messageIDs, messageSubjects, messageSenders, messageDates, messageStates} to ¬
-                {message id, subject, sender, date received, read status} of messages 1 thru messageCount of inbox
+            set {messageIDs, messageSubjects, messageSenders, messageDates, messageStates, messageFlags} to ¬
+                {message id, subject, sender, date received, read status, flagged status} ¬
+                    of messages 1 thru messageCount of inbox
             repeat with i from 1 to messageCount
-                if not (item i of messageStates) then
+                if \(withRead) or not (item i of messageStates) then
                     set accountName to ""
                     try
                         set accountName to name of account of mailbox of message i of inbox
                     end try
                     set end of foundMessages to {item i of messageIDs, item i of messageSubjects, ¬
-                        item i of messageSenders, item i of messageDates, accountName}
-                    if (count foundMessages) is 10 then exit repeat
+                        item i of messageSenders, item i of messageDates, accountName, ¬
+                        item i of messageStates, item i of messageFlags}
+                    if (count foundMessages) is \(withRead ? 25 : 10) then exit repeat
                 end if
             end repeat
         end if
         return {unread count of inbox, name of every account, foundMessages}
         """
+    }
 }
