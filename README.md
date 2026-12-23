@@ -8,6 +8,8 @@ A native macOS app that turns the top of your screen into a small workspace. Eve
 - **File tray:** drop files on the island and drag them out later. Your files are never moved.
 - **Now playing:** Music, Spotify, and YouTube and YouTube Music in Safari and Chrome, with play, skip and seek.
 - **Calendar and mail:** your next events with a Join button and reminders, and unread mail, from the calendars and the Mail app of this Mac or straight from Gmail and Outlook.
+- **Main window:** the whole calendar by day, week, month or as a list, where you can add, change and delete events of this Mac. Notes with folders, tags, search and Markdown. A calculator that reads whole formulas. A system monitor.
+- **Command search:** finds every page, action and note from the keyboard, and works out formulas.
 - **Your layout:** drag features in, out and around the island, and add the apps you use most.
 - **Your look:** light, dark or Custom: glass, colors, cards, edges, shadows, corners and motion, with a live preview.
 
@@ -17,11 +19,12 @@ A native macOS app that turns the top of your screen into a small workspace. Eve
 
 | Keys | Action |
 | --- | --- |
+| ⌃⌥K | Command search |
 | ⇧⌘V | Clipboard history |
 | ⌃⌥I | Open the island |
 | ⌃⌥T | Copy text from the screen |
 
-Change them in Settings. If you hide the menu bar icon, open DynamicMac again from Applications to get to its settings.
+Change them in Settings. If you hide the menu bar icon, open DynamicMac again from Applications to get to its main window and settings.
 
 ## Privacy
 
@@ -35,7 +38,7 @@ Change them in Settings. If you hide the menu bar icon, open DynamicMac again fr
 | --- | --- | --- |
 | Accessibility | You turn on pasting right away | Pressing ⌘V for you |
 | Screen Recording | You copy text from the screen | Reading the area you select, once |
-| Calendar | You connect Calendar | Showing your next events and meeting links |
+| Calendar | You connect Calendar | Showing your events and meeting links, and adding, changing or deleting an event when you press Save or confirm Delete |
 | Automation | You connect Now Playing or Mail, for each app | Controlling Music, Spotify and YouTube pages, and reading the sender, subject and date of new mail |
 
 All of them are optional. Settings, Privacy shows which ones are allowed. The full [privacy policy](Packages/DynamicMacKit/Sources/AppShell/Resources/PrivacyPolicy.md) is in the app too.

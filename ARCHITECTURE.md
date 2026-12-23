@@ -9,11 +9,12 @@ A module imports only modules below it.
 | Module | Responsibility |
 | --- | --- |
 | `App` | Entry point only |
-| `AppShell` | Composition root, menu, settings, welcome screen, shortcuts |
+| `AppShell` | Composition root, menu, settings, welcome screen, shortcuts, main window, command search |
 | `CaptureKit` | Text recognition, screenshot folder, copying text from the screen |
 | `ClipboardKit` | Watching, privacy filter, history window, clipboard tab |
 | `TrayKit` | Drag in and out, previews, tray tab |
-| `NotesKit` | Notes tab, saving as the user types |
+| `NotesKit` | Notes in the tab and the window, Markdown, saving as the user types |
+| `CalculatorKit` | Formula parser, calculator in the tab and the window |
 | `BuiltInDroplets` | Timer, calendar and meetings, mail, now playing, apps, battery, stay awake |
 | `IslandKit` | Panel, notch geometry, states, displays |
 | `DropletKit` | Contract between a module and the island |

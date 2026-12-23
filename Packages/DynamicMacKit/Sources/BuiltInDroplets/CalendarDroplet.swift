@@ -263,7 +263,7 @@ public final class CalendarDroplet: Droplet {
     }
 
     /// The days on the card, always in whole weeks.
-    static func days(of span: CalendarSpan, around day: Date, calendar: Calendar = .current) -> [Date] {
+    nonisolated static func days(of span: CalendarSpan, around day: Date, calendar: Calendar = .current) -> [Date] {
         guard span != .day, let part = calendar.dateInterval(of: span == .month ? .month : .weekOfYear, for: day),
             let first = calendar.dateInterval(of: .weekOfYear, for: part.start)?.start
         else { return [calendar.startOfDay(for: day)] }
