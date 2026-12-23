@@ -28,7 +28,7 @@ Sign Out deletes the key from your Keychain, and also cancels it at Google. At M
 
 ## What it reads from other apps
 
-Only what you connect. From Mail: the sender, subject and date of the newest messages, the number of unread messages and the names of your accounts. From your calendars: the title, time, place, notes and link of events, to show them and to find the meeting link. The calendar window can also add, change and delete events in the calendars on this Mac, each time only after you press Save or confirm Delete. macOS then passes the change on to the service the calendar belongs to, such as iCloud. From Music and Spotify: what plays. From Safari and Chrome: the addresses of your tabs, to find YouTube, and the player on YouTube pages.
+Only what you connect. From Mail: the sender, subject and date of the newest messages, the number of unread messages and the names of your accounts. From your calendars: the title, time, place, notes and link of events, to show them and to find the meeting link. The calendar window can also add, change and delete events in the calendars on this Mac, each time only after you press Save or confirm Delete. macOS then passes the change on to the service the calendar belongs to, such as iCloud. From Music and Spotify: what plays. From Safari and Chrome: the addresses of your tabs, to find YouTube, and the player on YouTube pages. The extension for Chrome, if you add it, runs on YouTube and YouTube Music only. It passes the title, the artist, the position, a small picture and whether the page is in front to DynamicMac on this Mac, and to nobody else.
 
 When you use Copy Text from Screen, it reads one picture of the area you select and does not keep it.
 

@@ -71,19 +71,20 @@ Record a result for each step. Nothing below is proved by CI.
 **Droplets and system**
 
 1. Connect Calendar, Mail and Now Playing. Each asks once and works after you allow it.
-2. Play a YouTube video in Chrome, then in Safari, first with Allow JavaScript from Apple Events off. The title shows within a few seconds, and a click on the card closes the island and brings that tab forward, also from another tab, window or space. Allow Controls brings the browser forward with a note beside the notch, and once the setting is on, the note changes and the card has its buttons. Play another video: the card follows. Pause it in Chrome: the card leaves the island within about a second. After a pause from elsewhere, such as a media key while another app is in front, Chrome tells only after 10 seconds. Switch to another tab while the video plays: the card stays. Open several YouTube tabs and repeat. With the setting on, pause, skip and seek work, and a video paused from the island stays there for 2 minutes.
-3. Create an event with a Zoom or Meet link that starts in 6 minutes. A reminder with Join appears.
-4. Switch the calendar card to Day, Week and Month. Pick a day, turn the month, close and open the island: it is back at today.
-5. Open Notes, start a note, type and move the pointer away: the island stays open. Click elsewhere, open it again: the note is there. Delete it and press Undo.
-6. Connect Gmail and Outlook on the card or under Settings. The mail and the events of both show. Send yourself a message: it shows, and stays unread. Turn off the mail of one account: its events stay. Change the default, sign out, and check that the account is gone.
-7. Open DynamicMac from the menu. In a calendar made for the test, add an event with a double click in the week, move it, make it repeat in the Calendar app, then change and delete only one of the repeats. An event with guests offers no Edit. Resize the window.
-8. Press ⌃⌥K. Type a page, a formula and the word of a note. Return opens or copies it.
-9. In Notes, write a tag, make a folder, and show the note formatted. Copy a password from a password manager: Insert Copied Text does nothing.
-10. Open the System Monitor from the main window and compare it with Activity Monitor.
-11. Drag an app from Finder to the island. It joins Apps and opens with a click.
-12. Turn on Open at login, log out and in again.
-13. Move through settings and the history with VoiceOver.
-14. Leave the app running for 8 hours. Compare its memory and CPU with the targets.
+2. Set up the Chrome extension with the three steps under Settings, YouTube. The page then says Extension connected. Play, pause, skip and seek from the island. Pause in Chrome: the card leaves at once. Show brings the tab forward from another window and space. Quit and reopen DynamicMac and Chrome: it connects again by itself. Remove the extension: the title still shows.
+3. Without the extension, play a YouTube video in Chrome, then in Safari, first with Allow JavaScript from Apple Events off. The title shows within a few seconds, and a click on the card closes the island and brings that tab forward, also from another tab, window or space. Allow Controls brings the browser forward with a note beside the notch, and once the setting is on, the note changes and the card has its buttons. Play another video: the card follows. Pause it in Chrome: the card leaves the island within about a second. After a pause from elsewhere, such as a media key while another app is in front, Chrome tells only after 10 seconds. Switch to another tab while the video plays: the card stays. Open several YouTube tabs and repeat. With the setting on, pause, skip and seek work, and a video paused from the island stays there for 2 minutes.
+4. Create an event with a Zoom or Meet link that starts in 6 minutes. A reminder with Join appears.
+5. Switch the calendar card to Day, Week and Month. Pick a day, turn the month, close and open the island: it is back at today.
+6. Open Notes, start a note, type and move the pointer away: the island stays open. Click elsewhere, open it again: the note is there. Delete it and press Undo.
+7. Connect Gmail and Outlook on the card or under Settings. The mail and the events of both show. Send yourself a message: it shows, and stays unread. Turn off the mail of one account: its events stay. Change the default, sign out, and check that the account is gone.
+8. Open DynamicMac from the menu. In a calendar made for the test, add an event with a double click in the week, move it, make it repeat in the Calendar app, then change and delete only one of the repeats. An event with guests offers no Edit. Resize the window.
+9. Press ⌃⌥K. Type a page, a formula and the word of a note. Return opens or copies it.
+10. In Notes, write a tag, make a folder, and show the note formatted. Copy a password from a password manager: Insert Copied Text does nothing.
+11. Open the System Monitor from the main window and compare it with Activity Monitor.
+12. Drag an app from Finder to the island. It joins Apps and opens with a click.
+13. Turn on Open at login, log out and in again.
+14. Move through settings and the history with VoiceOver.
+15. Leave the app running for 8 hours. Compare its memory and CPU with the targets.
 
 ## Versions
 

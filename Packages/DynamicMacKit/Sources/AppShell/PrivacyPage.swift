@@ -54,7 +54,8 @@ struct PrivacyPage: View {
                 "Senders and subjects of unread mail are read from the accounts you connect. Never saved.")
             reader(
                 container.integrations.music.info,
-                "Titles and covers are read from players and YouTube tabs. Never saved.")
+                "Titles and covers are read from players and YouTube tabs, also by the extension in Chrome if you added it. Never saved."
+            )
             reader(
                 container.tools.system.info, "Numbers about this Mac, and how busy the open apps are. Never saved.")
             reader(

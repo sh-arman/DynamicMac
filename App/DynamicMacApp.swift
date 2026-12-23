@@ -3,6 +3,13 @@ import AppShell
 import SwiftUI
 
 @main
+enum Main {
+    @MainActor static func main() {
+        AppContainer.helpChromeIfAsked()
+        DynamicMacApp.main()
+    }
+}
+
 struct DynamicMacApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 

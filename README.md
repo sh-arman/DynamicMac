@@ -43,13 +43,15 @@ Change them in Settings. If you hide the menu bar icon, open DynamicMac again fr
 | Calendar | You connect Calendar | Showing your events and meeting links, and adding, changing or deleting an event when you press Save or confirm Delete |
 | Automation | You connect Now Playing or Mail, for each app | Controlling Music, Spotify and YouTube pages, and reading the sender, subject and date of new mail |
 
+The app changes no file of yours. To set up the Chrome extension you save one small file in Chrome's folder yourself, in a window of macOS.
+
 All of them are optional. Settings, Privacy shows which ones are allowed. The full [privacy policy](Packages/DynamicMacKit/Sources/AppShell/Resources/PrivacyPolicy.md) is in the app too.
 
 ## Accounts and browsers
 
 - **Google, Outlook and Exchange:** add the account in System Settings, under Internet Accounts, and turn on Mail and Calendars. macOS signs in and syncs. DynamicMac never sees a password.
 - **The Outlook app:** the new Outlook has no way for other apps to read it, so its mail appears through the Mail app or after you sign in to Outlook here.
-- **YouTube:** the title shows right away. For controls, turn on Allow JavaScript from Apple Events, in Chrome under View > Developer and in Safari in the Developer settings. DynamicMac reads the addresses of your tabs to find YouTube and looks inside no other page.
+- **YouTube:** the title shows right away. For controls in Chrome, add the extension that comes with the app: Settings, YouTube has the three steps. It runs on YouTube and YouTube Music only. In Safari, turn on Allow JavaScript from Apple Events in the Developer settings. DynamicMac reads the addresses of your tabs to find YouTube and looks inside no other page.
 
 ## Build
 

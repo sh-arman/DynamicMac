@@ -127,12 +127,17 @@ public struct YouTubeOptions: View {
             }
         } footer: {
             Text(
-                "YouTube offers no connection for Mac apps, so DynamicMac reads the pages you have open in these browsers. That shows the title. To pause, skip and seek too, turn on Allow JavaScript from Apple Events in the browser. That setting lets every app you allow under Automation run scripts in your pages. Without it, the sound of the browser tells whether something plays, and with several videos open that can be the wrong one."
+                "YouTube offers no connection for Mac apps, so DynamicMac reads the pages you have open in these browsers. Without the extension in Chrome or the setting in Safari it knows only the titles. Then the sound of the browser tells whether something plays, and with several videos open that can be the wrong one."
             )
         }
         .onChange(of: settings.skippedSites) { Task { await droplet.refresh(isWatched: true) } }
         .task { await droplet.watch(isWatched: true) }
         SourceSection(droplet: droplet, source: .chrome)
+        if MusicDroplet.available.contains(.chrome), settings.sources.contains(.chrome),
+            Automation.isInstalled(MediaSource.chrome.bundleID)
+        {
+            ChromeSetup(droplet: droplet)
+        }
         SourceSection(droplet: droplet, source: .safari)
     }
 }
@@ -157,16 +162,18 @@ private struct SourceSection: View {
             .disabled(!isAvailable || !isInstalled)
             .onChange(of: settings.sources) { Task { await droplet.refresh(isWatched: true) } }
             if isAvailable, isInstalled, settings.sources.contains(source) {
-                ConnectionStatus(droplet: droplet, source: source)
+                if source != .chrome || !droplet.chrome.isConnected {
+                    ConnectionStatus(droplet: droplet, source: source)
+                }
                 if droplet.access[source] == .granted {
                     let track = droplet.tracks[source]?.first
                     NowPlayingRow(track: track)
-                    if track?.isControllable == false {
+                    if source == .safari, track?.isControllable == false {
                         LabeledContent {
                             Button("Allow…") { droplet.showSetting(of: source) }
                         } label: {
                             Text("Pause, skip and seek from the island")
-                            Text("\(source.name) does not allow it yet. This takes you there.")
+                            Text("\(source.name) does not allow it yet. This shows where to turn it on.")
                         }
                     }
                 }
@@ -184,7 +191,100 @@ private struct SourceSection: View {
         case .safari:
             "The setting is in Settings > Advanced > Show features for web developers, then Developer. Safari does not say which windows are private, so YouTube in a private window can show up too."
         case .chrome:
-            "The setting is in View > Developer. Incognito windows are skipped, and only YouTube pages are looked into."
+            "Incognito windows are skipped, and only YouTube pages are looked into."
+        }
+    }
+}
+
+/// Three steps, because Chrome lets no app install an extension by itself.
+struct ChromeSetup: View {
+    let droplet: MusicDroplet
+    @State private var problem: String?
+    @State private var showsSteps = false
+
+    var body: some View {
+        let settings = droplet.settings
+        let isReady = settings.hasExtension && settings.helperPath == ChromeHelper.path
+        Section {
+            if droplet.chrome.isConnected || isReady {
+                LabeledContent {
+                    if !droplet.chrome.isConnected {
+                        Button(showsSteps ? "Hide Steps" : "Set Up Again") { showsSteps.toggle() }
+                    }
+                } label: {
+                    Label {
+                        Text(droplet.chrome.isConnected ? "Extension connected" : "Extension set up")
+                    } icon: {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    }
+                    if !droplet.chrome.isConnected { Text("It connects when a YouTube page is open.") }
+                }
+            }
+            if !droplet.chrome.isConnected, !isReady || showsSteps { steps }
+        } header: {
+            Text("Pause, skip and seek in Chrome")
+        } footer: {
+            Text(
+                "The extension works on YouTube and YouTube Music only. It tells DynamicMac the title, the position and a small picture, and sends nothing over the internet."
+            )
+        }
+    }
+
+    @ViewBuilder private var steps: some View {
+        let isAllowed = droplet.settings.helperPath == ChromeHelper.path
+        LabeledContent {
+            Button(isAllowed ? "Save Again…" : "Save…") {
+                do {
+                    guard let path = try ChromeHelper.allow() else { return }
+                    droplet.settings.helperPath = path
+                    problem = nil
+                } catch {
+                    problem = error.localizedDescription
+                }
+            }
+        } label: {
+            title("Let Chrome reach DynamicMac", 1, isDone: isAllowed)
+            Text(problem ?? "Press Save in the window that opens. It adds one small file to Chrome's folder.")
+        }
+        LabeledContent {
+            Button("Open") { Task { await ChromeHelper.openExtensions() } }
+        } label: {
+            title("Open Chrome's extensions page", 2)
+            Text("Turn on Developer mode there, at the top right.")
+        }
+        if let folder = ChromeLink.folder {
+            LabeledContent {
+                HStack(spacing: Spacing.medium) {
+                    Image(systemName: "folder.fill")
+                        .font(.system(size: 30))
+                        .foregroundStyle(.tint)
+                        .contentShape(.rect)
+                        .onDrag { NSItemProvider(contentsOf: folder) ?? NSItemProvider() }
+                        .help("Drag this onto the extensions page")
+                        .accessibilityLabel("Folder of the extension")
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
+                }
+            } label: {
+                title("Drag this folder onto that page", 3)
+                Text("Open YouTube pages connect at once.")
+            }
+        }
+        LabeledContent {
+            Button("Show Me") { droplet.showSetting(of: .chrome) }
+        } label: {
+            Text("Without the extension")
+            Text(
+                "Allow JavaScript from Apple Events in Chrome does the same, but lets every app you allow under Automation run scripts in all your pages."
+            )
+        }
+    }
+
+    private func title(_ text: String, _ number: Int, isDone: Bool = false) -> some View {
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: isDone ? "checkmark.circle.fill" : "\(number).circle")
+                .foregroundStyle(isDone ? .green : .secondary)
         }
     }
 }

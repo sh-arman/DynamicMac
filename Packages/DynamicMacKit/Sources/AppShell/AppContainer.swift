@@ -71,7 +71,7 @@ public final class AppContainer {
 
     public init(
         dataDirectory: URL, defaults: UserDefaults, pasteboard: NSPasteboard, loginItem: any LoginItem,
-        keyPoster: any KeyPoster = SystemKeyPoster()
+        keyPoster: any KeyPoster = SystemKeyPoster(), chromeSocket: URL? = nil
     ) {
         self.dataDirectory = dataDirectory
         general = GeneralSettings(defaults: defaults)
@@ -93,7 +93,10 @@ public final class AppContainer {
                 link.island?.show($0)
             },
             mail: MailDroplet(defaults: defaults, online: online) { link.island?.show($0) },
-            music: MusicDroplet(defaults: defaults, closeIsland: { link.island?.close() }) { link.island?.show($0) })
+            music: MusicDroplet(
+                defaults: defaults, chromeSocket: chromeSocket, closeIsland: { link.island?.close() },
+                openSettings: { link.openPage(.youTube) }
+            ) { link.island?.show($0) })
         self.integrations = integrations
         let tools = Tools(
             timer: TimerDroplet(defaults: defaults) {
@@ -178,6 +181,7 @@ public final class AppContainer {
         link.island = island
         if !registry.isArranged { island.arrange() }
         link.openSettings = { [weak self] in self?.openSettings() }
+        link.openPage = { [weak self] in self?.openSettings($0) }
         link.openMain = { [weak self] in self?.openMain($0) }
         link.captureScreenText = { [weak self] in self?.run(.screenText) }
         connectNotices()
@@ -187,6 +191,7 @@ public final class AppContainer {
     private final class Link {
         weak var island: IslandManager?
         var openSettings: () -> Void = {}
+        var openPage: (SettingsView.Page) -> Void = { _ in }
         var openMain: (MainView.Place) -> Void = { _ in }
         var captureScreenText: () -> Void = {}
 
@@ -200,11 +205,14 @@ public final class AppContainer {
         }
     }
 
+    /// Chrome starts this app a second time to reach its extension. Such a copy ends in here.
+    public nonisolated static func helpChromeIfAsked() { ChromeLink.helpIfAsked() }
+
     public static func live(arguments: [String] = ProcessInfo.processInfo.arguments) -> AppContainer {
         guard arguments.contains(temporaryDataArgument) else {
             return AppContainer(
                 dataDirectory: URL.applicationSupportDirectory.appending(path: "DynamicMac"), defaults: .standard,
-                pasteboard: .general, loginItem: SystemLoginItem())
+                pasteboard: .general, loginItem: SystemLoginItem(), chromeSocket: ChromeLink.socket)
         }
         let name = "DynamicMac.\(UUID().uuidString)"
         // A UI test passes the name of its own pasteboard after the argument.
@@ -262,7 +270,7 @@ public final class AppContainer {
         tools.calculator.resetSettings()
         integrations.calendar.settings.reset()
         integrations.mail.settings.reset()
-        integrations.music.settings.reset()
+        integrations.music.settings.values = integrations.music.settings.values.restored
         guard let storage else { return }
         storage.clipboard.settings.values = storage.clipboard.settings.values.restored
         storage.notes.settings.reset()

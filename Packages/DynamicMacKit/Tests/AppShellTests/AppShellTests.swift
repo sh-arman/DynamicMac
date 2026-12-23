@@ -1,18 +1,19 @@
 import AppKit
 import Carbon.HIToolbox
 import ClipboardKit
+import CryptoKit
 import DesignSystem
 import DropletKit
 @preconcurrency import EventKit
 import IslandKit
 import Observation
 import PersistenceKit
-import PlatformKit
 import SwiftUI
 import Testing
 
 @testable import AppShell
 @testable import BuiltInDroplets
+@testable import PlatformKit
 
 private nonisolated final class FakeLoginItem: LoginItem {
     struct Refused: Error {}
@@ -393,6 +394,14 @@ struct AppShellTests {
             let card = AnyView(view.padding().background(.black).colorScheme(.dark))
             try await draw(name, CGSize(width: 230, height: 130), card, container)
         }
+        let music = container.integrations.music
+        let setup = AnyView(Form { ChromeSetup(droplet: music) }.formStyle(.grouped))
+        try await draw("Chrome setup", CGSize(width: 640, height: 480), setup, container)
+        for browser in [MediaSource.chrome, .safari] {
+            let guide = ControlsGuide(browser: browser, droplet: music).padding().frame(width: 420, height: 90)
+            let note = AnyView(guide.background(.black).colorScheme(.dark))
+            try await draw("Guide \(browser.name)", CGSize(width: 420, height: 90), note, container)
+        }
     }
 
     /// Takes a minute, so it runs only with `DYNAMICMAC_MEASURE` set. Without the features that ask other apps.
@@ -738,6 +747,109 @@ struct AppShellTests {
         // A page that answers knows better than the sound.
         let page = MediaSource.Track(title: "Page", artist: "", duration: 9, position: 1, isPlaying: true)
         #expect(playing([tab("Old", inFront: true), page], []) == ["Page"])
+    }
+
+    // MARK: Chrome's extension
+
+    private func message(_ client: Int, _ text: String) -> LocalServer.Event {
+        .message(client: client, Data(text.utf8))
+    }
+
+    private func page(_ title: String, position: Double = 10, isPlaying: Bool = true, isMusic: Bool = false) -> String {
+        """
+        {"title":"\(title)","artist":"Band","duration":100,"position":\(position),"playing":\(isPlaying),\
+        "music":\(isMusic),"at":\(Date.now.timeIntervalSince1970 * 1000)}
+        """
+    }
+
+    @Test func theExtensionTellsWhatPlays() throws {
+        let link = ChromeLink(address: nil)
+        var changes = 0
+        link.onChange = { changes += 1 }
+        #expect(!link.isConnected)
+        link.receive(message(1, #"{"type":"hello"}"#))
+        #expect(link.isConnected)
+        link.receive(message(1, #"{"type":"state","id":7,"front":true,"state":\#(page("Paused", isPlaying: false))}"#))
+        link.receive(message(1, #"{"type":"state","id":8,"front":false,"state":\#(page("Plays"))}"#))
+        link.receive(message(2, #"{"type":"state","id":8,"front":false,"state":\#(page("Song", isMusic: true))}"#))
+        #expect(link.tracks(on: MediaSite.allCases).map(\.title) == ["Plays", "Song", "Paused"])
+        #expect(link.tracks(on: [.youTubeMusic]).map(\.title) == ["Song"])
+        let track = try #require(link.tracks(on: [.youTube]).first)
+        #expect(track.isControllable && track.position >= 10 && track.position < 12)
+        link.receive(message(1, #"{"type":"gone","id":8}"#))
+        link.receive(message(1, #"{"type":"state","id":7,"front":true,"state":null}"#))
+        #expect(link.tracks(on: MediaSite.allCases).map(\.title) == ["Song"])
+        link.receive(.closed(client: 2))
+        #expect(link.tracks(on: MediaSite.allCases).isEmpty && link.isConnected)
+        link.receive(.closed(client: 1))
+        #expect(!link.isConnected)
+        #expect(changes == 8)
+    }
+
+    @Test func aPageCannotSendNonsense() {
+        let link = ChromeLink(address: nil)
+        for text in ["", "null", "[]", #"{"type":5}"#, #"{"type":"state","id":1,"state":{"title":1}}"#] {
+            link.receive(message(1, text))
+        }
+        #expect(!link.isConnected)
+        let long = String(repeating: "a", count: 5000)
+        for id in 0..<300 {
+            link.receive(message(1, #"{"type":"state","id":\#(id),"state":\#(page(long, position: 1e300))}"#))
+        }
+        let tracks = link.tracks(on: MediaSite.allCases)
+        #expect(tracks.count == 100)
+        #expect(tracks.allSatisfy { $0.title.count == 200 && $0.position <= $0.duration })
+    }
+
+    @Test func messagesPassThroughTheSocket() async throws {
+        let address = URL.temporaryDirectory.appending(path: "\(UUID().uuidString.prefix(8)).sock")
+        let link = ChromeLink(address: address)
+        link.start()
+        defer { link.stop() }
+        let path = address.path(percentEncoded: false)
+        let mode = try FileManager.default.attributesOfItem(atPath: path)[.posixPermissions] as? Int
+        #expect(mode == 0o600)
+        let helper = try #require(LocalServer.makeSocket(path) { connect($0, $1, $2) })
+        defer { close(helper) }
+        func send(_ text: String) {
+            let frame = withUnsafeBytes(of: UInt32(text.utf8.count)) { Data($0) } + Data(text.utf8)
+            _ = frame.withUnsafeBytes { write(helper, $0.baseAddress, $0.count) }
+        }
+        send(#"{"type":"state","id":7,"front":true,"state":\#(page("Plays"))}"#)
+        for _ in 0..<50 where !link.isConnected { try await Task.sleep(for: .milliseconds(20)) }
+        let page = try #require(link.tracks(on: [.youTube]).first?.page)
+        link.send(.seek(30), to: page)
+        var reply = [UInt8](repeating: 0, count: 200)
+        let count = read(helper, &reply, reply.count)
+        try #require(count > 4)
+        let command = try JSONSerialization.jsonObject(with: Data(reply[4..<count])) as? [String: Any]
+        #expect(command?["action"] as? String == "seek" && command?["value"] as? Double == 30)
+        // Something that claims to be huge is cut off.
+        _ = [UInt8](repeating: 255, count: 4).withUnsafeBytes { write(helper, $0.baseAddress, 4) }
+        for _ in 0..<50 where link.isConnected { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(!link.isConnected)
+    }
+
+    @Test func theExtensionInTheAppIsTheOneChromeMayStartIt() throws {
+        let folder = try #require(ChromeLink.folder)
+        let data = try Data(contentsOf: folder.appending(path: "manifest.json"))
+        let manifest = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let key = try #require((manifest["key"] as? String).flatMap { Data(base64Encoded: $0) })
+        let id = SHA256.hash(data: key).prefix(16).flatMap { [$0 >> 4, $0 & 15] }
+            .map { String(UnicodeScalar(UInt8(ascii: "a") + $0)) }.joined()
+        #expect(ChromeLink.origin == "chrome-extension://\(id)/")
+        #expect(
+            manifest["host_permissions"] as? [String] == ["https://www.youtube.com/*", "https://music.youtube.com/*"])
+        let helper = try #require(
+            try JSONSerialization.jsonObject(with: ChromeHelper.manifest(path: "/A/B")) as? [String: Any])
+        #expect(helper["path"] as? String == "/A/B" && helper["name"] as? String == ChromeLink.host)
+        #expect(helper["allowed_origins"] as? [String] == [ChromeLink.origin])
+    }
+
+    @Test func resettingKeepsTheExtensionSetUp() {
+        var values = MusicPreferences()
+        (values.keepsCard, values.hasExtension, values.helperPath) = (true, true, "/A")
+        #expect(!values.restored.keepsCard && values.restored.hasExtension && values.restored.helperPath == "/A")
     }
 
     @Test func theCardLeavesHomeWhileNothingPlays() {

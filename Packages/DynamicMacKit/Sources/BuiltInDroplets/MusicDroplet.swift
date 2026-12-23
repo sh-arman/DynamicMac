@@ -13,8 +13,19 @@ public nonisolated struct MusicPreferences: Preferences {
     var showsBesideNotch = true
     var keepsCard = false
     var showsArtwork = true
+    /// The extension in Chrome has answered before.
+    var hasExtension = false
+    /// Where Chrome looks for its helper, which is this app.
+    var helperPath: String?
 
     public init() {}
+
+    /// A new start for what is a matter of taste. The extension stays set up.
+    public var restored: MusicPreferences {
+        var values = MusicPreferences()
+        (values.hasExtension, values.helperPath) = (hasExtension, helperPath)
+        return values
+    }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case sources = "mediaSources"
@@ -22,6 +33,8 @@ public nonisolated struct MusicPreferences: Preferences {
         case showsBesideNotch = "mediaBesideNotch"
         case keepsCard = "mediaKeepsCard"
         case showsArtwork = "mediaArtwork"
+        case hasExtension = "mediaChromeExtension"
+        case helperPath = "mediaChromeHelper"
     }
 }
 
@@ -37,6 +50,7 @@ public final class MusicDroplet: Droplet {
         summary: "Music, Spotify, and YouTube in Safari and Chrome.", placement: .widget, units: 4)
 
     public let settings: MusicSettings
+    let chrome: ChromeLink
     private(set) var source: MediaSource?
     private(set) var track: MediaSource.Track?
     private(set) var artwork: NSImage?
@@ -63,14 +77,21 @@ public final class MusicDroplet: Droplet {
 
     @ObservationIgnored private let present: (IslandNotice) -> Void
     @ObservationIgnored private let closeIsland: () -> Void
+    @ObservationIgnored private let openSettings: () -> Void
+    @ObservationIgnored private var pageTask: Task<Void, Never>?
 
+    /// - Parameter chromeSocket: Where Chrome's helper finds this app.
     public init(
-        defaults: UserDefaults, closeIsland: @escaping () -> Void = {},
+        defaults: UserDefaults, chromeSocket: URL? = nil, closeIsland: @escaping () -> Void = {},
+        openSettings: @escaping () -> Void = {},
         present: @escaping (IslandNotice) -> Void = { _ in }
     ) {
         settings = MusicSettings(defaults: defaults)
         self.closeIsland = closeIsland
+        self.openSettings = openSettings
         self.present = present
+        chrome = ChromeLink(address: chromeSocket)
+        chrome.onChange = { [weak self] in self?.pageChanged() }
     }
 
     public var status: CompactStatus? {
@@ -86,6 +107,7 @@ public final class MusicDroplet: Droplet {
 
     public func start() {
         guard task == nil, !Self.available.isEmpty else { return }
+        chrome.start()
         // The open widget refreshes itself, and faster.
         task = Task { [weak self] in
             while !Task.isCancelled {
@@ -102,7 +124,7 @@ public final class MusicDroplet: Droplet {
         var (wasHeld, lastSeen) = (false, Date.distantPast)
         while !Task.isCancelled {
             if source == chrome { lastSeen = .now }
-            guard lastSeen.timeIntervalSinceNow > -60 else {
+            guard lastSeen.timeIntervalSinceNow > -60, !self.chrome.isConnected else {
                 wasHeld = false
                 try? await Task.sleep(for: .seconds(2))
                 continue
@@ -115,6 +137,19 @@ public final class MusicDroplet: Droplet {
                 await refresh()
             }
             try? await Task.sleep(for: .milliseconds(300))
+        }
+    }
+
+    /// A page has news. The title of a new video arrives a moment after the video.
+    private func pageChanged() {
+        if chrome.isConnected { settings.hasExtension = true }
+        let isPause = chrome.tracks(on: sites).contains { !$0.isPlaying && $0.title == track?.title }
+        pageTask?.cancel()
+        pageTask = Task { [weak self] in
+            if !isPause { try? await Task.sleep(for: .milliseconds(600)) }
+            while self?.isRefreshing == true, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
+            guard !Task.isCancelled else { return }
+            await self?.refresh()
         }
     }
 
@@ -134,6 +169,8 @@ public final class MusicDroplet: Droplet {
     public func stop() {
         task?.cancel()
         videoTask?.cancel()
+        pageTask?.cancel()
+        chrome.stop()
         task = nil
         (source, track, artwork, checkedAt, guide) = (nil, nil, nil, nil, nil)
         tracks = [:]
@@ -152,7 +189,9 @@ public final class MusicDroplet: Droplet {
     public func makeView() -> AnyView { AnyView(MusicWidget(info: info, droplet: self)) }
 
     /// Running apps the user has not decided about yet.
-    var undecided: [MediaSource] { active.filter { access[$0] == .undecided } }
+    var undecided: [MediaSource] {
+        active.filter { access[$0] == .undecided && !($0 == .chrome && settings.hasExtension) }
+    }
 
     /// Every running player and browser refuses to answer.
     var isDenied: Bool {
@@ -177,6 +216,11 @@ public final class MusicDroplet: Droplet {
         for source in Self.available {
             guard Automation.isRunning(source.bundleID) else {
                 if access[source] != .notRunning { access[source] = .notRunning }
+                continue
+            }
+            if source == .chrome, chrome.isConnected {
+                access[source] = .granted
+                if settings.sources.contains(source) { tracks[source] = chrome.tracks(on: sites) }
                 continue
             }
             let answer = await Automation.access(to: source.bundleID, asking: false)
@@ -210,7 +254,10 @@ public final class MusicDroplet: Droplet {
         artwork = nil
         guard let current else { return }
         if settings.showsArtwork {
-            let image = await current.source.artwork(of: current.track)
+            let image =
+                if let page = current.track.page { await chrome.artwork(of: page) } else {
+                    await current.source.artwork(of: current.track)
+                }
             guard task != nil else { return }
             artwork = image
         }
@@ -243,7 +290,7 @@ public final class MusicDroplet: Droplet {
             keepsPausedUntil = max(keepsPausedUntil, .now.addingTimeInterval(10))
         }
         Task {
-            await source.send(command, to: track)
+            if let page = track.page { chrome.send(command, to: page) } else { await source.send(command, to: track) }
             try? await Task.sleep(for: .milliseconds(250))
             await refresh()
         }
@@ -253,7 +300,19 @@ public final class MusicDroplet: Droplet {
     func show() {
         guard let source, let track else { return }
         closeIsland()
-        Task { await source.show(track) }
+        if let page = track.page {
+            chrome.show(page)
+            Automation.launch(source.bundleID)
+        } else {
+            Task { await source.show(track) }
+        }
+    }
+
+    /// Leads to what is missing for the controls: the extension in Chrome, a setting in Safari.
+    func allowControls(in browser: MediaSource) {
+        guard browser == .chrome else { return showSetting(of: browser) }
+        closeIsland()
+        openSettings()
     }
 
     /// Brings the browser forward and says where its setting is. No app can open that menu item without the
@@ -266,7 +325,7 @@ public final class MusicDroplet: Droplet {
         self.guide = guide
         present(
             IslandNotice(
-                duration: .seconds(120), priority: .urgent, isDone: { [weak self] in self?.guide != guide }
+                duration: .seconds(600), priority: .urgent, isDone: { [weak self] in self?.guide != guide }
             ) { [weak self] in
                 self.map { AnyView(ControlsGuide(browser: browser, droplet: $0)) } ?? AnyView(EmptyView())
             })
@@ -325,22 +384,34 @@ private struct TrackNotice: View {
     }
 }
 
-/// Stays beside the menu bar while the user looks for the setting.
-private struct ControlsGuide: View {
+/// Shows each click as a step, and stays beside the menu bar until the setting is on.
+struct ControlsGuide: View {
     let browser: MediaSource
     let droplet: MusicDroplet
 
     var body: some View {
-        HStack(spacing: Spacing.medium) {
-            AppIcon(bundleID: browser.bundleID).frame(width: 40, height: 40).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Spacing.hair) {
-                Text(browser.controlsPath).font(.callout.weight(.semibold)).lineLimit(2)
-                Text(browser.controlsNote)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            HStack(spacing: Spacing.small) {
+                AppIcon(bundleID: browser.bundleID).frame(width: 18, height: 18).accessibilityHidden(true)
+                Text(browser.controlsPlace).font(.callout.weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 0)
+                IconButton("Close", symbol: "xmark") { droplet.stopGuide() }
             }
-            .minimumScaleFactor(0.85)
-            Spacer(minLength: 0)
-            IconButton("Close", symbol: "xmark") { droplet.stopGuide() }
+            HStack(spacing: Spacing.tiny) {
+                ForEach(Array(browser.controlsSteps.enumerated()), id: \.offset) { index, step in
+                    if index > 0 {
+                        Image(systemName: "chevron.compact.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                    Label(step, systemImage: "\(index + 1).circle.fill")
+                        .labelStyle(.titleAndIcon)
+                        .font(.callout.weight(.medium))
+                        .lineLimit(1)
+                        .padding(.horizontal, Spacing.small)
+                        .padding(.vertical, Spacing.tiny)
+                        .background(.primary.opacity(0.14), in: .capsule)
+                }
+            }
+            .minimumScaleFactor(0.75)
         }
         .task { await droplet.watch(isWatched: true) }
     }
@@ -477,8 +548,8 @@ private struct MusicWidget: View {
 
     private func hint(_ source: MediaSource) -> some View {
         let buttons = Group {
-            Button("Allow Controls…") { droplet.showSetting(of: source) }
-                .help("Shows where \(source.name) lets other apps pause and skip")
+            Button("Allow Controls…") { droplet.allowControls(in: source) }
+                .help("Sets up pause and skip for \(source.name)")
             if !droplet.isInView { Button("Show in \(source.name)", action: droplet.show) }
         }
         return ViewThatFits(in: .horizontal) {
@@ -598,16 +669,12 @@ extension MediaSource {
     }
 
     /// Where the setting is that lets other apps use the player of a page.
-    var controlsPath: String {
-        self == .chrome
-            ? "In the menu bar: View › Developer › Allow JavaScript from Apple Events"
-            : "In Safari › Settings › Developer: Allow JavaScript from Apple Events"
+    var controlsPlace: String {
+        self == .chrome ? "Click these three in Chrome's menu bar" : "Turn this on in Safari's settings"
     }
 
-    var controlsNote: String {
-        self == .chrome
-            ? "It lets apps you allow to control Chrome run code in its pages."
-            : "Developer is missing? Turn its features on under Advanced."
+    var controlsSteps: [String] {
+        [self == .chrome ? "View" : "Settings", "Developer", "Allow JavaScript from Apple Events"]
     }
 }
 

@@ -52,6 +52,8 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         var isPlaying: Bool
         /// Where a browser plays it.
         var tab: Tab?
+        /// The page, when Chrome's extension tells about it.
+        var page: ChromeLink.Page?
         var site: MediaSite?
         /// `false` when the browser shows only the title of the page.
         var isControllable = true
@@ -100,7 +102,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
 
     /// Whether the user looks at this tab already.
     func isInView(_ track: Track) -> Bool {
-        track.isInFront && track.tab?.window == 1
+        track.isInFront && (track.page != nil || track.tab?.window == 1)
             && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID
     }
 
@@ -246,7 +248,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
     }
 
     /// A page can report anything, and a huge or missing number must not reach the arithmetic.
-    private static func seconds(_ value: Double?) -> Double {
+    static func seconds(_ value: Double?) -> Double {
         guard let value, value.isFinite else { return 0 }
         return min(max(value, 0), 1_000_000)
     }
