@@ -9,6 +9,7 @@ struct SettingsView: View {
         case general = "General"
         case appearance = "Appearance"
         case shortcuts = "Shortcuts"
+        case notices = "Notifications"
         case island = "Island"
         case layout = "Layout"
         case clipboard = "Clipboard"
@@ -16,6 +17,7 @@ struct SettingsView: View {
         case notes = "Notes"
         case calculator = "Calculator"
         case capture = "Screenshots"
+        case downloads = "Downloads"
         case tools = "Timer and Battery"
         case system = "System Monitor"
         case calendar = "Calendar"
@@ -27,9 +29,9 @@ struct SettingsView: View {
         case about = "About"
 
         static let groups: [(title: String, pages: [Page])] = [
-            ("App", [.general, .appearance, .shortcuts]),
+            ("App", [.general, .appearance, .shortcuts, .notices]),
             ("Island", [.island, .layout]),
-            ("Content", [.clipboard, .fileTray, .notes, .calculator, .capture, .tools, .system]),
+            ("Content", [.clipboard, .fileTray, .notes, .calculator, .capture, .downloads, .tools, .system]),
             ("Integrations", [.calendar, .mail, .music, .youTube]),
             ("Trust", [.privacy, .storage, .about]),
         ]
@@ -41,6 +43,7 @@ struct SettingsView: View {
             case .general: "gearshape.fill"
             case .appearance: "paintbrush.fill"
             case .shortcuts: "command"
+            case .notices: "bell.badge.fill"
             case .island: "capsule.tophalf.filled"
             case .layout: "square.grid.2x2.fill"
             case .clipboard: "doc.on.clipboard.fill"
@@ -48,6 +51,7 @@ struct SettingsView: View {
             case .notes: "note.text"
             case .calculator: "plus.forwardslash.minus"
             case .capture: "text.viewfinder"
+            case .downloads: "arrow.down.circle.fill"
             case .tools: "timer"
             case .system: "gauge.with.dots.needle.33percent"
             case .calendar: "calendar"
@@ -68,9 +72,9 @@ struct SettingsView: View {
             case .island: .black
             case .layout, .tools, .calculator: .orange
             case .notes: .yellow
-            case .clipboard, .fileTray, .mail: .blue
+            case .clipboard, .fileTray, .mail, .downloads: .blue
             case .capture: .purple
-            case .calendar, .youTube: .red
+            case .calendar, .youTube, .notices: .red
             case .privacy, .system: .teal
             }
         }
@@ -142,10 +146,16 @@ struct SettingsView: View {
         case .general: GeneralPage(container: container)
         case .appearance: AppearancePage(appearance: container.appearance, island: container.island)
         case .shortcuts: ShortcutsPage(model: container.shortcuts)
+        case .notices: NoticesPage(container: container)
         case .island: IslandPage(island: container.island)
         case .layout: LayoutPage(container: container)
         case .clipboard:
-            if let storage = container.storage { ClipboardPage(clipboard: storage.clipboard) } else { unavailable }
+            if let storage = container.storage {
+                ClipboardPage(clipboard: storage.clipboard)
+                Section { NoticeRow(kind: .copy, container: container) }
+            } else {
+                unavailable
+            }
         case .fileTray:
             if let storage = container.storage {
                 TrayPage(container: container, tray: storage.tray)
@@ -179,12 +189,31 @@ struct SettingsView: View {
         case .capture:
             if let storage = container.storage {
                 CapturePage(settings: storage.captureSettings, screenshots: storage.screenshots)
+                Section { NoticeRow(kind: .screenshot, container: container) }
             } else {
                 unavailable
             }
-        case .calendar: integration(calendar.info) { CalendarOptions(droplet: calendar) }
-        case .mail: integration(mail.info) { MailOptions(droplet: mail) }
-        case .music: integration(music.info) { MusicOptions(droplet: music) }
+        case .downloads:
+            let downloads = container.tools.downloads
+            integration(downloads.info) {
+                DownloadsOptions(droplet: downloads)
+                Section { NoticeRow(kind: .download, container: container) }
+            }
+        case .calendar:
+            integration(calendar.info) {
+                CalendarOptions(droplet: calendar)
+                Section { NoticeRow(kind: .meeting, container: container) }
+            }
+        case .mail:
+            integration(mail.info) {
+                MailOptions(droplet: mail)
+                Section { NoticeRow(kind: .mail, container: container) }
+            }
+        case .music:
+            integration(music.info) {
+                MusicOptions(droplet: music)
+                Section { NoticeRow(kind: .song, container: container) }
+            }
         case .youTube: integration(music.info) { YouTubeOptions(droplet: music) }
         case .privacy:
             if let storage = container.storage {

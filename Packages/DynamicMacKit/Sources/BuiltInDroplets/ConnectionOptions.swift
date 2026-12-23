@@ -98,7 +98,6 @@ public struct MusicOptions: View {
         @Bindable var settings = droplet.settings
         Section {
             Toggle("What plays, beside the notch", isOn: $settings.showsBesideNotch)
-            Toggle("Each new song for a moment", isOn: $settings.announcesTracks)
             Toggle("The card in the island, also while nothing plays", isOn: $settings.keepsCard)
             Toggle("Covers and video pictures", isOn: $settings.showsArtwork)
         } header: {
@@ -267,7 +266,6 @@ public struct MailOptions: View {
                     Text("5 minutes").tag(5)
                     Text("15 minutes").tag(15)
                 }
-                Toggle("A notice for new mail", isOn: $settings.showsNotices)
                 Toggle("Subjects", isOn: $settings.showsSubjects)
                 Toggle("The unread count beside the notch", isOn: $settings.showsBesideNotch)
             } header: {
@@ -277,6 +275,13 @@ public struct MailOptions: View {
                     Text(
                         "The default is what the card shows and what its arrow opens. An account that is also in the Mail app is counted twice under All, so hide it in one of them."
                     )
+                }
+            }
+            if droplet.announcers.count > 1 {
+                Section("Announce new mail in") {
+                    ForEach(droplet.announcers, id: \.id) { account in
+                        Toggle(account.name, isOn: Set.isMissing(account.id, from: $settings.mutedAccounts))
+                    }
                 }
             }
         }

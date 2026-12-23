@@ -49,7 +49,8 @@ let package = Package(
             swiftSettings: mainActor
         ),
         .target(
-            name: "BuiltInDroplets", dependencies: ["CoreKit", "DesignSystem", "DropletKit"], swiftSettings: mainActor),
+            name: "BuiltInDroplets", dependencies: ["CoreKit", "DesignSystem", "DropletKit", "PlatformKit"],
+            swiftSettings: mainActor),
         .target(
             name: "AppShell",
             dependencies: [
@@ -74,7 +75,7 @@ let package = Package(
         .testTarget(name: "CalculatorKitTests", dependencies: ["CalculatorKit", "CoreKit"], swiftSettings: mainActor),
         .testTarget(
             name: "AppShellTests",
-            dependencies: ["AppShell", "BuiltInDroplets", "ClipboardKit", "DesignSystem", "DropletKit", "IslandKit"],
+            dependencies: ["AppShell", "BuiltInDroplets", "ClipboardKit", "DesignSystem", "DropletKit", "IslandKit", "PlatformKit"],
             swiftSettings: mainActor),
     ]
 )

@@ -431,7 +431,9 @@ public final class CalendarDroplet: Droplet {
         {
             let end = event.start.addingTimeInterval(300)
             present(
-                IslandNotice(duration: .seconds(15), priority: .urgent, expires: end) {
+                IslandNotice(
+                    kind: .meeting, duration: .seconds(15), expires: end, open: { [weak self] in self?.open() }
+                ) {
                     AnyView(EventNotice(event: event))
                 })
         }

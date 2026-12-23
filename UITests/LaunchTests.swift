@@ -108,8 +108,9 @@ final class LaunchTests: XCTestCase {
         let settings = app.windows["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         for page in [
-            "General", "Appearance", "Shortcuts", "Island", "Clipboard", "File Tray", "Notes", "Calculator",
-            "Screenshots",
+            "General", "Appearance", "Shortcuts", "Notifications", "Island", "Clipboard", "File Tray", "Notes",
+            "Calculator",
+            "Screenshots", "Downloads",
             "Timer and Battery", "System Monitor", "Calendar", "Mail",
             "Music", "YouTube", "Privacy",
             "Storage",
@@ -121,6 +122,16 @@ final class LaunchTests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.5)
             capture("8 Settings \(page)")
         }
+
+        settings.buttons["Notifications"].firstMatch.click()
+        settings.switches["Quiet hours"].firstMatch.click()
+        Thread.sleep(forTimeInterval: 1)
+        capture("8 Settings quiet hours")
+        settings.buttons["Show Example"].click()
+        XCTAssertTrue(app.staticTexts["This is a notice"].waitForExistence(timeout: 3))
+        capture("8 Settings example notice")
+        XCTAssertTrue(app.staticTexts["This is a notice"].waitForNonExistence(timeout: 8))
+        settings.buttons["Layout"].firstMatch.click()
 
         // A preset replaces the features, and Custom brings the own arrangement back.
         settings.buttons["Preset Compact"].click()
@@ -211,6 +222,63 @@ final class LaunchTests: XCTestCase {
         // On a small display the open island covers the menu bar icon.
         close(app)
 
+        choose("Quit DynamicMac", in: app)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+    }
+
+    /// A file that this test sends to a folder of its own, as a browser would.
+    @MainActor func testDownloads() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "Sample folder")
+        try? FileManager.default.removeItem(at: folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = XCUIApplication()
+        app.launchArguments = ["--temporary-data"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Get Started"].waitForExistence(timeout: 15))
+        app.buttons["Get Started"].click()
+
+        choose("Settings…", in: app)
+        let settings = app.windows["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.buttons["Downloads"].firstMatch.click()
+        settings.buttons["Choose…"].click()
+        Thread.sleep(forTimeInterval: 2)
+        app.typeKey("g", modifierFlags: [.command, .shift])
+        Thread.sleep(forTimeInterval: 1)
+        app.typeText(folder.path(percentEncoded: false))
+        Thread.sleep(forTimeInterval: 1)
+        app.typeText("\r")
+        Thread.sleep(forTimeInterval: 1)
+        capture("10 Downloads panel")
+        app.buttons["Watch Folder"].click()
+        XCTAssertTrue(settings.buttons["Stop"].waitForExistence(timeout: 5))
+
+        let partial = folder.appending(path: "sample.zip.crdownload")
+        try Data("half".utf8).write(to: partial)
+        let progress = Progress(totalUnitCount: 100)
+        progress.kind = .file
+        progress.fileOperationKind = .downloading
+        progress.fileURL = partial.resolvingSymlinksInPath()
+        progress.publish()
+        progress.completedUnitCount = 40
+        Thread.sleep(forTimeInterval: 2)
+        capture("10 Downloads on their way")
+        XCTAssertTrue((app.buttons["DynamicMac island"].value as? String)?.contains("40") == true)
+        progress.unpublish()
+        try FileManager.default.moveItem(at: partial, to: folder.appending(path: "sample.zip"))
+        XCTAssertTrue(app.staticTexts["Just arrived"].waitForExistence(timeout: 5))
+        capture("10 Downloads notice")
+        XCTAssertTrue(app.staticTexts["Just arrived"].waitForNonExistence(timeout: 10))
+
+        choose("Command Search", in: app)
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5))
+        app.typeText("pomodoro\r")
+        choose("Open Island", in: app)
+        XCTAssertTrue(app.staticTexts["Focus 1 of 4"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        capture("10 Focus timer and downloads card")
+        close(app)
         choose("Quit DynamicMac", in: app)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
     }

@@ -97,49 +97,6 @@ extension Droplet {
     public func setAwake(_ isAwake: Bool) {}
 }
 
-/// A short message that appears on its own and goes away again.
-public struct IslandNotice: Identifiable, Equatable {
-    public nonisolated enum Priority: Int, Comparable, Sendable {
-        /// A confirmation that means nothing a moment later.
-        case low
-        case normal
-        /// Shown even while the island is open.
-        case urgent
-
-        public static func < (left: Priority, right: Priority) -> Bool { left.rawValue < right.rawValue }
-
-        var lifetime: TimeInterval {
-            switch self {
-            case .low: 4
-            case .normal: 600
-            case .urgent: 3600
-            }
-        }
-    }
-
-    public let id = UUID()
-    public let duration: Duration
-    public let priority: Priority
-    /// After this it is not worth showing any more.
-    public let expires: Date
-    /// For a notice that waits for the user to do something: whether that is done, so it can leave early.
-    public let isDone: (() -> Bool)?
-    public let makeView: () -> AnyView
-
-    public init(
-        duration: Duration = .seconds(3), priority: Priority = .normal, expires: Date? = nil,
-        isDone: (() -> Bool)? = nil, makeView: @escaping () -> AnyView
-    ) {
-        self.isDone = isDone
-        self.duration = duration
-        self.priority = priority
-        self.expires = expires ?? .now.addingTimeInterval(priority.lifetime)
-        self.makeView = makeView
-    }
-
-    public static func == (left: IslandNotice, right: IslandNotice) -> Bool { left.id == right.id }
-}
-
 /// Gives the island the keyboard, for a text field that a button brings up. SwiftUI can compare this, unlike a closure.
 public struct TakeKeyboardAction: Equatable {
     private weak var window: NSWindow?

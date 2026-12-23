@@ -13,7 +13,6 @@ public nonisolated struct MusicPreferences: Preferences {
     var showsBesideNotch = true
     var keepsCard = false
     var showsArtwork = true
-    var announcesTracks = true
 
     public init() {}
 
@@ -23,7 +22,6 @@ public nonisolated struct MusicPreferences: Preferences {
         case showsBesideNotch = "mediaBesideNotch"
         case keepsCard = "mediaKeepsCard"
         case showsArtwork = "mediaArtwork"
-        case announcesTracks = "mediaAnnounces"
     }
 }
 
@@ -216,10 +214,10 @@ public final class MusicDroplet: Droplet {
             guard task != nil else { return }
             artwork = image
         }
-        guard settings.announcesTracks, !isFirstLook, current.track.isPlaying else { return }
+        guard !isFirstLook, current.track.isPlaying else { return }
         let (source, track, artwork) = (current.source, current.track, artwork)
         present(
-            IslandNotice(duration: .milliseconds(2500), priority: .low) {
+            IslandNotice(kind: .song, duration: .milliseconds(2500)) {
                 AnyView(TrackNotice(source: source, track: track, artwork: artwork))
             })
     }

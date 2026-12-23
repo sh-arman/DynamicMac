@@ -16,7 +16,8 @@ public nonisolated struct MailPreferences: Preferences {
     var hiddenAccounts: Set<String> = []
     /// Accounts signed in to here that are only used for the calendar.
     var hiddenOnline: Set<String> = []
-    var showsNotices = true
+    /// Accounts whose new mail is not announced.
+    var mutedAccounts: Set<String> = []
     var showsSubjects = true
     var showsBesideNotch = false
 
@@ -28,7 +29,7 @@ public nonisolated struct MailPreferences: Preferences {
         case source = "mailSource"
         case hiddenAccounts = "mailHidden"
         case hiddenOnline = "mailHiddenOnline"
-        case showsNotices = "mailNotices"
+        case mutedAccounts = "mailMuted"
         case showsSubjects = "mailSubjects"
         case showsBesideNotch = "mailBesideNotch"
     }
@@ -110,6 +111,13 @@ public final class MailDroplet: Droplet {
     var sources: [(id: String, name: String)] {
         (Self.isAvailable && settings.usesMailApp ? [(Self.mailApp, "Apple Mail")] : [])
             + connected.map { ($0.id, $0.address) }
+    }
+
+    /// Everything that can announce new mail, by id and name.
+    var announcers: [(id: String, name: String)] {
+        connected.map { ($0.id, $0.address) }
+            + (Self.isAvailable && settings.usesMailApp
+                ? accounts.filter { !settings.hiddenAccounts.contains($0) }.map { ($0, $0) } : [])
     }
 
     /// The source on the card. One that is gone gives way to all of them.
@@ -236,13 +244,21 @@ public final class MailDroplet: Droplet {
         inboxes[source] = Inbox(
             unread: hidden.isEmpty ? total : visible.count, messages: visible,
             known: (inboxes[source]?.known ?? []).union(found.map(\.id)), checkedAt: .now)
-        let new = isFirst ? [] : visible.filter { !known.contains($0.id) }
-        guard settings.showsNotices, let first = new.first else { return }
-        let title = new.count > 1 ? "\(new.count) new messages" : first.name
-        let detail = settings.showsSubjects && new.count == 1 ? first.subject : "New mail"
+        let new =
+            isFirst
+            ? []
+            : visible.filter {
+                !known.contains($0.id)
+                    && !settings.mutedAccounts.contains(source == Self.mailApp ? $0.account : source)
+            }
+        guard let first = new.first else { return }
+        let subject = settings.showsSubjects ? first.subject : nil
         present(
-            IslandNotice(duration: .seconds(5), priority: .normal) {
-                AnyView(MailNotice(title: title, detail: detail, open: { self.open(new.count == 1 ? first.url : nil) }))
+            IslandNotice(kind: .mail, count: new.count, duration: .seconds(5), open: { [weak self] in self?.open() }) {
+                AnyView(
+                    MailNotice(sender: first.name, subject: subject, count: new.count) {
+                        self.open(new.count == 1 ? first.url : nil)
+                    })
             })
     }
 

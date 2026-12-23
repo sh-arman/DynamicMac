@@ -29,7 +29,8 @@ struct IslandControllerTests {
         func makeView() -> AnyView { AnyView(Text("Fake")) }
     }
 
-    private let notices = NoticeCenter()
+    private let notices = NoticeCenter(
+        settings: NoticeSettings(defaults: UserDefaults(suiteName: "Notices.\(UUID().uuidString)")!), play: { _ in })
 
     private func controller(
         _ droplets: [FakeDroplet] = [FakeDroplet()], timing: IslandController.Timing = .init()
@@ -257,6 +258,96 @@ struct IslandControllerTests {
         #expect(notices.current == nil)
         notices.isAwake = true
         #expect(notices.current == new)
+    }
+
+    private func notice(of kind: NoticeKind, seconds: Double = 60) -> IslandNotice {
+        IslandNotice(kind: kind, duration: .seconds(seconds)) { AnyView(Text("Notice")) }
+    }
+
+    /// Ten things at once must not be ten notices.
+    @Test func manyOfOneKindBecomeOne() {
+        for _ in 0..<10 { notices.post(notice(of: .mail)) }
+        #expect(notices.current?.count == 1)
+        notices.dismiss()
+        #expect(notices.current?.count == 9)
+        notices.dismiss()
+        #expect(notices.current == nil)
+
+        // Of a state only the newest one is true, and an answer to the user is never merged.
+        let (plugged, unplugged) = (notice(of: .battery), notice(of: .battery))
+        for next in [notice(of: .system), plugged, unplugged] { notices.post(next) }
+        notices.dismiss()
+        #expect(notices.current == unplugged)
+        notices.stop()
+    }
+
+    @Test func meetingsAtOneTimeBecomeOneAndGoFirst() {
+        notices.post(notice(of: .mail))
+        for _ in 0..<3 { notices.post(notice(of: .meeting)) }
+        #expect(notices.current?.kind == .meeting && notices.current?.count == 1)
+        notices.dismiss()
+        #expect(notices.current?.kind == .meeting && notices.current?.count == 2)
+        notices.dismiss()
+        #expect(notices.current?.kind == .mail)
+        notices.stop()
+    }
+
+    @Test func aKindCanBeOffOrStayBesideTheNotch() async throws {
+        let controller = try controller([])
+        controller.show()
+        defer { controller.tearDown() }
+        notices.settings.values[style: .mail] = .off
+        notices.post(notice(of: .mail))
+        #expect(notices.current == nil)
+
+        notices.settings.values[style: .meeting] = .brief
+        notices.post(notice(of: .meeting))
+        await wait { controller.activities.map(\.id) == ["notice"] }
+        #expect(controller.machine.phase == .compact && controller.notice == nil)
+        notices.dismiss()
+        await wait { controller.activities.isEmpty }
+    }
+
+    @Test func soundsOnceAndOnlyForChosenKinds() {
+        var played: [String] = []
+        let center = NoticeCenter(settings: notices.settings) { played.append($0) }
+        center.settings.sounds = [.mail]
+        center.post(notice(of: .mail))
+        #expect(played == ["Glass"])
+        // The mail comes back after the meeting, without a second sound.
+        center.post(notice(of: .meeting))
+        center.dismiss()
+        #expect(center.current?.kind == .mail && played.count == 1)
+        center.stop()
+    }
+
+    @Test func quietHoursPassMidnight() throws {
+        var values = NoticePreferences()
+        let calendar = Calendar(identifier: .gregorian)
+        func at(_ hour: Int, _ minute: Int = 0) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: 2026, month: 5, day: 4, hour: hour, minute: minute)))
+        }
+        #expect(try !values.isQuiet(.mail, at: at(23), calendar: calendar))
+        values.hasQuietHours = true
+        #expect(try values.isQuiet(.mail, at: at(23), calendar: calendar))
+        #expect(try values.isQuiet(.mail, at: at(6, 59), calendar: calendar))
+        #expect(try !values.isQuiet(.mail, at: at(7), calendar: calendar))
+        #expect(try !values.isQuiet(.timer, at: at(23), calendar: calendar))
+        values.allowsUrgent = false
+        #expect(try values.isQuiet(.timer, at: at(23), calendar: calendar))
+        (values.quietStart, values.quietEnd) = (9 * 60, 17 * 60)
+        #expect(try values.isQuiet(.mail, at: at(12), calendar: calendar))
+        #expect(try !values.isQuiet(.mail, at: at(23), calendar: calendar))
+    }
+
+    @Test func oldSwitchesMoveToTheNewSettings() throws {
+        let defaults = try #require(UserDefaults(suiteName: "Notices.\(UUID().uuidString)"))
+        defaults.set(false, forKey: "mailNotices")
+        defaults.set(true, forKey: "mediaAnnounces")
+        let settings = NoticeSettings.migrated(in: defaults)
+        #expect(settings.values[style: .mail] == .off && settings.values[style: .song] == .full)
+        settings.values[style: .mail] = .brief
+        #expect(NoticeSettings.migrated(in: defaults).values[style: .mail] == .brief)
     }
 
     /// The window is much larger than the island. Its empty part must not take clicks from the menu bar.

@@ -90,7 +90,7 @@ public final class IslandManager: IslandPresenting {
     @ObservationIgnored private let appearance: AppearanceSettings
     @ObservationIgnored private let openSettings: () -> Void
     @ObservationIgnored private let drop: (NSPasteboard) -> Bool
-    @ObservationIgnored private let notices = NoticeCenter()
+    @ObservationIgnored private let notices: NoticeCenter
     @ObservationIgnored private var controllers: [UInt32: IslandController] = [:]
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var previewTask: Task<Void, Never>?
@@ -99,19 +99,20 @@ public final class IslandManager: IslandPresenting {
     @ObservationIgnored private var isRunning = false
 
     public init(
-        registry: DropletRegistry, settings: IslandSettings, appearance: AppearanceSettings,
-        openSettings: @escaping () -> Void, drop: @escaping (NSPasteboard) -> Bool
+        registry: DropletRegistry, settings: IslandSettings, notices: NoticeSettings,
+        appearance: AppearanceSettings, openSettings: @escaping () -> Void, drop: @escaping (NSPasteboard) -> Bool
     ) {
         self.registry = registry
         self.settings = settings
+        self.notices = NoticeCenter(settings: notices)
         self.appearance = appearance
         self.openSettings = openSettings
         self.drop = drop
-        notices.showsOnlyUrgent = { [weak self] in
+        self.notices.showsOnlyUrgent = { [weak self] in
             guard let controllers = self?.controllers.values, !controllers.isEmpty else { return false }
             return controllers.allSatisfy(\.machine.isOpen)
         }
-        notices.isInUse = { [weak self] in
+        self.notices.isInUse = { [weak self] in
             self?.controllers.values.contains { $0.machine.phase == .notice && $0.machine.isPointerInside } ?? false
         }
     }
@@ -141,6 +142,16 @@ public final class IslandManager: IslandPresenting {
     }
 
     public func show(_ notice: IslandNotice) { notices.post(notice) }
+
+    /// Looks and sounds like any other, for the settings.
+    public func showExample() {
+        let settings = notices.settings
+        NSSound(named: settings.sound)?.play()
+        show(
+            IslandNotice(duration: .seconds(3) * settings.length.factor, priority: .urgent) {
+                AnyView(NoticeLabel("This is a notice", symbol: "bell.fill", tint: .orange))
+            })
+    }
 
     /// Displays may have changed while they slept.
     public func setAwake(_ isAwake: Bool) {

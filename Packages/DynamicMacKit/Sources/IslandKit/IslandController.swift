@@ -147,6 +147,8 @@ final class IslandController {
     /// Lets it close as soon as the pointer is elsewhere.
     func release() { send(.released) }
 
+    var showsPreviews: Bool { notices.settings.showsPreviews }
+
     /// Down opens, up folds, and sideways goes to the next tab or activity.
     func swiped(_ direction: SwipeDirection) {
         guard settings.usesSwipes else { return }
@@ -266,7 +268,7 @@ final class IslandController {
         let old = Content(machine: machine, page: page, isEditing: isEditing)
         var next = old
         edit(&next)
-        let current = notices.current
+        let current = notices.current.flatMap { $0.isBrief ? nil : $0 }
         next.machine.handle(.activityChanged(current != nil ? .notice : activities.isEmpty ? .none : .status))
         // The editor closes together with the island, but not before it has faded out.
         if !next.machine.isOpen, next.machine.state != .collapsing { next.isEditing = false }
@@ -341,9 +343,12 @@ final class IslandController {
         statusTask?.cancel()
         let all = registry.activities
         let front = all.first { $0.id == frontID }
-        let shown = Array(
+        var shown = Array(
             ((front.map { [$0] } ?? []) + all.filter { $0.id != front?.id }).prefix(
                 min(max(settings.activityCount, 0), 2)))
+        if let notice = notices.current, notice.isBrief, let status = notice.status {
+            shown = [IslandActivity(id: "notice", status: status)] + shown.prefix(1)
+        }
         if shown.isEmpty, !activities.isEmpty {
             statusTask = Task { [weak self, timing] in
                 try? await Task.sleep(for: timing.status)

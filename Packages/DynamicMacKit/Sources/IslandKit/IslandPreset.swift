@@ -19,7 +19,7 @@ public nonisolated struct IslandPreset: Codable, Equatable, Identifiable, Sendab
     private static let common = ["clipboard", "tray", "notes", "calculator", "screenText", "awake"]
 
     public static let balanced = IslandPreset(
-        name: "Balanced", modules: common + ["music", "calendar", "system", "timer", "battery"])
+        name: "Balanced", modules: common + ["music", "calendar", "system", "timer", "battery", "downloads"])
 
     public static let builtIn = [
         IslandPreset(
@@ -29,12 +29,12 @@ public nonisolated struct IslandPreset: Codable, Equatable, Identifiable, Sendab
         balanced,
         IslandPreset(
             name: "Expanded", width: 880, rows: 6,
-            modules: common + ["music", "calendar", "system", "timer", "battery", "mail", "apps"]),
+            modules: common + ["music", "calendar", "system", "timer", "battery", "mail", "apps", "downloads"]),
         IslandPreset(
             name: "Music Focus", width: 640, rows: 2, corners: 1.2, activityCount: 1, modules: common + ["music"],
             columns: ["music": 3]),
         IslandPreset(
-            name: "Productivity", width: 800, modules: common + ["calendar", "timer", "mail", "apps"],
+            name: "Productivity", width: 800, modules: common + ["calendar", "timer", "mail", "apps", "downloads"],
             columns: ["calendar": 2]),
     ]
 

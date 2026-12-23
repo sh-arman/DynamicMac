@@ -8,7 +8,6 @@ public nonisolated struct ClipboardPreferences: Preferences {
     /// Off until the user agrees, because copies can contain anything.
     public var isEnabled = false
     public var skipsSecrets = true
-    public var showsNotices = true
     /// Paste into the front app instead of only copying.
     public var pastesDirectly = false
     /// Days to keep clips. Zero keeps them until the user deletes them.
@@ -49,7 +48,6 @@ public nonisolated struct ClipboardPreferences: Preferences {
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case isEnabled = "clipboardEnabled"
         case skipsSecrets = "clipboardSkipsSecrets"
-        case showsNotices = "clipboardShowsNotices"
         case pastesDirectly = "clipboardPastesDirectly"
         case retentionDays = "clipboardRetentionDays"
         case maxHistoryMegabytes = "clipboardMaxHistoryMegabytes"

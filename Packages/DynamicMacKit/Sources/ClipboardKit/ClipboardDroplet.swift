@@ -150,6 +150,7 @@ private struct ClipCard: View {
 
 /// The short confirmation the island shows after a copy.
 public struct ClipNotice: View {
+    @Environment(\.showsNoticePreview) private var showsPreview
     private let clip: Clip
     private let service: ClipboardService
 
@@ -160,16 +161,25 @@ public struct ClipNotice: View {
 
     public var body: some View {
         HStack(spacing: Spacing.medium) {
-            ClipIcon(clip: clip, service: service, size: 46)
+            if showsPreview {
+                ClipIcon(clip: clip, service: service, size: 46)
+            } else {
+                Image(systemName: kind.symbol).font(.title2).foregroundStyle(kind.tint).accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: Spacing.hair) {
-                Text(clip.title).font(.headline).lineLimit(1)
+                Text(showsPreview ? clip.title : kind.summary()).font(.headline).lineLimit(1)
                 Text(caption).font(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
+            if clip.origin == .screenshot {
+                IconButton("Copy", symbol: "doc.on.doc") { Task { await service.copy(clip) } }
+            }
             IconButton("Add to favorites", symbol: "star") { Task { await service.setFavorite(true, clip) } }
             IconButton("Delete", symbol: "trash") { Task { await service.delete(clip) } }
         }
     }
+
+    private var kind: NoticeKind { clip.origin == .screenshot ? .screenshot : .copy }
 
     private var caption: String {
         let kind = clip.origin == .screenshot ? "Screenshot" : clip.kind.title

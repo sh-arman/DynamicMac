@@ -34,7 +34,6 @@ struct ClipboardPage: View {
                 .foregroundStyle(.secondary)
                 Button("Check Again") { clipboard.refresh() }
             }
-            Toggle("Show a notice after each copy", isOn: $settings.showsNotices)
         }
         Section {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .leading)], alignment: .leading) {

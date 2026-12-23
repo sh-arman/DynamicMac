@@ -4,16 +4,20 @@ import DropletKit
 import SwiftUI
 
 struct MailNotice: View {
-    let title: String
-    let detail: String
+    @Environment(\.showsNoticePreview) private var showsPreview
+    let sender: String
+    let subject: String?
+    let count: Int
     let open: () -> Void
 
     var body: some View {
+        let showsContent = showsPreview && count == 1
         HStack(spacing: Spacing.medium) {
             Image(systemName: "envelope.fill").font(.title2).foregroundStyle(.tint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.hair) {
-                Text(title).font(.headline).lineLimit(1)
-                Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                Text(showsContent ? sender : NoticeKind.mail.summary(count)).font(.headline).lineLimit(1)
+                Text(showsContent ? subject ?? "New mail" : "Mail").font(.callout).foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             Spacer(minLength: 0)
             Button("Open", action: open)

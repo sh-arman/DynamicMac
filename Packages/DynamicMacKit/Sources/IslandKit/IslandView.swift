@@ -70,6 +70,7 @@ struct IslandView: View {
                 .accessibilityHidden(true)
             }
             .styled(by: controller.appearance)
+            .environment(\.showsNoticePreview, controller.showsPreviews)
     }
 
     private var alignment: Alignment {

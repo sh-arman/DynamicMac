@@ -13,6 +13,13 @@ public struct TimerOptions: View {
             }
         }
         Toggle("Play a sound when time is up", isOn: $settings.playsSound)
+        Stepper("Focus for \(settings.focusMinutes) minutes", value: $settings.focusMinutes, in: 5...120, step: 5)
+        Stepper("Break for \(settings.breakMinutes) minutes", value: $settings.breakMinutes, in: 1...30)
+        Stepper(
+            "Last break for \(settings.longBreakMinutes) minutes", value: $settings.longBreakMinutes, in: 5...60,
+            step: 5)
+        Stepper("Focus \(settings.rounds) times in a row", value: $settings.rounds, in: 1...8)
+        Toggle("Start the next focus or break by itself", isOn: $settings.startsNext)
     }
 }
 

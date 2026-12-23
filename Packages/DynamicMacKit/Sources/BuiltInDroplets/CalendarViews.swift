@@ -19,13 +19,14 @@ struct JoinButton: View {
 }
 
 struct EventNotice: View {
+    @Environment(\.showsNoticePreview) private var showsPreview
     let event: CalendarDroplet.Event
 
     var body: some View {
         HStack(spacing: Spacing.medium) {
             Capsule().fill(event.color).frame(width: 4, height: 38)
             VStack(alignment: .leading, spacing: Spacing.hair) {
-                Text(event.title).font(.headline).lineLimit(1)
+                Text(showsPreview ? event.title : NoticeKind.meeting.summary()).font(.headline).lineLimit(1)
                 Text("Starts \(event.start, format: .relative(presentation: .numeric))")
                     .font(.callout)
                     .foregroundStyle(.secondary)

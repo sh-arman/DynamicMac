@@ -254,6 +254,10 @@ extension AppContainer {
                         self.tools.timer.begin(minutes: minutes)
                     })
             }
+            list.append(
+                action("Start Focus Session", "timer", .orange, words: "pomodoro break") {
+                    self.tools.timer.beginFocus()
+                })
             if tools.timer.isActive {
                 list.append(action("Stop the Timer", "stop.fill", .orange) { self.tools.timer.stop() })
             }
@@ -312,6 +316,8 @@ extension SettingsView.Page {
         case .general: "login start dock menu bar icon reset"
         case .appearance: "dark light glass color background theme"
         case .shortcuts: "keyboard keys hotkey"
+        case .notices: "notices quiet hours sound silent bell do not disturb"
+        case .downloads: "browser files folder progress"
         case .island: "notch hover position size display"
         case .layout: "cards widgets arrange presets drag"
         case .clipboard: "history copy ignore apps private"

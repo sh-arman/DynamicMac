@@ -113,7 +113,7 @@ struct AppShellTests {
 
     @Test func timerCountsPausesAndFinishes() async throws {
         var didFinish = false
-        let timer = TimerDroplet(defaults: defaults) { didFinish = true }
+        let timer = TimerDroplet(defaults: defaults) { _ in didFinish = true }
         timer.begin(0.3)
         #expect(timer.status != nil)
         timer.toggle()
@@ -338,6 +338,78 @@ struct AppShellTests {
         #expect(mail.unread == 0)
         #expect(message("a/b?c@d").url?.absoluteString == "message://%3Ca%2Fb%3Fc%40d%3E")
         #expect(message("1").name == "Ada")
+    }
+
+    @Test func aMutedAccountIsNotAnnounced() {
+        var notices = 0
+        let mail = MailDroplet(defaults: defaults, online: OnlineAccounts(defaults: defaults)) { _ in notices += 1 }
+        mail.settings.mutedAccounts = ["Work"]
+        mail.update(total: 0, found: [])
+        for (id, account) in [("1", "Work"), ("2", "Home")] {
+            mail.update(
+                total: 1,
+                found: [MailDroplet.Message(id: id, subject: "Sample", sender: "Ada", date: .now, account: account)])
+        }
+        #expect(notices == 1)
+    }
+
+    @Test func focusAndBreaksTakeTurns() {
+        var messages: [String] = []
+        let timer = TimerDroplet(defaults: defaults) { messages.append($0) }
+        (timer.settings.rounds, timer.settings.playsSound) = (2, false)
+        timer.beginFocus()
+        #expect(timer.remaining > 24 * 60)
+        timer.finish()
+        #expect(timer.session?.isBreak == true && timer.total == 300 && timer.state.isRunning)
+        timer.settings.startsNext = false
+        timer.finish()
+        #expect(timer.session == TimerDroplet.Session(round: 2) && timer.state == .paused(remaining: 1500))
+        timer.finish()
+        #expect(timer.total == 900)
+        timer.finish()
+        #expect(!timer.isActive && timer.session == nil)
+        #expect(messages == ["Time for a break", "Time to focus", "Time for a break", "All 2 rounds are done"])
+        timer.begin(minutes: 5)
+        #expect(timer.session == nil)
+        timer.cancel()
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0..<250 where !condition() { try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(condition())
+    }
+
+    /// With a folder of its own, never the real one.
+    @Test func followsDownloadsFromStartToEnd() async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("old".utf8).write(to: folder.appending(path: "old.txt"))
+        var notices: [IslandNotice] = []
+        let downloads = DownloadsDroplet(defaults: defaults) { notices.append($0) }
+        downloads.settings.folder = try FileBookmark.create(for: folder)
+        downloads.start()
+        defer { downloads.stop() }
+        #expect(!downloads.hasContent)
+
+        let partial = folder.appending(path: "sample.zip.crdownload")
+        try Data("half".utf8).write(to: partial)
+        let progress = Progress(totalUnitCount: 100)
+        progress.kind = .file
+        progress.fileOperationKind = .downloading
+        progress.fileURL = partial.resolvingSymlinksInPath()
+        progress.publish()
+        progress.completedUnitCount = 40
+        await waitUntil { downloads.running.first?.fraction == 0.4 }
+        #expect(downloads.running.first?.name == "sample.zip")
+        #expect(downloads.status?.text.contains("40") == true)
+        #expect(notices.isEmpty)
+
+        progress.unpublish()
+        try FileManager.default.moveItem(at: partial, to: folder.appending(path: "sample.zip"))
+        await waitUntil { downloads.arrived.map(\.lastPathComponent) == ["sample.zip"] }
+        await waitUntil { downloads.running.isEmpty }
+        #expect(notices.map(\.kind) == [.download] && downloads.status == nil)
     }
 
     /// Keys in memory, so that a test never touches the Keychain.

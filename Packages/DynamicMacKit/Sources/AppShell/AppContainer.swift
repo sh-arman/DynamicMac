@@ -28,6 +28,7 @@ public final class AppContainer {
     let droplets: DropletRegistry
     let shortcuts: ShortcutModel
     let appearance: AppearanceSettings
+    let notices: NoticeSettings
     let integrations: Integrations
     let tools: Tools
     /// The page the settings window shows.
@@ -49,6 +50,7 @@ public final class AppContainer {
         let timer: TimerDroplet
         let battery: BatteryDroplet
         let system: SystemDroplet
+        let downloads: DownloadsDroplet
         let calculator: Calculator
     }
 
@@ -80,6 +82,8 @@ public final class AppContainer {
         self.appearance = appearance
 
         let link = Link()
+        let notices = NoticeSettings.migrated(in: defaults)
+        self.notices = notices
         let online = OnlineAccounts(defaults: defaults)
         let integrations = Integrations(
             online: online,
@@ -93,11 +97,12 @@ public final class AppContainer {
         self.integrations = integrations
         let tools = Tools(
             timer: TimerDroplet(defaults: defaults) {
-                link.notice("Time is up", "bell.fill", .orange, for: .seconds(8), priority: .urgent)
+                link.notice(.timer, $0, "bell.fill", .orange, for: .seconds(8))
             },
-            battery: BatteryDroplet(defaults: defaults) { link.notice($0, $1, $2) },
+            battery: BatteryDroplet(defaults: defaults) { link.notice(.battery, $0, $1, $2) },
+            downloads: DownloadsDroplet(defaults: defaults) { link.island?.show($0) },
             system: SystemDroplet(defaults: defaults) {
-                link.notice($0, $1, $2, for: .seconds(5))
+                link.notice(.system, $0, $1, $2, for: .seconds(5))
             } open: {
                 link.openMain(.system)
             }, calculator: Calculator(defaults: defaults, pasteboard: pasteboard))
@@ -117,6 +122,7 @@ public final class AppContainer {
             AwakeDroplet(),
             apps,
             integrations.mail,
+            tools.downloads,
         ]
         var storage: Storage?
         var problem: (any UserFacingError)?
@@ -156,7 +162,8 @@ public final class AppContainer {
         let tray = storage?.tray
         let registry = self.droplets
         island = IslandManager(
-            registry: self.droplets, settings: IslandSettings(defaults: defaults), appearance: appearance,
+            registry: self.droplets, settings: IslandSettings(defaults: defaults), notices: notices,
+            appearance: appearance,
             openSettings: { link.openSettings() },
             drop: { pasteboard in
                 // An app belongs with the other apps. Anything else goes to the tray.
@@ -184,12 +191,11 @@ public final class AppContainer {
         var captureScreenText: () -> Void = {}
 
         func notice(
-            _ title: String, _ symbol: String, _ tint: Color, for duration: Duration = .seconds(3),
-            priority: IslandNotice.Priority = .normal
+            _ kind: NoticeKind, _ title: String, _ symbol: String, _ tint: Color, for duration: Duration = .seconds(3)
         ) {
             island?.show(
-                IslandNotice(duration: duration, priority: priority) {
-                    AnyView(MessageNotice(title: title, symbol: symbol, tint: tint))
+                IslandNotice(kind: kind, duration: duration) {
+                    AnyView(NoticeLabel(title, symbol: symbol, tint: tint))
                 })
         }
     }
@@ -244,6 +250,7 @@ public final class AppContainer {
     /// Everything the user made stays: clips, files, favorite apps, accounts and the folder with screenshots.
     func resetSettings() {
         general.reset()
+        notices.reset()
         appearance.reset()
         appearance.apply()
         shortcuts.reset()
@@ -251,6 +258,7 @@ public final class AppContainer {
         tools.timer.settings.reset()
         tools.battery.settings.reset()
         tools.system.settings.reset()
+        tools.downloads.settings.values = tools.downloads.settings.values.restored
         tools.calculator.resetSettings()
         integrations.calendar.settings.reset()
         integrations.mail.settings.reset()
@@ -369,7 +377,7 @@ public final class AppContainer {
     private func notice(_ title: String, _ symbol: String) {
         island.show(
             IslandNotice(duration: .seconds(2), priority: .low) {
-                AnyView(MessageNotice(title: title, symbol: symbol, tint: .accentColor))
+                AnyView(NoticeLabel(title, symbol: symbol, tint: .accentColor))
             })
     }
 
@@ -377,9 +385,11 @@ public final class AppContainer {
         guard let clipboard = storage?.clipboard else { return }
         clipboard.onMessage = { [weak self] in self?.notice($0, $1) }
         clipboard.onSave = { [weak self] clip in
-            guard clipboard.settings.showsNotices else { return }
             self?.island.show(
-                IslandNotice(duration: .seconds(2), priority: .low) {
+                IslandNotice(
+                    kind: clip.origin == .screenshot ? .screenshot : .copy,
+                    duration: .seconds(clip.origin == .screenshot ? 4 : 2)
+                ) {
                     AnyView(ClipNotice(clip: clip, service: clipboard))
                 })
         }
@@ -401,20 +411,4 @@ private final class ActionItem: NSObject {
     }
 
     @objc private func choose() { run() }
-}
-
-private struct MessageNotice: View {
-    let title: String
-    let symbol: String
-    let tint: Color
-
-    var body: some View {
-        Label {
-            Text(title)
-        } icon: {
-            Image(systemName: symbol).foregroundStyle(tint)
-        }
-        .font(.headline)
-        .accessibilityElement(children: .combine)
-    }
 }
