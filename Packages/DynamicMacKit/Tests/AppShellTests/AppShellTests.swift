@@ -163,16 +163,25 @@ struct AppShellTests {
             func makeView() -> AnyView { AnyView(EmptyView()) }
         }
         let registry = DropletRegistry(["a", "b", "c"].map(Fake.init), defaults: defaults)
-        registry.move("a", to: "c")
+        registry.move("a", beside: "c", after: true)
         #expect(registry.widgets.map(\.info.id) == ["b", "c", "a"])
         registry.setEnabled(false, "a")
         #expect(registry.unused.map(\.info.id) == ["a"])
         // Dragging one back in turns it on.
-        registry.move("a", to: "b")
-        registry.setWide(true, "a")
+        registry.move("a", beside: "b", after: false)
+        registry.setColumns(2, "a")
         let reloaded = DropletRegistry(["a", "b", "c", "new"].map(Fake.init), defaults: defaults)
         #expect(reloaded.widgets.map(\.info.id) == ["a", "b", "c", "new"])
-        #expect(reloaded.wideIDs == ["a"])
+        #expect(reloaded.columns == ["a": 2, "b": 1, "c": 1, "new": 1])
+        reloaded.step("a", forward: true)
+        reloaded.step("new", forward: true)
+        #expect(reloaded.widgets.map(\.info.id) == ["b", "a", "c", "new"])
+        reloaded.setColumns(9, "a")
+        #expect(reloaded.columns["a"] == 3)
+        // Widths from before version 0.3.
+        defaults.removeObject(forKey: "dropletColumns")
+        defaults.set(["c"], forKey: "wideDroplets")
+        #expect(DropletRegistry(["a", "c"].map(Fake.init), defaults: defaults).columns == ["a": 1, "c": 2])
     }
 
     @Test func joinsOnlyRealMeetingServices() throws {
@@ -309,8 +318,10 @@ struct AppShellTests {
         container.shortcuts.set(nil, for: .history)
         container.island.settings.opensOnHover = false
         container.droplets.setEnabled(false, "battery")
-        container.droplets.move("mail", to: "timer")
-        container.droplets.setWide(true, "timer")
+        container.droplets.move("mail", beside: "timer", after: false)
+        container.droplets.setColumns(3, "timer")
+        container.island.settings.width = 900
+        container.island.savePreset(named: "Mine")
         container.integrations.mail.settings.minutes = 15
         container.integrations.music.settings.skippedSites = [.youTube]
         container.storage?.clipboard.settings.retentionDays = 0
@@ -324,15 +335,55 @@ struct AppShellTests {
             #expect(container.appearance.values == AppearancePreferences())
             #expect(container.shortcuts.shortcuts[.history] == AppCommand.history.defaultShortcut)
             #expect(container.island.settings.values == IslandPreferences())
-            #expect(container.droplets.unused.isEmpty)
-            #expect(container.droplets.order == container.droplets.droplets.map(\.info.id))
-            #expect(!container.droplets.wideIDs.contains("timer"))
+            #expect(container.island.currentPreset == .balanced)
+            #expect(container.droplets.unused.map(\.info.id) == ["apps", "mail"])
+            #expect(container.droplets.columns["timer"] == 1)
             #expect(container.integrations.mail.settings.values == MailPreferences())
             #expect(container.integrations.music.settings.values == MusicPreferences())
             #expect(container.storage?.clipboard.settings.retentionDays == 0)
             #expect(container.storage?.captureSettings.language == nil)
             #expect(container.storage?.captureSettings.screenshotFolder == Data([1]))
         }
+    }
+
+    @Test func presetsChangeTheIslandAndKeepTheUsersOwn() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let container = makeContainer()
+        let (island, droplets) = (container.island, container.droplets)
+        for preset in IslandPreset.builtIn {
+            island.apply(preset)
+            #expect(island.currentPreset == preset)
+        }
+        #expect(island.settings.ownPreset == nil)
+        island.settings.width = 700
+        droplets.setColumns(1, "calendar")
+        #expect(island.currentPreset == nil)
+        let own = island.arrangement
+        island.apply(.balanced)
+        #expect(island.settings.ownPreset == own)
+        island.apply(own)
+        #expect(island.arrangement == own)
+
+        #expect(!island.savePreset(named: "minimal"))
+        #expect(!island.savePreset(named: "  "))
+        #expect(island.savePreset(named: " Work "))
+        #expect(island.currentPreset?.name == "Work")
+        let again = makeContainer()
+        #expect(again.island.currentPreset?.name == "Work")
+        #expect(again.island.arrangement == own)
+        for number in 2...IslandManager.presetLimit { #expect(again.island.savePreset(named: "\(number)")) }
+        #expect(!again.island.savePreset(named: "One too many"))
+        #expect(again.island.savePreset(named: "work"))
+        again.island.deletePreset(try #require(again.island.settings.savedPresets.first))
+        #expect(again.island.settings.savedPresets.count == IslandManager.presetLimit - 1)
+    }
+
+    @Test func anExistingLayoutSurvivesTheUpdate() {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        defaults.set(["battery"], forKey: "disabledDroplets")
+        let container = makeContainer()
+        #expect(container.droplets.unused.map(\.info.id) == ["battery"])
+        #expect(container.droplets.columns["calendar"] == 2)
     }
 
     @Test func writingTheSameValueIsNoChange() {

@@ -15,8 +15,25 @@ public typealias IslandSettings = PreferenceStore<IslandPreferences>
 
 public nonisolated struct IslandPreferences: Preferences {
     public var opensOnHover = true
+    /// Seconds until it opens under the pointer, and until it closes behind it.
+    public var openDelay = 0.14
+    public var closeDelay = 0.4
     public var showsInFullScreen = false
     public var usesSwipes = true
+    /// How fast it opens and closes, compared to the original.
+    public var speed = 1.0
+    /// How many activities the closed island shows.
+    public var activityCount = 2
+    public var width = IslandMetrics().width
+    public var rows = IslandMetrics().rows
+    public var offset = IslandMetrics().offset
+    public var alignment = IslandAlignment.center
+    /// Between the cards.
+    public var spacing = 8.0
+    public var corners = 1.0
+    public var savedPresets: [IslandPreset] = []
+    /// The user's own arrangement, kept while a preset is in use.
+    public var ownPreset: IslandPreset?
     /// The style of each display, by the key that survives unplugging.
     var styles: [String: String] = [:]
 
@@ -24,10 +41,24 @@ public nonisolated struct IslandPreferences: Preferences {
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case opensOnHover = "islandOpensOnHover"
+        case openDelay = "islandOpenDelay"
+        case closeDelay = "islandCloseDelay"
+        case speed = "islandSpeed"
+        case activityCount = "islandActivityCount"
+        case width = "islandWidth"
+        case rows = "islandRows"
+        case offset = "islandOffset"
+        case alignment = "islandAlignment"
+        case spacing = "islandSpacing"
+        case corners = "islandCorners"
+        case savedPresets = "islandPresets"
+        case ownPreset = "islandOwnPreset"
         case showsInFullScreen = "islandShowsInFullScreen"
         case usesSwipes = "islandUsesSwipes"
         case styles = "islandStyles"
     }
+
+    var metrics: IslandMetrics { IslandMetrics(width: width, rows: rows, offset: offset, alignment: alignment) }
 
     public func style(for displayKey: String) -> IslandStyle {
         styles[displayKey].flatMap(IslandStyle.init) ?? .automatic
@@ -50,7 +81,7 @@ public final class IslandManager: IslandPresenting {
     public private(set) var displays: [DisplayInfo] = []
     public let settings: IslandSettings
 
-    @ObservationIgnored private let registry: DropletRegistry
+    @ObservationIgnored let registry: DropletRegistry
     @ObservationIgnored private let appearance: AppearanceSettings
     @ObservationIgnored private let openSettings: () -> Void
     @ObservationIgnored private let drop: (NSPasteboard) -> Bool
@@ -88,6 +119,7 @@ public final class IslandManager: IslandPresenting {
         MenuTracker.start()
         watchDrags()
         refresh()
+        observeSettings()
     }
 
     public func stop() {
@@ -128,11 +160,23 @@ public final class IslandManager: IslandPresenting {
         current?.edit()
     }
 
-    /// Call after changing a setting that affects the window.
+    /// Follows its own settings by itself. Call this after a change in the appearance that affects the window.
     public func settingsChanged() {
         guard isRunning else { return }
-        for controller in controllers.values { controller.applySettings() }
         refresh()
+        for controller in controllers.values { controller.settingsChanged() }
+    }
+
+    private func observeSettings() {
+        withObservationTracking {
+            _ = settings.values
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self, self.isRunning else { return }
+                self.observeSettings()
+                self.settingsChanged()
+            }
+        }
     }
 
     private var current: IslandController? {
@@ -160,7 +204,8 @@ public final class IslandManager: IslandPresenting {
         var wanted: [UInt32: IslandLayout] = [:]
         for display in current where settings.values.style(for: display.key) != .off {
             wanted[display.id] = IslandLayout(
-                display: display, prefersPill: settings.values.style(for: display.key) == .floating)
+                display: display, prefersPill: settings.values.style(for: display.key) == .floating,
+                metrics: settings.values.metrics)
         }
         for (id, controller) in controllers {
             if let layout = wanted[id] {

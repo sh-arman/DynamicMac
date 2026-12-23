@@ -104,6 +104,24 @@ struct IslandControllerTests {
         #expect(controller.activities.first?.id == "timer")
     }
 
+    @Test func settingsReachTheOpenIsland() async throws {
+        let controller = try controller(["a", "b", "c", "d", "e", "f", "g"].map { FakeDroplet($0) })
+        controller.show()
+        defer { controller.tearDown() }
+        controller.open(page: nil)
+        let tall = controller.visibleSize.height
+        controller.settings.rows = 2
+        controller.settings.spacing = 14
+        controller.place(
+            IslandLayout(
+                display: Self.display(), prefersPill: false, metrics: controller.settings.values.metrics))
+        controller.settingsChanged()
+        #expect(controller.visibleSize.height < tall)
+        controller.close()
+        controller.settings.activityCount = 0
+        #expect(controller.visibleSize == controller.layout.size(.compact))
+    }
+
     @Test func swipesOpenFoldAndChangeTabs() throws {
         let controller = try controller([FakeDroplet(), FakeDroplet("tab", placement: .page)])
         controller.show()

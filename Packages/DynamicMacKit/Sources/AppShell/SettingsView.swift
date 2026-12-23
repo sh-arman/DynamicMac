@@ -139,7 +139,7 @@ struct SettingsView: View {
         case .appearance: AppearancePage(appearance: container.appearance, island: container.island)
         case .shortcuts: ShortcutsPage(model: container.shortcuts)
         case .island: IslandPage(island: container.island)
-        case .layout: LayoutPage(registry: container.droplets, island: container.island)
+        case .layout: LayoutPage(container: container)
         case .clipboard:
             if let storage = container.storage { ClipboardPage(clipboard: storage.clipboard) } else { unavailable }
         case .capture:

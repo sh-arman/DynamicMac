@@ -1,43 +1,6 @@
 import CaptureKit
 import DesignSystem
-import DropletKit
-import IslandKit
 import SwiftUI
-
-struct IslandPage: View {
-    let island: IslandManager
-
-    var body: some View {
-        @Bindable var settings = island.settings
-        Section {
-            Toggle("Open when the pointer rests on it", isOn: $settings.opensOnHover)
-            Toggle("Swipe with two fingers", isOn: $settings.usesSwipes)
-            Toggle("Show over full-screen apps", isOn: $settings.showsInFullScreen)
-                .onChange(of: settings.showsInFullScreen) { island.settingsChanged() }
-        } footer: {
-            Text(
-                "When hover is off, click the island or use its shortcut. Swipe down on it to open, up to close, and sideways for the next tab or activity."
-            )
-        }
-        Section("Displays") {
-            ForEach(island.displays) { display in
-                Picker(
-                    display.name,
-                    selection: Binding {
-                        settings.values.style(for: display.id)
-                    } set: {
-                        settings.values.setStyle($0, for: display.id)
-                        island.settingsChanged()
-                    }
-                ) {
-                    Text(display.hasNotch ? "In the notch" : "Automatic").tag(IslandStyle.automatic)
-                    Text("Floating").tag(IslandStyle.floating)
-                    Text("Off").tag(IslandStyle.off)
-                }
-            }
-        }
-    }
-}
 
 struct CapturePage: View {
     let settings: CaptureSettings
@@ -79,24 +42,6 @@ struct CapturePage: View {
             Text("Use Copy Text from Screen in the menu, or its shortcut, and drag over any text you can see.")
         } footer: {
             Text("macOS asks for Screen Recording access the first time. The picture is read once and never saved.")
-        }
-    }
-}
-
-struct LayoutPage: View {
-    let registry: DropletRegistry
-    let island: IslandManager
-
-    var body: some View {
-        Section {
-            LayoutEditor(registry: registry).padding(.vertical, Spacing.tiny)
-        } footer: {
-            Text("Drag features to add, remove and reorder them. A feature that is not in the island does no work.")
-        }
-        Section {
-            LabeledContent("You can also arrange it in the island itself.") {
-                Button("Edit in Island") { island.edit() }
-            }
         }
     }
 }

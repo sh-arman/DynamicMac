@@ -8,8 +8,9 @@ import SwiftUI
 @Observable
 final class IslandController {
     struct Timing {
-        var hover = Duration.milliseconds(140)
-        var collapse = Duration.milliseconds(400)
+        /// Tests set these two. Otherwise the user's settings count.
+        var hover: Duration?
+        var collapse: Duration?
         /// Between two songs there is a moment without a status. The closed island waits before it gets narrow.
         var status = Duration.milliseconds(1500)
     }
@@ -42,7 +43,7 @@ final class IslandController {
     @ObservationIgnored let panel = IslandPanel()
     @ObservationIgnored private let host = IslandHostView()
     @ObservationIgnored private let notices: NoticeCenter
-    @ObservationIgnored private let settings: IslandSettings
+    @ObservationIgnored let settings: IslandSettings
     @ObservationIgnored private let timing: Timing
     @ObservationIgnored private let drop: (NSPasteboard) -> Bool
     @ObservationIgnored private var waitTask: Task<Void, Never>?
@@ -87,6 +88,7 @@ final class IslandController {
         panel.setFrame(layout.windowFrame, display: true)
         host.islandFrame = hoverFrame
         panel.orderFrontRegardless()
+        observe()
         contentChanged()
     }
 
@@ -108,7 +110,12 @@ final class IslandController {
         host.islandFrame = hoverFrame
     }
 
-    func applySettings() {
+    func settingsChanged() {
+        applySettings()
+        contentChanged()
+    }
+
+    private func applySettings() {
         panel.appearance = appearance.keepsIslandDark ? NSAppearance(named: .darkAqua) : nil
         panel.collectionBehavior =
             settings.showsInFullScreen
@@ -207,8 +214,12 @@ final class IslandController {
             }
             return
         }
-        waitTask = Task { [weak self, timing] in
-            try? await Task.sleep(for: wait == .toOpen ? timing.hover : timing.collapse)
+        let delay =
+            wait == .toOpen
+            ? timing.hover ?? .seconds(min(max(settings.openDelay, 0), 2))
+            : timing.collapse ?? .seconds(min(max(settings.closeDelay, 0), 10))
+        waitTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
             while !Task.isCancelled, wait == .toClose, self?.isInUse == true {
                 try? await Task.sleep(for: .milliseconds(200))
             }
@@ -245,7 +256,7 @@ final class IslandController {
         if content.isEditing { return notice + IslandLayout.editorHeight }
         let rows = WidgetGrid.rows(WidgetGrid.places(registry.widgets.map { registry.card(for: $0) }))
         return notice + 2 * Spacing.medium
-            + WidgetGrid.height(rows: min(max(rows, 2), 4), spacing: Spacing.small)
+            + WidgetGrid.height(rows: min(max(rows, 2), layout.metrics.rows), spacing: settings.cardSpacing)
     }
 
     private func change(_ edit: (inout Content) -> Void = { _ in }) {
@@ -277,7 +288,8 @@ final class IslandController {
             let motion = appearance.look.motion.reduced(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
             animationCount += 1
             let count = animationCount
-            withAnimation(motion.island(opens: size.height >= visibleSize.height), update) { [weak self] in
+            withAnimation(motion.island(opens: size.height >= visibleSize.height, speed: settings.motionSpeed), update)
+            { [weak self] in
                 // An interrupted animation also ends, and only the last one counts.
                 if self?.animationCount == count { self?.settled() }
             }
@@ -308,21 +320,26 @@ final class IslandController {
         withObservationTracking {
             _ = registry.activities
             _ = registry.enabledIDs
-            _ = registry.wideIDs
+            _ = registry.columns
             _ = registry.order
             _ = notices.current
         } onChange: { [weak self] in
-            Task { @MainActor in self?.contentChanged() }
+            Task { @MainActor in
+                guard let self, self.panel.contentView != nil else { return }
+                self.observe()
+                self.contentChanged()
+            }
         }
     }
 
     private func contentChanged() {
         guard panel.contentView != nil else { return }
-        observe()
         statusTask?.cancel()
         let all = registry.activities
         let front = all.first { $0.id == frontID }
-        let shown = Array(((front.map { [$0] } ?? []) + all.filter { $0.id != front?.id }).prefix(2))
+        let shown = Array(
+            ((front.map { [$0] } ?? []) + all.filter { $0.id != front?.id }).prefix(
+                min(max(settings.activityCount, 0), 2)))
         if shown.isEmpty, !activities.isEmpty {
             statusTask = Task { [weak self, timing] in
                 try? await Task.sleep(for: timing.status)
@@ -343,8 +360,15 @@ final class IslandController {
     }
 }
 
+extension IslandSettings {
+    var cardSpacing: CGFloat {
+        min(max(spacing, IslandMetrics.spacings.lowerBound), IslandMetrics.spacings.upperBound)
+    }
+    var motionSpeed: Double { min(max(speed, 0.4), 2.5) }
+}
+
 extension DropletRegistry {
     func card(for droplet: any Droplet) -> WidgetGrid.Card {
-        WidgetGrid.Card(columns: wideIDs.contains(droplet.info.id) ? 2 : 1, units: droplet.info.isShort ? 1 : 2)
+        WidgetGrid.Card(columns: columns[droplet.info.id] ?? 1, units: droplet.info.isShort ? 1 : 2)
     }
 }

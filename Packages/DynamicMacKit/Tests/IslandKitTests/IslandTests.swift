@@ -50,6 +50,33 @@ struct IslandTests {
         }
     }
 
+    @Test func everySizeAndPlaceStaysOnTheDisplay() {
+        for display in [Self.notched, Self.external, Self.oddNotch] {
+            for prefersPill in [true, false] {
+                for alignment in IslandAlignment.allCases {
+                    for (width, rows, offset) in [(560, 2, 0), (960, 6, 60), (-5, 99, .infinity)]
+                        as [(Double, Int, Double)]
+                    {
+                        let layout = IslandLayout(
+                            display: display, prefersPill: prefersPill,
+                            metrics: IslandMetrics(width: width, rows: rows, offset: offset, alignment: alignment))
+                        #expect(display.frame.contains(layout.windowFrame))
+                        #expect(layout.windowFrame == layout.windowFrame.integral)
+                        let height = WidgetGrid.height(rows: layout.metrics.rows, spacing: 14) + 24
+                        for phase in [IslandPhase.compact, .notice, .expanded] {
+                            let frame = layout.frame(for: layout.size(phase, side: 88, contentHeight: height))
+                            #expect(layout.windowFrame.contains(frame))
+                        }
+                        // The notch cannot move, so the island in it does not either.
+                        if layout.usesNotch {
+                            #expect(layout.frame(for: layout.size(.compact)) == display.notch)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test func fitsANarrowDisplay() {
         let small = Display(
             id: 3, key: "small", name: "Small", frame: CGRect(x: 0, y: 0, width: 640, height: 480), menuBarHeight: 24,

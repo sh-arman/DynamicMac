@@ -21,6 +21,33 @@ nonisolated enum IslandPhase: Equatable, Sendable {
     case compact, notice, expanded
 }
 
+/// Where a floating island sits. An island in the notch stays there.
+public nonisolated enum IslandAlignment: String, Codable, CaseIterable, Sendable {
+    case leading, center, trailing
+}
+
+/// What the user can change about the island's size and place.
+public nonisolated struct IslandMetrics: Equatable, Sendable {
+    public static let widths: ClosedRange<Double> = 560...960
+    public static let heights = 2...6
+    public static let offsets: ClosedRange<Double> = 0...60
+    public static let spacings: ClosedRange<Double> = 4...14
+
+    var width: Double = 720
+    /// The most units of cards that show without scrolling.
+    var rows = 4
+    var offset: Double = 3
+    var alignment = IslandAlignment.center
+
+    /// Saved values may come from another version or from outside.
+    var limited: IslandMetrics {
+        IslandMetrics(
+            width: min(max(width, Self.widths.lowerBound), Self.widths.upperBound),
+            rows: min(max(rows, Self.heights.lowerBound), Self.heights.upperBound),
+            offset: min(max(offset, Self.offsets.lowerBound), Self.offsets.upperBound), alignment: alignment)
+    }
+}
+
 /// Sizes and positions for one display, in AppKit screen coordinates.
 nonisolated struct IslandLayout: Equatable, Sendable {
     static let pageHeight: CGFloat = 264
@@ -35,9 +62,11 @@ nonisolated struct IslandLayout: Equatable, Sendable {
     let display: Display
     /// Whether the island grows out of the notch. Otherwise it is a floating pill.
     let usesNotch: Bool
+    let metrics: IslandMetrics
 
-    init(display: Display, prefersPill: Bool) {
+    init(display: Display, prefersPill: Bool, metrics: IslandMetrics = IslandMetrics()) {
         self.display = display
+        self.metrics = metrics.limited
         usesNotch = display.notch != nil && !prefersPill
     }
 
@@ -59,31 +88,45 @@ nonisolated struct IslandLayout: Equatable, Sendable {
         case .notice:
             return CGSize(width: min(max(notchWidth + 180, 420), limit), height: headerHeight + 84)
         case .expanded:
-            return CGSize(width: min(max(notchWidth + 500, 720), limit), height: headerHeight + contentHeight)
+            return CGSize(width: min(max(notchWidth + 320, metrics.width), limit), height: headerHeight + contentHeight)
         }
     }
 
     /// The middle of the notch, or of the display.
     private var centerX: CGFloat { usesNotch ? display.notch?.midX ?? display.frame.midX : display.frame.midX }
 
+    var alignment: IslandAlignment { usesNotch ? .center : metrics.alignment }
+
     func frame(for size: CGSize) -> CGRect {
         let top = display.frame.maxY - topInset
-        return CGRect(x: centerX - size.width / 2, y: top - size.height, width: size.width, height: size.height)
+        let left =
+            switch alignment {
+            case .leading: display.frame.minX + Self.margin
+            case .center: centerX - size.width / 2
+            case .trailing: display.frame.maxX - Self.margin - size.width
+            }
+        return CGRect(x: left, y: top - size.height, width: size.width, height: size.height)
     }
 
-    /// The window has room for the largest island and never changes, so nothing can jump while the island moves.
-    /// Where nothing is drawn, clicks go to whatever is below.
+    /// The window has room for the largest island and changes only with the display and the settings, so nothing can
+    /// jump while the island moves. Where nothing is drawn, clicks go to whatever is below.
     var windowFrame: CGRect {
-        let tallest = max(Self.pageHeight, Self.editorHeight) + Self.noticeHeight
+        let cards = WidgetGrid.height(rows: metrics.rows, spacing: IslandMetrics.spacings.upperBound)
+        let tallest = max(Self.pageHeight, Self.editorHeight, cards + Self.margin) + Self.noticeHeight
         let island = frame(for: size(.expanded, contentHeight: tallest))
         let left = (island.minX - Self.margin).rounded(.down)
         let bottom = max(island.minY - Self.margin, display.frame.minY).rounded(.down)
+        let height = display.frame.maxY - bottom
+        guard alignment == .center else {
+            let right = (island.maxX + Self.margin).rounded(.up)
+            return CGRect(x: left, y: bottom, width: right - left, height: height)
+        }
         // Whole points on the left and the same distance on the right keep the island exactly in the middle.
-        return CGRect(x: left, y: bottom, width: 2 * (centerX - left), height: display.frame.maxY - bottom)
+        return CGRect(x: left, y: bottom, width: 2 * (centerX - left), height: height)
     }
 
     /// The gap between the top of the window and the island.
-    var topInset: CGFloat { usesNotch ? 0 : 3 }
+    var topInset: CGFloat { usesNotch ? 0 : metrics.offset }
 
     /// Where a dragged file makes the island open early.
     var dragZone: CGRect {

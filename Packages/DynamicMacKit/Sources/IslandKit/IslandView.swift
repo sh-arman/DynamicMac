@@ -20,7 +20,7 @@ struct IslandView: View {
         let bottom =
             phase == .compact
             ? (layout.usesNotch ? 10 : layout.headerHeight / 2)
-            : controller.appearance.look.radius(Radius.panel)
+            : controller.appearance.look.radius(Radius.panel) * min(max(controller.settings.corners, 0), 1.4)
         return IslandShape(topRadius: layout.usesNotch ? 0 : bottom, bottomRadius: bottom, flare: flare)
     }
 
@@ -37,7 +37,8 @@ struct IslandView: View {
                 radius: 12, y: 6
             )
             .padding(.top, layout.topInset)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .padding(.horizontal, layout.alignment == .center ? 0 : IslandLayout.margin)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
             .overlayPreferenceValue(SharedArtwork.Key.self) { artwork in
                 GeometryReader { proxy in
                     if let artwork {
@@ -65,8 +66,17 @@ struct IslandView: View {
             .styled(by: controller.appearance)
     }
 
+    private var alignment: Alignment {
+        switch layout.alignment {
+        case .leading: .topLeading
+        case .center: .top
+        case .trailing: .topTrailing
+        }
+    }
+
     private var emerging: AnyTransition {
-        .emerging(controller.appearance.look.motion.reduced(reduceMotion))
+        .emerging(
+            controller.appearance.look.motion.reduced(reduceMotion), speed: controller.settings.motionSpeed)
     }
 
     /// Always all in one place, so that one can turn into the other.
@@ -108,11 +118,11 @@ struct IslandView: View {
 
 extension AnyTransition {
     /// New content waits until the body has made room for it. Old content is gone before the body gets small.
-    fileprivate static func emerging(_ motion: MotionLevel) -> AnyTransition {
+    fileprivate static func emerging(_ motion: MotionLevel, speed: Double) -> AnyTransition {
         guard motion == .full else { return .opacity }
         return .asymmetric(
-            insertion: AnyTransition(Emerge()).animation(.easeOut(duration: 0.24).delay(0.07)),
-            removal: AnyTransition(Emerge()).animation(.easeOut(duration: 0.12)))
+            insertion: AnyTransition(Emerge()).animation(.easeOut(duration: 0.24).delay(0.07).speed(speed)),
+            removal: AnyTransition(Emerge()).animation(.easeOut(duration: 0.12).speed(speed)))
     }
 }
 
@@ -255,7 +265,7 @@ private struct HomePage: View {
     }
 
     private var cards: some View {
-        WidgetGrid(spacing: Spacing.small) {
+        WidgetGrid(spacing: controller.settings.cardSpacing) {
             ForEach(registry.widgets, id: \.info.id) { droplet in
                 droplet.makeView()
                     .padding(Spacing.medium)

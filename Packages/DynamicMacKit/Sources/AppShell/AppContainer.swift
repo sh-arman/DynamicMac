@@ -125,6 +125,7 @@ public final class AppContainer {
                 return tray?.accept(pasteboard) ?? false
             })
         link.island = island
+        if !onboarding.isFinished, !droplets.isArranged { island.reset() }
         link.openSettings = { [weak self] in self?.openSettings() }
         connectNotices()
     }
@@ -191,9 +192,7 @@ public final class AppContainer {
         appearance.reset()
         appearance.apply()
         shortcuts.reset()
-        island.settings.reset()
-        island.settingsChanged()
-        droplets.reset()
+        island.reset()
         integrations.calendar.settings.reset()
         integrations.mail.settings.reset()
         integrations.music.settings.reset()
