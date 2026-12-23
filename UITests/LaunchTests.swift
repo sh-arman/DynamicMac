@@ -216,38 +216,41 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
     }
 
-    /// The settings of notices, and a file that this test sends to a folder of its own, as a browser would.
-    @MainActor func testNoticesAndDownloads() throws {
-        continueAfterFailure = true
+    @MainActor func testNotices() throws {
+        let app = XCUIApplication()
+        let settings = openSettings("Notifications", in: app)
+        capture("10 Settings notifications")
+        // A list only makes the rows in view, and these are at its end.
+        settings.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.6)).scroll(byDeltaX: 0, deltaY: -2000)
+        Thread.sleep(forTimeInterval: 1)
+        // The switches of a form carry no names here, and that of the quiet hours is the last one.
+        let quietHours = settings.switches.element(boundBy: settings.switches.count - 1)
+        quietHours.click()
+        Thread.sleep(forTimeInterval: 1)
+        capture("10 Settings quiet hours")
+        XCTAssertTrue(settings.datePickers.firstMatch.exists)
+        settings.buttons["Show Example"].click()
+        XCTAssertTrue(app.staticTexts["This is a notice"].waitForExistence(timeout: 3))
+        capture("10 Settings example notice")
+        XCTAssertTrue(app.staticTexts["This is a notice"].waitForNonExistence(timeout: 8))
+
+        // Printed for a person to judge. The system's own controls bring up some of them.
+        try app.performAccessibilityAudit { issue in
+            print("AUDIT \(issue.compactDescription): \(issue.element?.debugDescription.prefix(160) ?? "")")
+            return true
+        }
+        choose("Quit DynamicMac", in: app)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+    }
+
+    /// A file that this test sends to a folder of its own, as a browser would.
+    @MainActor func testDownloads() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Sample folder")
         try? FileManager.default.removeItem(at: folder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let app = XCUIApplication()
-        app.launchArguments = ["--temporary-data"]
-        app.launch()
-        XCTAssertTrue(app.buttons["Get Started"].waitForExistence(timeout: 15))
-        app.buttons["Get Started"].click()
-
-        choose("Settings…", in: app)
-        let settings = app.windows["Settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        settings.buttons["Notifications"].firstMatch.click()
-        Thread.sleep(forTimeInterval: 1)
-        capture("10 Settings notifications")
-        // A list only makes the rows in view, and these are at its end.
-        settings.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.6)).scroll(byDeltaX: 0, deltaY: -2000)
-        Thread.sleep(forTimeInterval: 1)
-        settings.switches["Quiet hours"].firstMatch.click()
-        Thread.sleep(forTimeInterval: 1)
-        capture("10 Settings quiet hours")
-        // Else the notice of the download below would be left out at night.
-        settings.switches["Quiet hours"].firstMatch.click()
-        settings.buttons["Show Example"].click()
-        XCTAssertTrue(app.staticTexts["This is a notice"].waitForExistence(timeout: 3))
-        capture("10 Settings example notice")
-        XCTAssertTrue(app.staticTexts["This is a notice"].waitForNonExistence(timeout: 8))
-        settings.buttons["Downloads"].firstMatch.click()
+        let settings = openSettings("Downloads", in: app)
         settings.buttons["Choose…"].click()
         Thread.sleep(forTimeInterval: 2)
         app.typeKey("g", modifierFlags: [.command, .shift])
@@ -285,12 +288,6 @@ final class LaunchTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         capture("10 Focus timer and downloads card")
         close(app)
-
-        // Printed for a person to judge. The system's own controls bring up some of them.
-        try app.performAccessibilityAudit { issue in
-            print("AUDIT \(issue.compactDescription): \(issue.element?.debugDescription.prefix(160) ?? "")")
-            return true
-        }
         choose("Quit DynamicMac", in: app)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
     }
@@ -298,7 +295,6 @@ final class LaunchTests: XCTestCase {
     /// A real clean, from allowing the folder to the Trash. The test runner may not write to the home folder, so the
     /// workflow makes the folder first.
     @MainActor func testCleaner() throws {
-        continueAfterFailure = true
         let home = URL(filePath: String(cString: getpwuid(getuid()).pointee.pw_dir))
         let folder = home.appending(path: "Cleaner sample")
         let file = folder.appending(path: "large sample.bin")
@@ -333,7 +329,8 @@ final class LaunchTests: XCTestCase {
         XCTAssertFalse(main.buttons["Move to Trash…"].isEnabled)
         row.click()
         main.buttons["Move to Trash…"].click()
-        let confirm = app.buttons["Move to Trash"].firstMatch
+        // The Touch Bar has buttons of the same name.
+        let confirm = main.sheets.buttons["Move to Trash"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 3))
         capture("11 Cleaner confirmation")
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path(percentEncoded: false)))
@@ -346,6 +343,19 @@ final class LaunchTests: XCTestCase {
             FileManager.default.fileExists(atPath: folder.appending(path: "small.txt").path(percentEncoded: false)))
         choose("Quit DynamicMac", in: app)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+    }
+
+    @MainActor private func openSettings(_ page: String, in app: XCUIApplication) -> XCUIElement {
+        app.launchArguments = ["--temporary-data"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Get Started"].waitForExistence(timeout: 15))
+        app.buttons["Get Started"].click()
+        choose("Settings…", in: app)
+        let settings = app.windows["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.buttons[page].firstMatch.click()
+        Thread.sleep(forTimeInterval: 1)
+        return settings
     }
 
     @MainActor private func choose(_ item: String, in app: XCUIApplication) {

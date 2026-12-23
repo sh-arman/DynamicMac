@@ -246,8 +246,8 @@ Started on 23 December 2026, version 0.3.0 (20). Not finished.
 | Build 18 at rest | 0.24% | 82 MB |
 | Build 20, 32 minutes, sound in Chrome without the extension, windows hardly used | 2.5% | 80 MB, peak 85 MB |
 
-**Run:** the UI walk of all pages on a cloud Mac with build 19 passed. 181 of 182 package tests pass on the MacBook Pro. `onlyTheVisibleIslandTakesClicks` failed on builds 19 and 20 alike, after it had passed with build 19 the same day. It probably needs the desktop in front, not a full-screen app.
+**Run:** the UI walk of all pages on a cloud Mac with build 19 passed. All 182 package tests pass on the MacBook Pro with build 20, `onlyTheVisibleIslandTakesClicks` in a run of its own: it failed while the settings window was not on the visible desktop, and passed there and on a cloud Mac. In the cleaner, a click-through on a cloud Mac with build 20 allowed a folder, scanned it, listed only the large file and asked before moving it.
 
 **Not measured:** build 20 in silence, music playback with the extension, several activities, the open island, the open system monitor, hours of use.
 
-**Untested:** a clean by click, quiet hours and the Downloads card. Their steps in the UI walk had mistakes, which are fixed but have not run.
+**Untested:** the last click of a clean, quiet hours and the Downloads card. Their steps in the UI walk had mistakes, which are fixed but have not run.

@@ -55,10 +55,11 @@ nonisolated enum VideoLock {
     static func isHeld(by bundleID: String) -> Bool {
         var list: Unmanaged<CFDictionary>?
         guard IOPMCopyAssertionsByProcess(&list) == kIOReturnSuccess,
-            let assertions = list?.takeRetainedValue() as? [NSNumber: [[String: Any]]]
+            let assertions = list?.takeRetainedValue() as NSDictionary?
         else { return false }
         return NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).contains { app in
-            assertions[NSNumber(value: app.processIdentifier)]?.contains {
+            // Only this app's entries are converted, because this is asked several times a second.
+            (assertions[NSNumber(value: app.processIdentifier)] as? [NSDictionary])?.contains {
                 $0[kIOPMAssertionNameKey] as? String == name
             } ?? false
         }
