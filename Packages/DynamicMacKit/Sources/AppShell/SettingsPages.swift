@@ -433,10 +433,12 @@ struct ShortcutsPage: View {
 
 /// Shown on the About page. Fields that are `nil` stay hidden.
 private enum Creator {
-    static let name = "Arman"
+    static let name = "Shajedul Hasan Arman"
     static let email: String? = nil
     static let links: [(title: String, symbol: String, address: String)] = [
-        ("GitHub", "chevron.left.forwardslash.chevron.right", "https://github.com/sh-arman")
+        ("LinkedIn", "person.crop.square", "https://www.linkedin.com/in/armanhasan98/"),
+        ("Website", "globe", "https://sh-arman.github.io/website/"),
+        ("GitHub", "chevron.left.forwardslash.chevron.right", "https://github.com/sh-arman"),
     ]
 }
 
@@ -452,7 +454,7 @@ struct AboutPage: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, Spacing.small)
         }
-        Section("Created by") {
+        Section("Creator") {
             Text(Creator.name).font(.headline)
             ForEach(Creator.links, id: \.address) { link in
                 if let url = URL(string: link.address) {
@@ -465,6 +467,13 @@ struct AboutPage: View {
         }
         Section {
             Text("DynamicMac never uses the network. What it stores stays on this Mac.").foregroundStyle(.secondary)
+        } footer: {
+            Text(
+                "DynamicMac is free, open source software under the MIT license. Anyone may use, study, change and share it."
+            )
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.top, Spacing.small)
         }
     }
 
