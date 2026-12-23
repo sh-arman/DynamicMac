@@ -254,8 +254,9 @@ final class IslandController {
         let notice = notices.current?.priority == .urgent ? IslandLayout.noticeHeight : 0
         if registry.pages.contains(where: { $0.info.id == content.page }) { return notice + IslandLayout.pageHeight }
         if content.isEditing { return notice + IslandLayout.editorHeight }
-        let rows = WidgetGrid.rows(WidgetGrid.places(registry.widgets.map { registry.card(for: $0) }))
-        return notice + 2 * Spacing.medium
+        let rows = WidgetGrid.rows(
+            WidgetGrid.places(registry.widgets.map { registry.card(for: $0, rows: layout.metrics.rows) }))
+        return notice + Spacing.medium
             + WidgetGrid.height(rows: min(max(rows, 2), layout.metrics.rows), spacing: settings.cardSpacing)
     }
 
@@ -368,7 +369,7 @@ extension IslandSettings {
 }
 
 extension DropletRegistry {
-    func card(for droplet: any Droplet) -> WidgetGrid.Card {
-        WidgetGrid.Card(columns: columns[droplet.info.id] ?? 1, units: droplet.info.isShort ? 1 : 2)
+    func card(for droplet: any Droplet, rows: Int) -> WidgetGrid.Card {
+        WidgetGrid.Card(droplet.info, columns: columns[droplet.info.id] ?? 1, rows: rows)
     }
 }

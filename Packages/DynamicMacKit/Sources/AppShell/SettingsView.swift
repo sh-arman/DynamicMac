@@ -84,6 +84,7 @@ struct SettingsView: View {
     }
 
     let container: AppContainer
+    @Environment(\.look) private var look
     @FocusState private var focusedPage: Page?
 
     private var page: Page { container.settingsPage }
@@ -131,6 +132,8 @@ struct SettingsView: View {
                     .clipped()
                     .id(page)
             }
+            // The sidebar stays glass. Text needs a calmer ground.
+            .background(Color(nsColor: .windowBackgroundColor).opacity(0.8 * look.window.density))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { Pane(shape: .rect) }

@@ -29,7 +29,7 @@ public nonisolated struct MusicPreferences: Preferences {
 public final class MusicDroplet: Droplet {
     public let info = DropletInfo(
         id: "music", name: "Now Playing", symbol: "music.note",
-        summary: "Music, Spotify, and YouTube in Safari and Chrome.", placement: .widget, startsWide: true)
+        summary: "Music, Spotify, and YouTube in Safari and Chrome.", placement: .widget, units: 4)
 
     public let settings: MusicSettings
     private(set) var source: MediaSource?
@@ -174,7 +174,6 @@ private struct Cover: View {
     @Environment(\.look) private var look
     let artwork: NSImage?
     let source: MediaSource
-    let size: CGFloat
 
     var body: some View {
         Group {
@@ -187,7 +186,7 @@ private struct Cover: View {
                     .rounded(Radius.card)
             }
         }
-        .frame(width: size, height: size)
+        .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
     }
 }
@@ -199,7 +198,7 @@ private struct TrackNotice: View {
 
     var body: some View {
         HStack(spacing: Spacing.medium) {
-            Cover(artwork: artwork, source: source, size: 48)
+            Cover(artwork: artwork, source: source).frame(width: 48, height: 48)
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 Text(track.title).font(.headline).lineLimit(1)
                 Text(track.artist.isEmpty ? source.name : track.artist)
@@ -212,44 +211,116 @@ private struct TrackNotice: View {
 }
 
 private struct MusicWidget: View {
+    @Environment(\.look) private var look
     let info: DropletInfo
     let droplet: MusicDroplet
 
     var body: some View {
-        Group {
-            if let track = droplet.track, let source = droplet.source {
-                HStack(spacing: Spacing.medium) {
-                    Cover(artwork: droplet.artwork, source: source, size: 92)
+        GeometryReader { proxy in
+            let isTall = proxy.size.height > 180
+            Group {
+                if let track = droplet.track, let source = droplet.source {
+                    if isTall { tall(track, source) } else { wide(track, source, cover: min(proxy.size.height, 106)) }
+                } else {
                     VStack(alignment: .leading, spacing: 0) {
-                        HStack(spacing: Spacing.small) {
-                            Text(track.title).font(.headline).lineLimit(1)
-                            Spacer(minLength: 0)
-                            PlayingBars(isPlaying: track.isPlaying, color: source.tint).frame(width: 16, height: 12)
-                        }
-                        Text(track.artist.isEmpty ? source.name : "\(track.artist) · \(source.name)")
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        Spacer(minLength: 0)
-                        if track.isControllable { controls(track) } else { hint(source) }
+                        WidgetHeader(info: info)
+                        idle(isTall: isTall).frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
-                .frame(maxHeight: .infinity)
-            } else {
-                VStack(alignment: .leading, spacing: Spacing.snug) {
-                    WidgetHeader(info: info)
-                    if !droplet.undecided.isEmpty {
-                        Prompt(
-                            "Shows what plays in \(droplet.undecided.map(\.name).formatted(.list(type: .and))).",
-                            symbol: "play.circle.fill"
-                        ) { Button("Connect") { Task { await droplet.connect(droplet.undecided) } } }
-                    } else {
-                        Prompt(
-                            MusicDroplet.available.isEmpty ? "Not available in this version." : "Nothing is playing.",
-                            symbol: "play.circle.fill")
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+        // The cover gives the whole card its color.
+        .background {
+            if let artwork = droplet.artwork {
+                Color.clear
+                    .overlay {
+                        Image(nsImage: artwork).resizable().scaledToFill().blur(radius: 36).saturation(1.3)
+                            .opacity(0.45)
+                    }
+                    .clipShape(.rect(cornerRadius: look.radius(Radius.widget), style: .continuous))
+                    .padding(-Spacing.card)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .task { await droplet.watch() }
+    }
+
+    private func tall(_ track: MediaSource.Track, _ source: MediaSource) -> some View {
+        VStack(spacing: Spacing.small) {
+            Cover(artwork: droplet.artwork, source: source).frame(maxWidth: .infinity, alignment: .leading)
+            title(track, source)
+            if track.isControllable { controls(track) } else { hint(source) }
+        }
+    }
+
+    private func wide(_ track: MediaSource.Track, _ source: MediaSource, cover: CGFloat) -> some View {
+        HStack(spacing: Spacing.card) {
+            Cover(artwork: droplet.artwork, source: source).frame(width: cover, height: cover)
+            VStack(alignment: .leading, spacing: 0) {
+                title(track, source)
+                Spacer(minLength: 0)
+                if track.isControllable { controls(track) } else { hint(source) }
+            }
+        }
+    }
+
+    private func title(_ track: MediaSource.Track, _ source: MediaSource) -> some View {
+        HStack(spacing: Spacing.small) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(track.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                Text(track.artist.isEmpty ? source.name : track.artist)
+                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            PlayingBars(isPlaying: track.isPlaying, color: source.tint).frame(width: 18, height: 14)
+        }
+    }
+
+    private func idle(isTall: Bool) -> some View {
+        let undecided = droplet.undecided
+        let layout =
+            isTall ? AnyLayout(VStackLayout(spacing: Spacing.medium)) : AnyLayout(HStackLayout(spacing: Spacing.medium))
+        return layout {
+            Image(systemName: "music.note")
+                .font(.system(size: isTall ? 30 : 22, weight: .medium))
+                .foregroundStyle(.pink)
+                .frame(width: isTall ? 84 : 56, height: isTall ? 84 : 56)
+                .background(
+                    .pink.opacity(0.18), in: .rect(cornerRadius: look.radius(Radius.widget), style: .continuous)
+                )
+                .accessibilityHidden(true)
+            VStack(alignment: isTall ? .center : .leading, spacing: Spacing.small) {
+                if MusicDroplet.available.isEmpty {
+                    message("Not available in this version")
+                } else if !undecided.isEmpty {
+                    message("Show what plays in \(undecided.map(\.name).formatted(.list(type: .and)))")
+                    Button("Connect") { Task { await droplet.connect(undecided) } }.quietButton()
+                } else {
+                    message("Nothing is playing")
+                    HStack(spacing: Spacing.small) {
+                        ForEach(MusicDroplet.available.filter { !$0.isBrowser && Automation.isInstalled($0.bundleID) })
+                        {
+                            source in
+                            Button {
+                                Automation.launch(source.bundleID)
+                            } label: {
+                                AppIcon(bundleID: source.bundleID).frame(width: 30, height: 30).contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Open \(source.name)")
+                            .accessibilityLabel("Open \(source.name)")
+                        }
                     }
                 }
             }
         }
-        .task { await droplet.watch() }
+    }
+
+    private func message(_ text: String) -> some View {
+        Text(text).font(.callout).foregroundStyle(.secondary).lineLimit(3)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func hint(_ source: MediaSource) -> some View {
@@ -257,23 +328,28 @@ private struct MusicWidget: View {
     }
 
     @ViewBuilder private func controls(_ track: MediaSource.Track) -> some View {
-        // The players are asked every few seconds. In between, the clock moves the position on.
-        TimelineView(.animation(minimumInterval: 1, paused: !track.isPlaying)) { context in
-            let position = track.position(at: context.date, checkedAt: droplet.checkedAt)
-            HStack(spacing: Spacing.small) {
-                time(position)
-                SeekBar(position: position, duration: track.duration) { droplet.send(.seek($0)) }
-                time(track.duration)
+        VStack(spacing: Spacing.tiny) {
+            // The players are asked every few seconds. In between, the clock moves the position on.
+            TimelineView(.animation(minimumInterval: 1, paused: !track.isPlaying)) { context in
+                let position = track.position(at: context.date, checkedAt: droplet.checkedAt)
+                VStack(spacing: 0) {
+                    SeekBar(position: position, duration: track.duration) { droplet.send(.seek($0)) }
+                    HStack {
+                        time(position)
+                        Spacer(minLength: 0)
+                        time(track.duration)
+                    }
+                }
             }
-        }
-        HStack(spacing: Spacing.medium) {
-            PlayerButton("Previous", symbol: "backward.fill", size: 14) { droplet.send(.previous) }
-            PlayerButton(track.isPlaying ? "Pause" : "Play", symbol: track.isPlaying ? "pause.fill" : "play.fill") {
-                droplet.send(.playPause)
+            HStack(spacing: Spacing.large) {
+                PlayerButton("Previous", symbol: "backward.fill", size: 16) { droplet.send(.previous) }
+                PlayerButton(track.isPlaying ? "Pause" : "Play", symbol: track.isPlaying ? "pause.fill" : "play.fill") {
+                    droplet.send(.playPause)
+                }
+                PlayerButton("Next", symbol: "forward.fill", size: 16) { droplet.send(.next) }
             }
-            PlayerButton("Next", symbol: "forward.fill", size: 14) { droplet.send(.next) }
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity)
     }
 
     private func time(_ seconds: Double) -> some View {
@@ -291,7 +367,7 @@ private struct PlayerButton: View {
     private let action: () -> Void
     @State private var isHovered = false
 
-    init(_ title: String, symbol: String, size: CGFloat = 20, action: @escaping () -> Void) {
+    init(_ title: String, symbol: String, size: CGFloat = 24, action: @escaping () -> Void) {
         self.title = title
         self.symbol = symbol
         self.size = size
@@ -303,7 +379,7 @@ private struct PlayerButton: View {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .semibold))
                 .contentTransition(.symbolEffect(.replace))
-                .frame(width: 34, height: 30)
+                .frame(width: 38, height: 30)
                 .background(.primary.opacity(isHovered ? 0.12 : 0), in: .capsule)
                 .contentShape(.capsule)
         }
@@ -326,7 +402,7 @@ private struct SeekBar: View {
             let progress = dragged ?? min(max(position / max(duration, 1), 0), 1)
             ZStack(alignment: .leading) {
                 Capsule().fill(.primary.opacity(0.15))
-                Capsule().fill(.tint).frame(width: proxy.size.width * progress)
+                Capsule().fill(.primary.opacity(0.85)).frame(width: proxy.size.width * progress)
             }
             .frame(height: 5)
             .frame(maxHeight: .infinity)

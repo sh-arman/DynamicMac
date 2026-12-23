@@ -7,6 +7,8 @@ public struct DropletInfo: Identifiable, Sendable, Hashable {
         case page
         /// Is a card on the island's Home tab.
         case widget
+        /// Is a round button at the top of the island. Its view is that button.
+        case button
     }
 
     public let id: String
@@ -16,12 +18,12 @@ public struct DropletInfo: Identifiable, Sendable, Hashable {
     public let placement: Placement
     /// Whether a widget takes two columns until the user changes it.
     public let startsWide: Bool
-    /// Whether a widget is a single line, and so needs only half the height of the others.
-    public let isShort: Bool
+    /// The height of a narrow widget, in units of the grid. A wide one takes at most two.
+    public let units: Int
 
     public init(
         id: String, name: String, symbol: String, summary: String, placement: Placement, startsWide: Bool = false,
-        isShort: Bool = false
+        units: Int = 2
     ) {
         self.id = id
         self.name = name
@@ -29,8 +31,10 @@ public struct DropletInfo: Identifiable, Sendable, Hashable {
         self.summary = summary
         self.placement = placement
         self.startsWide = startsWide
-        self.isShort = isShort
+        self.units = units
     }
+
+    public func units(columns: Int) -> Int { columns > 1 ? min(units, 2) : units }
 }
 
 /// What the closed island shows beside the notch.
@@ -73,6 +77,8 @@ public struct IslandActivity: Identifiable, Equatable {
 public protocol Droplet: AnyObject {
     var info: DropletInfo { get }
     var status: CompactStatus? { get }
+    /// A number on the tab.
+    var badge: Int? { get }
     func start()
     func stop()
     /// Told when the display goes to sleep and wakes up. Checks that nobody can see should pause.
@@ -82,6 +88,7 @@ public protocol Droplet: AnyObject {
 
 extension Droplet {
     public var status: CompactStatus? { nil }
+    public var badge: Int? { nil }
     public func setAwake(_ isAwake: Bool) {}
 }
 

@@ -209,9 +209,9 @@ private struct MailWidget: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.snug) {
-            HStack {
-                WidgetHeader(info: info)
-                Spacer()
+            HStack(spacing: 0) {
+                WidgetHeader(info: info, open: ("Open Mail", { Automation.launch(MailDroplet.bundleID) }))
+                    .layoutPriority(1)
                 if droplet.access == .granted, droplet.unread > 0 {
                     Text(droplet.unread, format: .number)
                         .font(.caption2.weight(.bold))
@@ -230,7 +230,13 @@ private struct MailWidget: View {
                         droplet.unread == 0 ? "No unread mail." : "Nothing new in the latest messages.",
                         symbol: "checkmark.circle.fill")
                 }
-                ForEach(droplet.messages.prefix(3)) { row($0) }
+                if !droplet.messages.isEmpty {
+                    ViewThatFits(in: .vertical) {
+                        ForEach([5, 4, 3, 2, 1], id: \.self) { count in
+                            VStack(spacing: Spacing.small) { ForEach(droplet.messages.prefix(count)) { row($0) } }
+                        }
+                    }
+                }
             case .undecided:
                 Prompt("See unread mail from the accounts in the Mail app.", symbol: "envelope.badge.fill") {
                     Button("Connect") { Task { await droplet.connect() } }
@@ -264,20 +270,34 @@ private struct MailWidget: View {
         Button {
             if let url = message.url { NSWorkspace.shared.open(url) }
         } label: {
-            HStack(spacing: Spacing.snug) {
-                Text(message.name).fontWeight(.semibold).lineLimit(1).layoutPriority(1)
-                if droplet.settings.showsSubjects {
-                    Text(message.subject).foregroundStyle(.secondary).lineLimit(1)
+            HStack(spacing: Spacing.small) {
+                Text(message.name.prefix(1).uppercased())
+                    .font(.cardTitle)
+                    .foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+                    .background(Self.color(of: message.name).gradient, in: .circle)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: Spacing.snug) {
+                        Text(message.name).font(.cardTitle).lineLimit(1)
+                        Spacer(minLength: 0)
+                        Text(message.date, format: .relative(presentation: .numeric, unitsStyle: .narrow))
+                            .font(.caption).foregroundStyle(.tertiary).fixedSize()
+                    }
+                    if droplet.settings.showsSubjects {
+                        Text(message.subject).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
                 }
-                Spacer(minLength: 0)
-                Text(message.date, format: .relative(presentation: .numeric, unitsStyle: .narrow))
-                    .foregroundStyle(.tertiary)
-                    .fixedSize()
             }
-            .font(.caption)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityHint("Opens the message in Mail")
+    }
+
+    /// The same sender always has the same color.
+    private static func color(of name: String) -> Color {
+        let colors: [Color] = [.blue, .purple, .pink, .orange, .green, .teal, .indigo]
+        return colors[name.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % colors.count }]
     }
 }

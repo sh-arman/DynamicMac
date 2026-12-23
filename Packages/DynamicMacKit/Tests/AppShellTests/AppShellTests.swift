@@ -142,6 +142,33 @@ struct AppShellTests {
         #expect(notices.count == 2)
     }
 
+    @Test func systemReadsRealNumbers() async throws {
+        let droplet = SystemDroplet()
+        droplet.sample()
+        #expect(droplet.processor.isEmpty)
+        let memory = try #require(droplet.memory)
+        #expect(memory.total == ProcessInfo.processInfo.physicalMemory)
+        #expect((0.05...1).contains(memory.share))
+        try await Task.sleep(for: .milliseconds(300))
+        droplet.sample()
+        #expect((0...1).contains(try #require(droplet.processor.last)))
+        droplet.stop()
+        #expect(droplet.processor.isEmpty && droplet.memory == nil)
+        // The counter has started over.
+        let share = SystemDroplet.Ticks(busy: 4, idle: 5).share(since: .init(busy: .max, idle: 0))
+        #expect(share == 0.5)
+    }
+
+    @Test func aFinishedSetupWithoutAnArrangementGetsTheNewOne() {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        makeContainer().onboarding.finish()
+        for key in ["disabledDroplets", "dropletOrder", "dropletColumns"] { defaults.removeObject(forKey: key) }
+        defaults.set(true, forKey: "islandShowsInFullScreen")
+        let container = makeContainer()
+        #expect(container.island.currentPreset == .balanced)
+        #expect(container.island.settings.showsInFullScreen)
+    }
+
     @Test func stayAwakeTurnsItselfOff() async throws {
         let droplet = AwakeDroplet()
         droplet.turnOn(for: 0.2)
@@ -373,7 +400,7 @@ struct AppShellTests {
         }
         #expect(island.settings.ownPreset == nil)
         island.settings.width = 700
-        droplets.setColumns(1, "calendar")
+        droplets.setColumns(3, "calendar")
         #expect(island.currentPreset == nil)
         let own = island.arrangement
         island.apply(.balanced)
@@ -400,7 +427,7 @@ struct AppShellTests {
         defaults.set(["battery"], forKey: "disabledDroplets")
         let container = makeContainer()
         #expect(container.droplets.unused.map(\.info.id) == ["battery"])
-        #expect(container.droplets.columns["calendar"] == 2)
+        #expect(container.droplets.columns["calendar"] == 1)
     }
 
     @Test func writingTheSameValueIsNoChange() {

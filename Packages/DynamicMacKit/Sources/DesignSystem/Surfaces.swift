@@ -69,11 +69,15 @@ private struct CardSurface: ViewModifier {
         content
             .background {
                 // White lifts a card off the glass in both modes. The trace of black is for white backgrounds.
-                shape.fill(.white.opacity(min((scheme == .dark ? 0.08 : 0.42) * look.surface, 1)))
+                let white: (top: Double, bottom: Double) = scheme == .dark ? (0.08, 0.14) : (0.42, 0.42)
+                shape.fill(
+                    LinearGradient(
+                        colors: [white.top, white.bottom].map { .white.opacity(min($0 * look.surface, 1)) },
+                        startPoint: .top, endPoint: .bottom))
                 if scheme == .light { shape.fill(.black.opacity(0.035 * look.surface)) }
                 if isHighlighted { shape.fill(.tint.opacity(0.24)) }
             }
-            .overlay { LitEdge(shape: shape, top: scheme == .dark ? 0.2 : 0.7, bottom: scheme == .dark ? 0.04 : 0.2) }
+            .overlay { LitEdge(shape: shape, top: scheme == .dark ? 0.12 : 0.7, bottom: scheme == .dark ? 0.12 : 0.2) }
     }
 }
 
@@ -153,6 +157,22 @@ public struct Pane<S: InsettableShape>: View {
     }
 }
 
+/// The background of the island: the user's glass under a neutral gray, so that no wallpaper colors its cards.
+public struct IslandPane<S: InsettableShape>: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.look) private var look
+    private let shape: S
+
+    public init(shape: S) {
+        self.shape = shape
+    }
+
+    public var body: some View {
+        Pane(shape: shape, fill: look.island)
+        if scheme == .dark { shape.fill(Color(white: 0.11).opacity(look.islandShade)) }
+    }
+}
+
 /// Soft color fields in the accent color and its neighbors.
 public struct Aurora: View {
     private let accent: Color
@@ -183,7 +203,8 @@ public struct Aurora: View {
 private struct QuietButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.caption.weight(.semibold))
+            .font(.system(size: 12, weight: .semibold))
+            .lineLimit(1)
             .padding(.horizontal, Spacing.medium)
             .padding(.vertical, 5)
             .background(.primary.opacity(configuration.isPressed ? 0.28 : 0.16), in: .capsule)

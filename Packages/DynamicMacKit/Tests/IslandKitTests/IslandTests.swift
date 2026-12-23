@@ -125,6 +125,18 @@ struct IslandTests {
         }
     }
 
+    @Test func theOriginalArrangementHasNoGaps() {
+        typealias Card = WidgetGrid.Card
+        // Player, calendar, system, timer, battery.
+        let cards = [4, 2, 3, 2, 1].map { Card(columns: 1, units: $0) }
+        let places = WidgetGrid.places(cards)
+        #expect(places.map(\.card) == cards)
+        #expect(
+            places.map { SIMD2($0.column, $0.row) } == [
+                SIMD2(0, 0), SIMD2(1, 0), SIMD2(2, 0), SIMD2(1, 2), SIMD2(2, 3),
+            ])
+    }
+
     @Test func theShapeStaysInsideItsFrame() {
         let frame = CGRect(x: 0, y: 0, width: 300, height: 120)
         for flare in [-3, 0, 6, 14, 400] as [CGFloat] {

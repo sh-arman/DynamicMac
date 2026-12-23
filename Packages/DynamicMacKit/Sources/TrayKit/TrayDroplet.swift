@@ -14,7 +14,9 @@ public final class TrayDroplet: Droplet {
         self.service = service
     }
 
-    public func start() {}
+    public var badge: Int? { service.items.isEmpty ? nil : service.items.count }
+
+    public func start() { Task { await service.reload() } }
     public func stop() {}
 
     public func makeView() -> AnyView {

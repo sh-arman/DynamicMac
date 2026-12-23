@@ -35,12 +35,13 @@ public nonisolated struct CalendarPreferences: Preferences {
 public final class CalendarDroplet: Droplet {
     public let info = DropletInfo(
         id: "calendar", name: "Calendar", symbol: "calendar", summary: "Your next events and meetings, ready to join.",
-        placement: .widget, startsWide: true)
+        placement: .widget)
 
     struct Event: Identifiable, Equatable {
         let id: String
         let title: String
         let start: Date
+        let end: Date
         let isAllDay: Bool
         let color: Color
         let meeting: URL?
@@ -168,7 +169,8 @@ public final class CalendarDroplet: Droplet {
             .map { event in
                 Event(
                     id: "\(event.eventIdentifier ?? "")\(event.startDate.timeIntervalSince1970)",
-                    title: event.title ?? "Untitled", start: event.startDate, isAllDay: event.isAllDay,
+                    title: event.title ?? "Untitled", start: event.startDate, end: event.endDate,
+                    isAllDay: event.isAllDay,
                     color: Color(cgColor: event.calendar.cgColor),
                     meeting: MeetingLink.find(in: event.url, event.location, event.notes))
             }
@@ -244,49 +246,104 @@ private struct CalendarWidget: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.snug) {
-            WidgetHeader(info: info)
+            WidgetHeader(info: info, open: ("Open Calendar", { Automation.launch("com.apple.iCal") }))
             switch droplet.access {
             case .undecided, .notRunning:
-                Prompt("See your next events and join meetings.", symbol: "calendar.badge.plus") {
+                today("Your next events and meetings") {
                     Button("Connect") { Task { await droplet.requestAccess() } }
                 }
             case .denied:
-                Prompt("Calendar access is off.", symbol: "calendar.badge.exclamationmark") {
+                today("Calendar access is off") {
                     Button("Open Settings") { CalendarDroplet.openPrivacySettings() }
                 }
             case .granted:
-                if droplet.events.isEmpty {
-                    Prompt("Nothing coming up.", symbol: "calendar.badge.checkmark")
+                let events = droplet.events.filter { $0.end > droplet.now }
+                if events.isEmpty {
+                    today("Nothing coming up") {}
+                } else {
+                    ViewThatFits(in: .vertical) {
+                        list(events.prefix(4))
+                        list(events.prefix(3))
+                        list(events.prefix(2))
+                        list(events.prefix(1))
+                    }
                 }
-                ForEach(droplet.events.prefix(3)) { EventRow(event: $0) }
             }
         }
+    }
+
+    private func list(_ events: ArraySlice<CalendarDroplet.Event>) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            ForEach(events) { EventRow(event: $0, now: droplet.now) }
+        }
+    }
+
+    /// The date is worth showing even without a single event.
+    private func today(_ text: String, @ViewBuilder action: () -> some View) -> some View {
+        HStack(spacing: Spacing.medium) {
+            VStack(spacing: -2) {
+                Text(droplet.now, format: .dateTime.weekday(.abbreviated)).font(.badge).foregroundStyle(.red)
+                Text(droplet.now, format: .dateTime.day()).font(.display)
+            }
+            .accessibilityElement(children: .combine)
+            VStack(alignment: .leading, spacing: Spacing.snug) {
+                Text(text).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                action().quietButton()
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxHeight: .infinity)
     }
 }
 
 private struct EventRow: View {
     let event: CalendarDroplet.Event
+    let now: Date
+
+    private var isNow: Bool { !event.isAllDay && event.start <= now }
 
     var body: some View {
-        HStack(spacing: Spacing.snug) {
-            Capsule().fill(event.color).frame(width: 3, height: 16)
-            Text(time).foregroundStyle(.secondary).monospacedDigit()
-            Text(event.title).lineLimit(1)
-            Spacer(minLength: 0)
-            if let meeting = event.meeting {
-                Button("Join") { NSWorkspace.shared.open(meeting) }
+        VStack(alignment: .leading, spacing: Spacing.tiny) {
+            HStack(spacing: Spacing.snug) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(event.title).font(.cardTitle).lineLimit(1)
+                    Text(time).font(.caption.weight(.medium)).monospacedDigit()
+                        .foregroundStyle(isNow ? .green : .pink).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if let meeting = event.meeting {
+                    Button {
+                        NSWorkspace.shared.open(meeting)
+                    } label: {
+                        Label("Join", systemImage: "video.fill")
+                            .font(.badge)
+                            .padding(.horizontal, 9)
+                            .frame(height: 22)
+                            .foregroundStyle(.black)
+                            .background(.green, in: .capsule)
+                            .contentShape(.capsule)
+                    }
                     .buttonStyle(.plain)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.tint)
+                    .fixedSize()
                     .accessibilityLabel("Join \(event.title)")
+                }
+            }
+            if isNow {
+                Meter(
+                    now.timeIntervalSince(event.start) / max(event.end.timeIntervalSince(event.start), 1), color: .green
+                )
             }
         }
-        .font(.caption)
     }
 
     private var time: String {
         let isToday = Calendar.current.isDateInToday(event.start)
-        if event.isAllDay { return isToday ? "Today" : event.start.formatted(.dateTime.weekday()) }
+        if event.isAllDay { return isToday ? "Today" : event.start.formatted(.dateTime.weekday(.wide)) }
+        if isNow {
+            let left = Duration.seconds(event.end.timeIntervalSince(now).rounded(.up))
+            return "\(left.formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))) left"
+        }
         return event.start.formatted(isToday ? .dateTime.hour().minute() : .dateTime.weekday().hour().minute())
     }
 }

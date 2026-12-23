@@ -47,6 +47,7 @@ public final class DropletRegistry {
 
     public var pages: [any Droplet] { enabled(.page) }
     public var widgets: [any Droplet] { enabled(.widget) }
+    public var buttons: [any Droplet] { enabled(.button) }
     public var unused: [any Droplet] { ordered.filter { !enabledIDs.contains($0.info.id) } }
 
     /// The Droplets with something to say, the most important one first.

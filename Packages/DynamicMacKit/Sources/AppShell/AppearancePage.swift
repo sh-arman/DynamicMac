@@ -248,9 +248,9 @@ private struct AppearancePreview: View {
         .padding(Spacing.small)
         .frame(maxWidth: .infinity)
         .background {
-            Pane(
+            IslandPane(
                 shape: UnevenRoundedRectangle(
-                    bottomLeadingRadius: radius, bottomTrailingRadius: radius, style: .continuous), fill: look.island)
+                    bottomLeadingRadius: radius, bottomTrailingRadius: radius, style: .continuous))
         }
         .shadow(color: .black.opacity(min(0.35 * look.shadow, 1)), radius: 8, y: 4)
     }

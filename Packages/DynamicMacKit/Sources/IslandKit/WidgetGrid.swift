@@ -1,14 +1,22 @@
+import DropletKit
 import SwiftUI
 
-/// Places cards on three columns. A card is one or two units tall and fills the first gap it fits into. Then every
+/// Places cards on three columns. A card is one to four units tall and fills the first gap it fits into. Then every
 /// card grows into the free space beside and below it.
 nonisolated struct WidgetGrid: Layout {
     static let columns = 3
-    static let unit: CGFloat = 54
+    static let unit: CGFloat = 62
 
     struct Card: Equatable {
         var columns: Int
         var units: Int
+
+        init(columns: Int, units: Int) { (self.columns, self.units) = (columns, units) }
+
+        /// A tall card gets shorter where fewer rows fit.
+        init(_ info: DropletInfo, columns: Int, rows: Int) {
+            self.init(columns: columns, units: min(info.units(columns: columns), rows))
+        }
     }
 
     struct Place: Equatable {

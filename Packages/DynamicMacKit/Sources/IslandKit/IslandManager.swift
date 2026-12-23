@@ -31,7 +31,7 @@ public nonisolated struct IslandPreferences: Preferences {
     public var offset = IslandMetrics().offset
     public var alignment = IslandAlignment.center
     /// Between the cards.
-    public var spacing = 8.0
+    public var spacing = 10.0
     public var corners = 1.0
     public var savedPresets: [IslandPreset] = []
     /// The user's own arrangement, kept while a preset is in use.

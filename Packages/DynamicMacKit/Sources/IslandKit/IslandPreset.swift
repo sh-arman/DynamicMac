@@ -6,7 +6,7 @@ public nonisolated struct IslandPreset: Codable, Equatable, Identifiable, Sendab
     public var name: String
     var width: Double = 720
     var rows = 4
-    var spacing = 8.0
+    var spacing = 10.0
     var corners = 1.0
     var activityCount = 2
     /// Tabs and cards, in order.
@@ -16,23 +16,26 @@ public nonisolated struct IslandPreset: Codable, Equatable, Identifiable, Sendab
 
     public var id: String { name }
 
-    private static let tabs = ["clipboard", "tray"]
+    private static let common = ["clipboard", "tray", "screenText", "awake"]
 
     public static let balanced = IslandPreset(
-        name: "Balanced", modules: tabs + ["timer", "calendar", "music", "battery", "awake"])
+        name: "Balanced", modules: common + ["music", "calendar", "system", "timer", "battery"])
 
     public static let builtIn = [
         IslandPreset(
-            name: "Minimal", width: 560, rows: 2, spacing: 6, activityCount: 1, modules: ["music", "battery", "awake"]),
-        IslandPreset(name: "Compact", width: 640, rows: 2, spacing: 6, modules: tabs + ["calendar", "timer"]),
+            name: "Minimal", width: 560, rows: 2, activityCount: 1, modules: ["awake", "music", "battery"],
+            columns: ["music": 2]),
+        IslandPreset(name: "Compact", width: 660, rows: 2, modules: common + ["calendar", "timer", "battery"]),
         balanced,
         IslandPreset(
-            name: "Expanded", width: 880, rows: 6, spacing: 10,
-            modules: tabs + ["timer", "calendar", "music", "battery", "awake", "apps", "mail"]),
+            name: "Expanded", width: 880, rows: 6,
+            modules: common + ["music", "calendar", "system", "timer", "battery", "mail", "apps"]),
         IslandPreset(
-            name: "Music Focus", width: 640, rows: 2, corners: 1.2, activityCount: 1, modules: ["music"] + tabs,
+            name: "Music Focus", width: 640, rows: 2, corners: 1.2, activityCount: 1, modules: common + ["music"],
             columns: ["music": 3]),
-        IslandPreset(name: "Productivity", width: 800, modules: tabs + ["calendar", "timer", "mail", "apps"]),
+        IslandPreset(
+            name: "Productivity", width: 800, modules: common + ["calendar", "timer", "mail", "apps"],
+            columns: ["calendar": 2]),
     ]
 
     func hasSameContent(as other: IslandPreset) -> Bool {
@@ -52,7 +55,8 @@ extension IslandManager {
             IslandPreset(
                 name: "Custom", width: values.width, rows: values.rows, spacing: values.spacing,
                 corners: values.corners, activityCount: values.activityCount,
-                modules: (registry.pages + registry.widgets).map(\.info.id), columns: registry.columns))
+                modules: (registry.pages + registry.buttons + registry.widgets).map(\.info.id),
+                columns: registry.columns))
     }
 
     public var presets: [IslandPreset] { IslandPreset.builtIn + settings.savedPresets }
@@ -102,16 +106,20 @@ extension IslandManager {
     public func reset() {
         settings.reset()
         registry.reset()
-        registry.arrange(IslandPreset.balanced.modules, columns: [:])
+        arrange()
     }
 
+    /// The original features and places, without touching other settings.
+    public func arrange() { registry.arrange(IslandPreset.balanced.modules, columns: [:]) }
+
     /// Two presets are the same if the island looks the same. So this leaves out features that do not exist here,
-    /// puts tabs before cards, and lists the width of every card.
+    /// puts cards last, and lists the width of every card.
     private func complete(_ preset: IslandPreset) -> IslandPreset {
         let used = preset.modules.compactMap { id in registry.droplets.first { $0.info.id == id }?.info }
         let widgets = used.filter { $0.placement == .widget }
         var preset = preset
-        preset.modules = (used.filter { $0.placement == .page } + widgets).map(\.id)
+        preset.modules = ([.page, .button].flatMap { place in used.filter { $0.placement == place } } + widgets).map(
+            \.id)
         preset.columns = Dictionary(
             uniqueKeysWithValues: widgets.map { ($0.id, preset.columns[$0.id] ?? ($0.startsWide ? 2 : 1)) })
         return preset
@@ -122,6 +130,6 @@ extension IslandManager {
         let preset = complete(preset)
         return preset.modules
             .compactMap { id in registry.droplets.first { $0.info.id == id && $0.info.placement == .widget }?.info }
-            .map { WidgetGrid.Card(columns: preset.columns[$0.id] ?? 1, units: $0.isShort ? 1 : 2) }
+            .map { WidgetGrid.Card($0, columns: preset.columns[$0.id] ?? 1, rows: preset.rows) }
     }
 }

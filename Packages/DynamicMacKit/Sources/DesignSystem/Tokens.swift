@@ -6,6 +6,8 @@ public nonisolated enum Spacing {
     public static let snug: CGFloat = 6
     public static let small: CGFloat = 8
     public static let medium: CGFloat = 12
+    /// Inside a card of the island.
+    public static let card: CGFloat = 14
     public static let large: CGFloat = 20
     public static let huge: CGFloat = 28
 }
@@ -18,13 +20,16 @@ public nonisolated enum Radius {
     public static let control: CGFloat = 10
     public static let card: CGFloat = 12
     /// A card inside a panel: the panel's radius minus the space between them.
-    public static let widget: CGFloat = 16
-    public static let panel: CGFloat = 28
+    public static let widget: CGFloat = 18
+    public static let panel: CGFloat = 30
 }
 
 extension Font {
     public static let pageTitle = Font.title.bold()
     public static let number = Font.system(size: 28, weight: .semibold, design: .rounded)
+    /// The one large number of a card.
+    public static let display = Font.system(size: 34, weight: .light)
+    public static let cardTitle = Font.system(size: 13, weight: .semibold)
     public static let control = Font.system(size: 13, weight: .medium)
     /// Text that must fit beside the notch.
     public static let compact = Font.system(size: 12, weight: .semibold)

@@ -41,8 +41,8 @@ public nonisolated struct Look: Equatable, Sendable {
 
     public var window = Fill()
     public var island = Fill()
-    /// How black the dark island is, on top of its background.
-    public var islandShade = 0.62
+    /// How much neutral gray covers the background of the dark island.
+    public var islandShade = 0.88
     public var accent = Color.accentColor
     // Multiples of the standard strength.
     public var surface = 1.0

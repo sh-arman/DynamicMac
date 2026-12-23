@@ -22,6 +22,7 @@ public struct LayoutEditor: View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
             group("Home", registry.widgets)
             group("Tabs", registry.pages)
+            group("Buttons", registry.buttons)
             VStack(alignment: .leading, spacing: Spacing.snug) {
                 caption("Not in the island")
                 if registry.unused.isEmpty {

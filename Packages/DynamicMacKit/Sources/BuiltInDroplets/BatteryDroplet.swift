@@ -23,7 +23,7 @@ struct BatteryState: Equatable {
         }
     }
 
-    var tint: Color { isPluggedIn ? .green : percent <= 20 ? .red : .primary }
+    var tint: Color { isPluggedIn ? .green : percent <= 20 ? .red : .mint }
 
     /// Returns `nil` on a Mac without a battery.
     static func current() -> BatteryState? {
@@ -66,7 +66,7 @@ public nonisolated struct BatteryPreferences: Preferences {
 public final class BatteryDroplet: Droplet {
     public let info = DropletInfo(
         id: "battery", name: "Battery", symbol: "battery.75percent", summary: "Charge, time left and charging notices.",
-        placement: .widget, isShort: true)
+        placement: .widget, units: 1)
 
     public let settings: BatterySettings
     private(set) var battery: BatteryState?
@@ -122,19 +122,25 @@ private struct BatteryWidget: View {
     let droplet: BatteryDroplet
 
     var body: some View {
-        HStack(spacing: Spacing.small) {
-            Image(systemName: droplet.battery?.symbol ?? "powerplug.fill")
-                .font(.title3)
-                .foregroundStyle(droplet.battery?.tint ?? .secondary)
-                .frame(width: 26)
+        HStack(spacing: Spacing.medium) {
             if let battery = droplet.battery {
-                Text(battery.percent, format: .percent).font(.title3.weight(.semibold)).monospacedDigit()
-                Spacer(minLength: 0)
-                Text(detail(battery)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Ring(
+                    Double(battery.percent) / 100, symbol: battery.isPluggedIn ? "bolt.fill" : "battery.75percent",
+                    color: battery.tint
+                )
+                .frame(maxWidth: 58, maxHeight: 58)
+                VStack(alignment: .leading, spacing: 0) {
+                    Share(battery.percent)
+                    Text(detail(battery)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
             } else {
-                Text("No battery").font(.callout).foregroundStyle(.secondary)
-                Spacer(minLength: 0)
+                Image(systemName: "powerplug.fill").font(.title3).foregroundStyle(.secondary).frame(width: 34)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Power adapter").font(.cardTitle)
+                    Text("This Mac has no battery").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
+            Spacer(minLength: 0)
         }
         .frame(maxHeight: .infinity)
         .accessibilityElement(children: .combine)
@@ -142,9 +148,26 @@ private struct BatteryWidget: View {
 
     private func detail(_ battery: BatteryState) -> String {
         guard let minutes = battery.minutesLeft else {
-            return battery.isCharging ? "Charging" : battery.isPluggedIn ? "Plugged in, not charging" : "On battery"
+            return battery.isCharging ? "Charging" : battery.isPluggedIn ? "Plugged in" : "On battery"
         }
         let time = Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow))
         return battery.isCharging ? "\(time) until full" : "\(time) left"
+    }
+}
+
+/// "83%", with a quiet percent sign.
+struct Share: View {
+    private let percent: Int?
+
+    init(_ percent: Int?) { self.percent = percent }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 1) {
+            Text(percent.map(String.init) ?? "–").font(.system(size: 20, weight: .semibold)).monospacedDigit()
+                .contentTransition(.numericText())
+            Text(verbatim: "%").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
+        .fixedSize()
     }
 }

@@ -34,6 +34,45 @@ public struct IconButton: View {
     }
 }
 
+/// A round button with a visible body, for the few actions that belong to a whole panel or card.
+public struct RoundButton: View {
+    private let title: String
+    private let symbol: String
+    private let isSelected: Bool
+    private let size: CGFloat
+    private let action: () -> Void
+    @Environment(\.look) private var look
+    @State private var isHovered = false
+
+    public init(
+        _ title: String, symbol: String, isSelected: Bool = false, size: CGFloat = 30, action: @escaping () -> Void
+    ) {
+        self.title = title
+        self.symbol = symbol
+        self.isSelected = isSelected
+        self.size = size
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.43, weight: .medium))
+                .foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: size, height: size)
+                .background(.primary.opacity(isHovered ? 0.22 : 0.12), in: .circle)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(look.motion.quick, value: isHovered)
+        .help(title)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
 /// A filter that can be switched on.
 public struct Chip: View {
     private let title: String

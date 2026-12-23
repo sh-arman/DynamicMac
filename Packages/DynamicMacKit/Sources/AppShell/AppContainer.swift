@@ -84,10 +84,15 @@ public final class AppContainer {
         self.tools = tools
         let apps = AppsDroplet(defaults: defaults)
         var droplets: [any Droplet] = [
-            tools.timer,
-            integrations.calendar,
             integrations.music,
+            integrations.calendar,
+            SystemDroplet(),
+            tools.timer,
             tools.battery,
+            ActionDroplet(
+                id: "screenText", name: "Copy Text from Screen", symbol: "text.viewfinder",
+                summary: "A button that reads the text in an area you select."
+            ) { link.captureScreenText() },
             AwakeDroplet(),
             apps,
             integrations.mail,
@@ -139,8 +144,9 @@ public final class AppContainer {
                 return tray?.accept(pasteboard) ?? false
             })
         link.island = island
-        if !onboarding.isFinished, !registry.isArranged { island.reset() }
+        if !registry.isArranged { island.arrange() }
         link.openSettings = { [weak self] in self?.openSettings() }
+        link.captureScreenText = { [weak self] in self?.run(.screenText) }
         connectNotices()
     }
 
@@ -148,6 +154,7 @@ public final class AppContainer {
     private final class Link {
         weak var island: IslandManager?
         var openSettings: () -> Void = {}
+        var captureScreenText: () -> Void = {}
 
         func notice(
             _ title: String, _ symbol: String, _ tint: Color, for duration: Duration = .seconds(3),

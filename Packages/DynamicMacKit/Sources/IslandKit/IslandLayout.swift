@@ -50,7 +50,10 @@ public nonisolated struct IslandMetrics: Equatable, Sendable {
 
 /// Sizes and positions for one display, in AppKit screen coordinates.
 nonisolated struct IslandLayout: Equatable, Sendable {
-    static let pageHeight: CGFloat = 264
+    /// The tabs and buttons at the top of the open island.
+    static let barHeight: CGFloat = 50
+    /// As tall as Home with four rows, so changing tabs does not change the size.
+    static let pageHeight: CGFloat = 290
     static let editorHeight: CGFloat = 330
     /// What an urgent notice adds to the open island.
     static let noticeHeight: CGFloat = 60
@@ -88,7 +91,8 @@ nonisolated struct IslandLayout: Equatable, Sendable {
         case .notice:
             return CGSize(width: min(max(notchWidth + 180, 420), limit), height: headerHeight + 84)
         case .expanded:
-            return CGSize(width: min(max(notchWidth + 320, metrics.width), limit), height: headerHeight + contentHeight)
+            return CGSize(
+                width: min(max(notchWidth + 320, metrics.width), limit), height: Self.barHeight + contentHeight)
         }
     }
 

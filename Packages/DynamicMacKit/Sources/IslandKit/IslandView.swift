@@ -29,7 +29,11 @@ struct IslandView: View {
             .environment(\.sharesArtwork, true)
             .frame(width: controller.visibleSize.width, height: controller.visibleSize.height, alignment: .top)
             .padding(.horizontal, flare)
-            .background { IslandBackdrop(shape: shape, isOpen: phase != .compact, headerHeight: layout.headerHeight) }
+            .background {
+                IslandBackdrop(
+                    shape: shape, isOpen: phase != .compact,
+                    headerHeight: phase == .notice ? layout.headerHeight : IslandLayout.barHeight)
+            }
             .clipShape(shape)
             .contentShape(shape)
             .shadow(
@@ -74,9 +78,12 @@ struct IslandView: View {
         }
     }
 
-    private var emerging: AnyTransition {
-        .emerging(
-            controller.appearance.look.motion.reduced(reduceMotion), speed: controller.settings.motionSpeed)
+    /// Content grows and shrinks together with the body, so nothing is cut off on the way.
+    private func emerging(from width: CGFloat? = nil) -> AnyTransition {
+        guard controller.appearance.look.motion.reduced(reduceMotion) == .full else { return .opacity }
+        let closed = layout.size(.compact, side: CompactIsland.side(for: controller.activities)).width
+        return AnyTransition(
+            Emerge(scale: width.map { min(closed / max($0, 1), 1) } ?? 0.94, speed: controller.settings.motionSpeed))
     }
 
     /// Always all in one place, so that one can turn into the other.
@@ -95,7 +102,7 @@ struct IslandView: View {
                 .accessibilityValue(controller.activities.map(\.status.text).joined(separator: ", "))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { controller.open(page: nil) }
-                .transition(emerging)
+                .transition(emerging())
             case .notice:
                 if let notice = controller.notice {
                     notice.makeView()
@@ -103,59 +110,52 @@ struct IslandView: View {
                         .padding(.horizontal, Spacing.large)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .padding(.top, layout.headerHeight)
-                        .transition(emerging)
+                        .transition(emerging(from: controller.visibleSize.width))
                 }
             case .expanded:
                 // Laid out once at its final size. Only the shape around it grows, which keeps opening cheap.
                 ExpandedIsland(controller: controller)
                     .frame(width: controller.openSize.width, height: controller.openSize.height)
                     .animation(nil, value: controller.openSize)
-                    .transition(emerging)
+                    .transition(emerging(from: controller.openSize.width))
             }
         }
     }
 }
 
-extension AnyTransition {
-    /// New content waits until the body has made room for it. Old content is gone before the body gets small.
-    fileprivate static func emerging(_ motion: MotionLevel, speed: Double) -> AnyTransition {
-        guard motion == .full else { return .opacity }
-        return .asymmetric(
-            insertion: AnyTransition(Emerge()).animation(.easeOut(duration: 0.24).delay(0.07).speed(speed)),
-            removal: AnyTransition(Emerge()).animation(.easeOut(duration: 0.12).speed(speed)))
-    }
-}
-
-/// Comes out of the notch: from slightly smaller and blurred, toward the top.
+/// Comes out of the notch at the pace of the body. It fades in once there is room, and is gone before there is none.
 private struct Emerge: Transition {
+    let scale: CGFloat
+    let speed: Double
+
     func body(content: Content, phase: TransitionPhase) -> some View {
         content
-            .scaleEffect(phase.isIdentity ? 1 : 0.94, anchor: .top)
-            .blur(radius: phase.isIdentity ? 0 : 5)
-            .opacity(phase.isIdentity ? 1 : 0)
+            .scaleEffect(phase.isIdentity ? 1 : scale, anchor: .top)
+            .animation(
+                (phase.isIdentity ? Animation.easeOut(duration: 0.22).delay(0.08) : .easeOut(duration: 0.14))
+                    .speed(speed)
+            ) {
+                $0.opacity(phase.isIdentity ? 1 : 0).blur(radius: phase.isIdentity ? 0 : 4)
+            }
     }
 }
 
 /// Solid black where it meets the notch, and the user's glass below.
 private struct IslandBackdrop: View {
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.look) private var look
     let shape: IslandShape
     let isOpen: Bool
     let headerHeight: CGFloat
 
     var body: some View {
         ZStack(alignment: .top) {
-            if isOpen {
-                Pane(shape: shape, fill: look.island)
-                if scheme == .dark { shape.fill(.black.opacity(look.islandShade)) }
-            }
+            if isOpen { IslandPane(shape: shape) }
             shape.fill(.black.opacity(isOpen ? 0 : 1))
             // Never changes, so the menu bar cannot shine through while the rest fades.
             VStack(spacing: 0) {
                 Color.black.frame(height: headerHeight)
                 LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: scheme == .dark ? 46 : 8)
+                    .frame(height: scheme == .dark ? 120 : 8)
             }
             .frame(height: 0, alignment: .top)
         }
@@ -171,14 +171,14 @@ private struct ExpandedIsland: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header.frame(height: controller.layout.headerHeight)
+            header.frame(height: IslandLayout.barHeight)
             if let notice = controller.urgentNotice {
                 notice.makeView()
                     .id(notice.id)
                     .padding(.horizontal, Spacing.medium)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .cardSurface(radius: Radius.widget)
-                    .padding([.horizontal, .top], Spacing.medium)
+                    .padding([.horizontal, .bottom], Spacing.medium)
                     .frame(height: IslandLayout.noticeHeight)
             }
             Group {
@@ -189,7 +189,7 @@ private struct ExpandedIsland: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(Spacing.medium)
+            .padding([.horizontal, .bottom], Spacing.medium)
             .overlay {
                 if controller.machine.state == .dragging {
                     RoundedRectangle(cornerRadius: look.radius(Radius.widget), style: .continuous)
@@ -202,39 +202,96 @@ private struct ExpandedIsland: View {
 
     private var header: some View {
         HStack(spacing: 0) {
-            HStack(spacing: Spacing.hair) {
-                IconButton("Home", symbol: "house.fill", isSelected: selected == nil) { controller.select(nil) }
-                ForEach(pages, id: \.info.id) { droplet in
-                    IconButton(
-                        droplet.info.name, symbol: droplet.info.symbol, isSelected: selected?.info.id == droplet.info.id
-                    ) { controller.select(droplet.info.id) }
-                }
+            ViewThatFits(in: .horizontal) {
+                tabs(isNamed: true)
+                tabs(isNamed: false)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Color.clear.frame(width: controller.layout.notchWidth)
-            HStack(spacing: Spacing.hair) {
-                IconButton(
-                    controller.isEditing ? "Done" : "Edit Island",
-                    symbol: controller.isEditing ? "checkmark" : "slider.horizontal.3", isSelected: controller.isEditing
-                ) {
-                    if controller.isEditing { controller.finishEditing() } else { controller.edit() }
-                }
-                IconButton(
-                    controller.machine.isPinned ? "Unpin" : "Keep Open",
-                    symbol: controller.machine.isPinned ? "pin.fill" : "pin", isSelected: controller.machine.isPinned
-                ) { controller.togglePin() }
-                IconButton("Settings", symbol: "gearshape.fill") {
-                    controller.close()
-                    controller.openSettings()
-                }
-                IconButton("Close", symbol: "xmark") { controller.close() }
+            ViewThatFits(in: .horizontal) {
+                buttons(isComplete: true)
+                buttons(isComplete: false)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(.horizontal, 14)
-        .padding(.top, Spacing.hair)
+        .padding(.horizontal, Spacing.medium)
         // The header is always black, like the notch.
         .environment(\.colorScheme, .dark)
+    }
+
+    private func tabs(isNamed: Bool) -> some View {
+        HStack(spacing: Spacing.hair) {
+            Tab(title: "Home", symbol: "house.fill", badge: nil, isSelected: selected == nil, isNamed: isNamed) {
+                controller.select(nil)
+            }
+            ForEach(pages, id: \.info.id) { droplet in
+                Tab(
+                    title: droplet.info.name, symbol: droplet.info.symbol, badge: droplet.badge,
+                    isSelected: selected?.info.id == droplet.info.id, isNamed: isNamed
+                ) { controller.select(droplet.info.id) }
+            }
+        }
+        .padding(Spacing.hair)
+        .background(.white.opacity(0.07), in: .capsule)
+        .overlay { Capsule().strokeBorder(.white.opacity(0.14)) }
+        .animation(look.motion.quick, value: controller.page)
+    }
+
+    /// Buttons from Droplets make way first when there is little room.
+    private func buttons(isComplete: Bool) -> some View {
+        HStack(spacing: Spacing.snug) {
+            if isComplete { ForEach(controller.registry.buttons, id: \.info.id) { $0.makeView() } }
+            RoundButton(
+                controller.isEditing ? "Done" : "Edit Island",
+                symbol: controller.isEditing ? "checkmark" : "square.grid.2x2", isSelected: controller.isEditing
+            ) {
+                if controller.isEditing { controller.finishEditing() } else { controller.edit() }
+            }
+            RoundButton(
+                controller.machine.isPinned ? "Unpin" : "Keep Open",
+                symbol: controller.machine.isPinned ? "pin.fill" : "pin", isSelected: controller.machine.isPinned
+            ) { controller.togglePin() }
+            RoundButton("Settings", symbol: "gearshape.fill") {
+                controller.close()
+                controller.openSettings()
+            }
+            RoundButton("Close", symbol: "xmark") { controller.close() }
+        }
+    }
+}
+
+/// A tab in the header. Only the selected one shows its name.
+private struct Tab: View {
+    let title: String
+    let symbol: String
+    let badge: Int?
+    let isSelected: Bool
+    let isNamed: Bool
+    let select: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: select) {
+            HStack(spacing: Spacing.snug) {
+                Image(systemName: symbol)
+                if isSelected, isNamed { Text(title).fixedSize() }
+                if let badge {
+                    Text(badge, format: .number).font(.caption2.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .font(.cardTitle)
+            .padding(.horizontal, isSelected && isNamed ? 16 : 9)
+            .frame(height: 28)
+            .background(.white.opacity(isSelected ? 0.22 : isHovered ? 0.1 : 0), in: .capsule)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help(title)
+        .accessibilityLabel(title)
+        .accessibilityValue(badge.map { "\($0) items" } ?? "")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -268,10 +325,12 @@ private struct HomePage: View {
         WidgetGrid(spacing: controller.settings.cardSpacing) {
             ForEach(registry.widgets, id: \.info.id) { droplet in
                 droplet.makeView()
-                    .padding(Spacing.medium)
+                    .padding(Spacing.card)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .cardSurface(radius: Radius.widget)
-                    .layoutValue(key: WidgetGrid.Size.self, value: registry.card(for: droplet))
+                    .layoutValue(
+                        key: WidgetGrid.Size.self,
+                        value: registry.card(for: droplet, rows: controller.layout.metrics.rows))
             }
         }
     }

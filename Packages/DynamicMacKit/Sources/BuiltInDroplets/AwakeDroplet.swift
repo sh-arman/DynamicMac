@@ -7,8 +7,8 @@ import SwiftUI
 @Observable
 public final class AwakeDroplet: Droplet {
     public let info = DropletInfo(
-        id: "awake", name: "Stay Awake", symbol: "cup.and.saucer.fill", summary: "Keeps the display on for a while.",
-        placement: .widget, isShort: true)
+        id: "awake", name: "Stay Awake", symbol: "cup.and.saucer.fill", summary: "A button that keeps the display on.",
+        placement: .button)
 
     /// When it turns itself off. `.distantFuture` means the user does it.
     private(set) var until: Date?
@@ -19,7 +19,7 @@ public final class AwakeDroplet: Droplet {
 
     public func start() {}
     public func stop() { turnOff() }
-    public func makeView() -> AnyView { AnyView(AwakeWidget(info: info, droplet: self)) }
+    public func makeView() -> AnyView { AnyView(AwakeButton(droplet: self)) }
 
     /// Pass `nil` to stay on until turned off. macOS also ends it when the app quits.
     func turnOn(for seconds: TimeInterval?) {
@@ -42,38 +42,23 @@ public final class AwakeDroplet: Droplet {
     }
 }
 
-private struct AwakeWidget: View {
-    let info: DropletInfo
+private struct AwakeButton: View {
     let droplet: AwakeDroplet
 
     var body: some View {
-        HStack(spacing: Spacing.small) {
-            Image(systemName: info.symbol)
-                .foregroundStyle(droplet.until == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
-                .frame(width: 26)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(info.name).font(.callout.weight(.medium)).lineLimit(1)
-                if let until = droplet.until {
-                    Text(until == .distantFuture ? "On" : "Until \(until.formatted(date: .omitted, time: .shortened))")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Spacer(minLength: 0)
-            if droplet.until != nil {
-                Button("Turn Off") { droplet.turnOff() }.quietButton()
-            } else {
-                Menu("Turn On") {
-                    Button("For 30 Minutes") { droplet.turnOn(for: 1800) }
-                    Button("For 2 Hours") { droplet.turnOn(for: 7200) }
-                    Button("Until I Turn It Off") { droplet.turnOn(for: nil) }
-                }
-                .menuStyle(.button)
-                .quietButton()
-                .menuIndicator(.hidden)
-                .fixedSize()
-            }
+        RoundButton(title, symbol: "cup.and.saucer.fill", isSelected: droplet.until != nil) {
+            if droplet.until == nil { droplet.turnOn(for: nil) } else { droplet.turnOff() }
         }
-        .frame(maxHeight: .infinity)
+        .contextMenu {
+            Button("For 30 Minutes") { droplet.turnOn(for: 1800) }
+            Button("For 2 Hours") { droplet.turnOn(for: 7200) }
+            Button("Until I Turn It Off") { droplet.turnOn(for: nil) }
+        }
+    }
+
+    private var title: String {
+        guard let until = droplet.until else { return "Stay Awake" }
+        return until == .distantFuture
+            ? "Stay Awake is on" : "Awake until \(until.formatted(date: .omitted, time: .shortened))"
     }
 }
