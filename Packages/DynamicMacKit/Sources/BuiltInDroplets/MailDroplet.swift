@@ -96,6 +96,8 @@ public final class MailDroplet: Droplet {
     /// Mail was open and allowed, but did not answer the last time.
     private(set) var didFail = false
     @ObservationIgnored private var task: Task<Void, Never>?
+    /// Runs while the user reads in Mail.
+    @ObservationIgnored private var readTask: Task<Void, Never>?
     @ObservationIgnored private var isChecking = false
     @ObservationIgnored private var readUntil = Date.distantPast
     /// How many cards are on the screen.
@@ -158,6 +160,9 @@ public final class MailDroplet: Droplet {
 
     public func start() {
         guard task == nil else { return }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(appActivated), name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        appActivated()
         task = Task { [weak self] in
             var checkedAt = Date.distantPast
             while !Task.isCancelled {
@@ -165,16 +170,33 @@ public final class MailDroplet: Droplet {
                     checkedAt = .now
                     await self?.refresh()
                 }
-                try? await Task.sleep(for: self?.pause ?? .seconds(15))
+                try? await Task.sleep(for: .seconds(30), tolerance: .seconds(5))
                 await self?.look()
             }
         }
     }
 
     /// Someone who reads in Mail expects the island to follow. Otherwise this only has to see what was read elsewhere.
-    private var pause: Duration {
+    private var isReading: Bool {
         if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == Self.bundleID { readUntil = .now + 20 }
-        return .seconds(readUntil > .now || watchers > 0 ? 3 : 15)
+        return readUntil > .now
+    }
+
+    @objc private func appActivated() {
+        guard readTask == nil, isReading else { return }
+        readTask = Task { [weak self] in
+            while !Task.isCancelled, self?.isReading == true {
+                await self?.look()
+                try? await Task.sleep(for: .seconds(3))
+            }
+            if !Task.isCancelled { self?.readTask = nil }
+        }
+    }
+
+    private func pause() {
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        for task in [task, readTask] { task?.cancel() }
+        (task, readTask) = (nil, nil)
     }
 
     /// Asks Mail for one number, and for the messages only when that number is another one.
@@ -199,18 +221,12 @@ public final class MailDroplet: Droplet {
     }
 
     public func stop() {
-        task?.cancel()
-        task = nil
+        pause()
         (inboxes, didFail) = ([:], false)
     }
 
     public func setAwake(_ isAwake: Bool) {
-        if isAwake {
-            start()
-        } else {
-            task?.cancel()
-            task = nil
-        }
+        if isAwake { start() } else { pause() }
     }
 
     public func makeView() -> AnyView { AnyView(MailWidget(info: info, droplet: self)) }

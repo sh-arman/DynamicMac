@@ -83,6 +83,8 @@ public final class SystemDroplet: Droplet {
     @ObservationIgnored private var last: Counters?
     @ObservationIgnored private var alarms = Alarms()
     @ObservationIgnored private var task: Task<Void, Never>?
+    /// How many cards and pages show the numbers now.
+    @ObservationIgnored private var watchers = 0
     @ObservationIgnored private var pressureSource: (any DispatchSourceMemoryPressure)?
     @ObservationIgnored private var spaceCheckedAt = Date.distantPast
     @ObservationIgnored private let onNotice: (_ title: String, _ symbol: String, _ tint: Color) -> Void
@@ -124,12 +126,17 @@ public final class SystemDroplet: Droplet {
     public func start() {
         guard task == nil else { return }
         watchPressure()
+        run()
+    }
+
+    private func run() {
+        task?.cancel()
         task = Task { [weak self] in
             while !Task.isCancelled {
                 self?.sample()
                 await self?.checkSpace()
                 // The first look has nothing to compare with, so the second one comes sooner.
-                let pause: Duration = self?.history.isEmpty == true ? .milliseconds(500) : .seconds(self?.interval ?? 3)
+                let pause: Duration = self?.history.isEmpty == true ? .milliseconds(500) : .seconds(self?.pace ?? 10)
                 try? await Task.sleep(for: pause, tolerance: pause / 6)
             }
         }
@@ -149,6 +156,19 @@ public final class SystemDroplet: Droplet {
 
     var interval: Int { max(settings.interval, 1) }
 
+    /// Unseen, a few numbers are enough for the start of the graph and for the warnings.
+    private var pace: Int {
+        watchers > 0 || settings.besideNotch != nil || settings.warnsAboutProcessor ? interval : max(interval, 10)
+    }
+
+    /// Reads at the chosen pace for as long as someone looks.
+    func watch() async {
+        watchers += 1
+        defer { watchers -= 1 }
+        if watchers == 1, task != nil { run() }
+        while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+    }
+
     private func watchPressure() {
         let source = DispatchSource.makeMemoryPressureSource(eventMask: .all, queue: .main)
         source.setEventHandler { [weak self] in
@@ -162,6 +182,8 @@ public final class SystemDroplet: Droplet {
     }
 
     func sample() {
+        // Right after another look there is nothing to compare.
+        if let last, last.date.duration(to: .now) < .milliseconds(200) { return }
         let new = Counters(
             ticks: SystemReadings.ticks(), network: SystemReadings.network(), disk: SystemReadings.disk(), date: .now)
         let memory = SystemReadings.memory()
@@ -299,6 +321,7 @@ private struct SystemWidget: View {
             Sparkline(line, capacity: max(line.count, 8), color: droplet.settings.graph.color)
                 .frame(maxHeight: .infinity)
         }
+        .task { await droplet.watch() }
     }
 
     private func gauge(_ value: Double?, symbol: String, name: String, color: Color) -> some View {

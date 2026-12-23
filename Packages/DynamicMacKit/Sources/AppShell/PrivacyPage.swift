@@ -39,7 +39,7 @@ struct PrivacyPage: View {
                 switch clipboard.status {
                 case .watching: PauseMenu("Pause", clipboard: clipboard).fixedSize()
                 case .paused: Button("Resume") { clipboard.resume() }
-                case .off, .blocked: Button("Settings") { container.settingsPage = .clipboard }
+                case .off, .blocked: Button("Settings") { container.openSettings(.clipboard) }
                 }
             } label: {
                 Text("Clipboard")
@@ -47,7 +47,7 @@ struct PrivacyPage: View {
             }
             reader(
                 container.integrations.calendar.info,
-                "Events are read from this Mac and the accounts you connect, for the island, the calendar window and reminders. An event changes only when you press Save or Delete."
+                "Events are read from this Mac and the accounts you connect, for the island, the calendar page and reminders. An event changes only when you press Save or Delete."
             )
             reader(
                 container.integrations.mail.info,
@@ -62,25 +62,25 @@ struct PrivacyPage: View {
                 container.tools.downloads.info,
                 "Names of the files in the folder you pick under Downloads. Without a folder, nothing. Never saved.")
             LabeledContent {
-                Button("Settings") { container.settingsPage = .capture }
+                Button("Settings") { container.openSettings(.capture) }
             } label: {
                 Text("Screenshots")
                 Text("New pictures in the folder you pick go to the clipboard history. Without a folder, nothing.")
             }
             LabeledContent {
-                Button("Settings") { container.settingsPage = .cleaner }
+                Button("Settings") { container.openSettings(.cleaner) }
             } label: {
                 Text("Cleaner")
                 Text("Looks only in the folders you allow, and only when you press Scan. Names are never saved.")
             }
             LabeledContent {
-                Button("Settings") { container.settingsPage = .notes }
+                Button("Settings") { container.openSettings(.notes) }
             } label: {
                 Text("Notes")
                 Text("What you write is saved on this Mac until you delete it.")
             }
             LabeledContent {
-                Button("Settings") { container.settingsPage = .calculator }
+                Button("Settings") { container.openSettings(.calculator) }
             } label: {
                 Text("Calculator")
                 Text("Your last 50 results are saved on this Mac, unless you turn that off.")

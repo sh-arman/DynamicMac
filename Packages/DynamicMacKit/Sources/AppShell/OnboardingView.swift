@@ -23,7 +23,6 @@ final class OnboardingModel {
 /// Explains the app and asks before anything is saved.
 struct OnboardingView: View {
     let container: AppContainer
-    let finish: () -> Void
     @State private var savesClipboard = true
 
     var body: some View {
@@ -61,7 +60,8 @@ struct OnboardingView: View {
                     clipboard.settings.isEnabled = savesClipboard
                     clipboard.refresh()
                 }
-                finish()
+                container.onboarding.finish()
+                container.navigation.route = .place(.dashboard)
             } label: {
                 Text("Get Started").frame(minWidth: 160)
             }
@@ -71,8 +71,7 @@ struct OnboardingView: View {
         }
         .padding(.horizontal, 44)
         .padding(.vertical, Spacing.huge)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { Pane(shape: .rect) }
+        .frame(maxWidth: 600, maxHeight: .infinity)
     }
 
     private func feature(_ title: String, _ detail: String, _ symbol: String) -> some View {

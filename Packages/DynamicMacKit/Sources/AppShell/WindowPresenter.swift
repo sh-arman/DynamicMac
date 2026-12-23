@@ -2,23 +2,21 @@ import AppKit
 import DesignSystem
 import SwiftUI
 
-/// Opens the app's ordinary windows. A menu bar app is never frontmost, so it has to step forward first.
+/// Owns the one ordinary window of the app. A menu bar app is never frontmost, so it has to step forward first.
 final class WindowPresenter {
-    private var windows: [String: NSWindow] = [:]
+    private lazy var window = makeWindow()
 
-    func show(_ title: String, size: CGSize, isResizable: Bool = false, @ViewBuilder content: () -> some View) {
-        let window = window(title, size: size, isResizable: isResizable, content: content)
+    var isShowing: Bool { window.isKeyWindow }
+
+    func show(@ViewBuilder content: () -> some View) {
+        let window = prepare(content: content)
         // The plain `activate()` is only a request, and macOS can turn it down for a menu bar app at launch.
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
     }
 
-    func window(
-        _ title: String, size: CGSize, isResizable: Bool = false, @ViewBuilder content: () -> some View
-    ) -> NSWindow {
-        let window = windows[title] ?? makeWindow(title, size: size, isResizable: isResizable)
-        windows[title] = window
+    func prepare(@ViewBuilder content: () -> some View) -> NSWindow {
         if !(window.contentView is NSHostingView<AnyView>) {
             let host = NSHostingView(
                 rootView: AnyView(content().frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea()))
@@ -28,32 +26,25 @@ final class WindowPresenter {
         return window
     }
 
-    /// macOS can hide or send back the windows of an app that enters or leaves the Dock.
+    /// macOS can hide or send back the window of an app that enters or leaves the Dock.
     func setPolicy(_ policy: NSApplication.ActivationPolicy) {
-        let open = windows.values.filter(\.isVisible)
+        let isOpen = window.isVisible
         NSApp.setActivationPolicy(policy)
-        guard !open.isEmpty else { return }
+        guard isOpen else { return }
         Task {
             NSApp.activate(ignoringOtherApps: true)
-            for window in open { window.makeKeyAndOrderFront(nil) }
+            window.makeKeyAndOrderFront(nil)
         }
     }
 
-    func close(_ title: String) {
-        windows[title]?.close()
-        windows[title] = nil
-    }
-
-    private func makeWindow(_ title: String, size: CGSize, isResizable: Bool) -> NSWindow {
+    private func makeWindow() -> NSWindow {
         let window = ContentWindow(
-            contentRect: CGRect(origin: .zero, size: size),
-            styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: true)
-        window.title = title
+            contentRect: CGRect(x: 0, y: 0, width: 1080, height: 700),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered,
+            defer: true)
+        window.title = "DynamicMac"
         window.isReleasedWhenClosed = false
-        if isResizable {
-            window.styleMask.insert(.resizable)
-            window.contentMinSize = size
-        }
+        window.contentMinSize = CGSize(width: 920, height: 600)
         // The content draws its own glass up to the edges.
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden

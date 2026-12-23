@@ -32,7 +32,8 @@ public struct SystemDashboard: View {
             .padding(Spacing.large)
         }
         .scrollIndicators(.never)
-        // Read only while this window is open.
+        // Read only while this page is open.
+        .task { await droplet.watch() }
         .task(id: droplet.interval) { await watchApps() }
         .task {
             while !Task.isCancelled {

@@ -106,7 +106,6 @@ struct CalculatorPage: View {
                 } set: {
                     container.droplets.setEnabled($0, "calculator")
                 })
-            LabeledContent("Larger, in a window") { Button("Open Calculator") { container.openMain(.calculator) } }
         }
         Section {
             Toggle("Scientific keys", isOn: $settings.isScientific)

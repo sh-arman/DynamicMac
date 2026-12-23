@@ -8,10 +8,12 @@ public final class TrayDroplet: Droplet {
         id: "tray", name: "Tray", symbol: "tray.full", summary: "Drop files here now, drag them out later.",
         placement: .page)
     private let service: TrayService
-    private let previewPanel = PreviewPanel()
+    private let openBoard: () -> Void
 
-    public init(service: TrayService) {
+    /// `openBoard` leads to the tray in the main window, which has room for a preview.
+    public init(service: TrayService, openBoard: @escaping () -> Void) {
         self.service = service
+        self.openBoard = openBoard
     }
 
     public var badge: Int? { service.items.isEmpty ? nil : service.items.count }
@@ -20,7 +22,11 @@ public final class TrayDroplet: Droplet {
     public func stop() {}
 
     public func makeView() -> AnyView {
-        AnyView(TrayView(service: service, preview: previewPanel.show))
+        AnyView(
+            TrayView(service: service) { [service, openBoard] in
+                service.previewed = $0
+                openBoard()
+            })
     }
 }
 
@@ -30,7 +36,7 @@ private struct TrayView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
-            if !service.items.isEmpty || service.problem != nil { header }
+            if !service.items.isEmpty || service.problem != nil { TrayHeader(service: service) }
             if service.items.isEmpty {
                 EmptyMessage(
                     "Drop files here", detail: "They stay here until you drag them where you need them.",
@@ -49,8 +55,12 @@ private struct TrayView: View {
         // Files may have moved since the last look.
         .task { await service.reload() }
     }
+}
 
-    private var header: some View {
+struct TrayHeader: View {
+    let service: TrayService
+
+    var body: some View {
         HStack(spacing: Spacing.hair) {
             Text(title).font(.headline)
             if let problem = service.problem {
@@ -83,7 +93,7 @@ private struct TrayView: View {
     }
 }
 
-private struct TrayTile: View {
+struct TrayTile: View {
     let item: TrayItem
     let service: TrayService
     let preview: (TrayItem) -> Void

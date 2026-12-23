@@ -38,7 +38,7 @@ struct GeneralPage: View {
                 Text("macOS did not accept this change. Move the app to Applications and try again.")
                     .foregroundStyle(.secondary)
             }
-            Toggle("Show this window when DynamicMac starts", isOn: $general.opensSettingsAtLaunch)
+            Toggle("Open the main window when DynamicMac starts", isOn: $general.opensSettingsAtLaunch)
         }
         .onAppear { login.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -52,7 +52,7 @@ struct GeneralPage: View {
             Text("Menu bar and Dock")
         } footer: {
             Text(
-                "Without both, use the gear in the island, or open DynamicMac again from Applications to get back to this window."
+                "Without both, use the gear in the island, or open DynamicMac again from Applications to get back here."
             )
         }
         if let problem = container.problem {

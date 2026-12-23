@@ -37,23 +37,20 @@ struct Command: Identifiable {
 final class PaletteModel {
     var query = "" { didSet { if query != oldValue { selection = 0 } } }
     private(set) var selection = 0
-    /// Changes each time the panel opens, so that the field takes the keyboard again.
-    private(set) var openCount = 0
+    private(set) var isOpen = false
     private(set) var commands: [Command] = []
     @ObservationIgnored private let search: (String) -> [Command]
-    @ObservationIgnored private let close: () -> Void
 
     /// `search` adds what depends on the text, such as the result of a formula.
-    init(search: @escaping (String) -> [Command], close: @escaping () -> Void) {
-        self.search = search
-        self.close = close
-    }
+    init(search: @escaping (String) -> [Command]) { self.search = search }
 
     func open(_ commands: [Command]) {
         self.commands = commands
         (query, selection) = ("", 0)
-        openCount += 1
+        isOpen = true
     }
+
+    func close() { if isOpen { isOpen = false } }
 
     var found: [Command] {
         guard !query.allSatisfy(\.isWhitespace) else { return commands }
@@ -73,70 +70,42 @@ final class PaletteModel {
     func run(_ command: Command? = nil) {
         let found = found
         guard let command = command ?? (found.indices.contains(selection) ? found[selection] : nil) else { return }
-        // The command may open a window, which has to come in front.
         close()
         command.run()
     }
-}
 
-/// Finds every page and action from the keyboard.
-final class CommandPalette {
-    private static let size = CGSize(width: 620, height: 420)
-    private static let margin: CGFloat = 40
-
-    private let panel = KeyPanel("Command Search")
-    private let model: PaletteModel
-    private weak var container: AppContainer?
-
-    init(container: AppContainer) {
-        self.container = container
-        let panel = panel
-        model = PaletteModel { [weak container] in
-            container?.answers(to: $0) ?? []
-        } close: { [weak panel] in
-            panel?.orderOut(nil)
-        }
-        let host = NSHostingView(
-            rootView: PaletteView(model: model).frame(width: Self.size.width, height: Self.size.height)
-                .padding(Self.margin)
-                .styled(by: container.appearance))
-        host.sizingOptions = []
-        panel.contentView = host
-        panel.onKeyDown = { [weak self] in self?.handle($0) ?? false }
-    }
-
-    func toggle() {
-        guard !panel.isVisible else { return panel.orderOut(nil) }
-        guard let container, panel.place(Self.size, margin: Self.margin) else { return }
-        // Without its tab in the island nothing has read the notes yet.
-        Task { await container.storage?.notes.load() }
-        model.open(container.commands)
-        panel.makeKeyAndOrderFront(nil)
-    }
-
-    private func handle(_ event: NSEvent) -> Bool {
+    func handle(_ event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
         switch (Int(event.keyCode), modifiers) {
-        case (kVK_Escape, []): if model.query.isEmpty { panel.orderOut(nil) } else { model.query = "" }
-        case (kVK_DownArrow, []): model.move(by: 1)
-        case (kVK_UpArrow, []): model.move(by: -1)
-        case (kVK_PageDown, []): model.move(by: 7)
-        case (kVK_PageUp, []): model.move(by: -7)
-        case (kVK_Return, []), (kVK_ANSI_KeypadEnter, []): model.run()
-        case (kVK_ANSI_W, .command): panel.orderOut(nil)
+        case (kVK_Escape, []): if query.isEmpty { close() } else { query = "" }
+        case (kVK_DownArrow, []): move(by: 1)
+        case (kVK_UpArrow, []): move(by: -1)
+        case (kVK_PageDown, []): move(by: 7)
+        case (kVK_PageUp, []): move(by: -7)
+        case (kVK_Return, []), (kVK_ANSI_KeypadEnter, []): run()
         default: return false
         }
         return true
     }
 }
 
-private struct PaletteView: View {
+/// Finds every page and action from the keyboard, in a layer over the window.
+struct PaletteView: View {
     @Bindable var model: PaletteModel
     @FocusState private var isSearching: Bool
 
     var body: some View {
+        ZStack(alignment: .top) {
+            Color.black.opacity(0.25).contentShape(.rect).onTapGesture { model.close() }.accessibilityHidden(true)
+            panel.frame(width: 620, height: 420).padding(.top, 90)
+        }
+        .onKeys(model.handle)
+        .onAppear { isSearching = true }
+    }
+
+    private var panel: some View {
         let found = model.found
-        VStack(spacing: 0) {
+        return VStack(spacing: 0) {
             HStack(spacing: Spacing.medium) {
                 Image(systemName: "magnifyingglass").font(.title3).foregroundStyle(.secondary).accessibilityHidden(true)
                 TextField("Find a page, an action or a note, or work something out", text: $model.query)
@@ -164,7 +133,6 @@ private struct PaletteView: View {
             .padding(.vertical, Spacing.small)
         }
         .floatingSurface()
-        .onChange(of: model.openCount, initial: true) { isSearching = true }
     }
 
     private func list(_ found: [Command]) -> some View {
@@ -223,15 +191,15 @@ extension AppContainer {
         func shortcut(_ command: AppCommand) -> String { shortcuts.shortcuts[command]?.label ?? "" }
 
         var list = MainView.Place.allCases.map { place in
-            action("Open \(place.rawValue)", place.settings.symbol, place.settings.color) { self.openMain(place) }
+            action("Open \(place.rawValue)", place.symbol, place.color) { self.openMain(place) }
         }
         list.append(
             action("Open Island", "capsule.tophalf.filled", .black, detail: shortcut(.island)) { self.run(.island) })
         if storage != nil {
             list += [
                 action(
-                    "Clipboard History", "doc.on.clipboard.fill", .blue, detail: shortcut(.history),
-                    words: "paste clips"
+                    "Clipboard in the Island", "doc.on.clipboard.fill", .blue, detail: shortcut(.history),
+                    words: "paste clips history"
                 ) {
                     self.run(.history)
                 },

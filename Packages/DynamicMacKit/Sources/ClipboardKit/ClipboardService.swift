@@ -229,7 +229,8 @@ public final class ClipboardService {
     /// Copies, then presses Command-V in the front app when the user turned that on and allowed it.
     public func use(_ clip: Clip, plainText: Bool = false) async {
         guard await copy(clip, plainText: plainText) else { return }
-        guard settings.pastesDirectly, keyPoster.isAllowed else {
+        // In front of itself the app has nowhere to paste.
+        guard settings.pastesDirectly, keyPoster.isAllowed, !NSApplication.shared.isActive else {
             onMessage("Copied", "checkmark.circle.fill")
             return
         }

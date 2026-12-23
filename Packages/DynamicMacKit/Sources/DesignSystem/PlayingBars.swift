@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Moving bars that say "this is playing". They do not listen to the sound. macOS animates them on its own, so
-/// they cost the app nothing.
+/// Moving bars that say "this is playing". They do not listen to the sound. macOS animates them on its own, but it
+/// puts the whole window together again for each picture, so there are only a few of them.
 public struct PlayingBars: NSViewRepresentable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let isPlaying: Bool
@@ -65,6 +65,7 @@ public struct PlayingBars: NSViewRepresentable {
                 animation.duration = [0.9, 1.15, 1, 1.3][index]
                 animation.repeatCount = .infinity
                 animation.calculationMode = .cubic
+                animation.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 15, preferred: 12)
                 bar.add(animation, forKey: "playing")
             }
         }

@@ -3,29 +3,32 @@ import DesignSystem
 import PersistenceKit
 import SwiftUI
 
-struct HistoryView: View {
-    @Bindable var model: HistoryModel
+/// The whole history, as a page of the main window.
+public struct HistoryView: View {
+    @Bindable private var model: HistoryModel
     @FocusState private var isSearching: Bool
+
+    public init(model: HistoryModel) { self.model = model }
 
     private var service: ClipboardService { model.service }
 
-    var body: some View {
+    public var body: some View {
         VStack(spacing: 0) {
             search
             filters
             Divider().opacity(0.5)
             HStack(spacing: 0) {
-                list.frame(width: 340)
+                list.frame(minWidth: 240, idealWidth: 340, maxWidth: 340)
                 Divider().opacity(0.5)
                 ClipDetail(clip: model.selected, model: model).frame(maxWidth: .infinity)
             }
-            // Keeps long text readable over any wallpaper. The search and footer stay clear glass.
-            .background(Color(nsColor: .textBackgroundColor).opacity(0.4))
             Divider().opacity(0.5)
             footer
         }
-        .floatingSurface()
+        .cardSurface(radius: Radius.widget)
+        .onKeys(model.handle)
         .task(id: model.request) { await model.load() }
+        .onAppear { model.reset(wantsKeyboard: true) }
         .onChange(of: model.openCount, initial: true) { isSearching = true }
     }
 
@@ -116,7 +119,7 @@ struct HistoryView: View {
 
     private var footer: some View {
         HStack(spacing: Spacing.medium) {
-            KeyHint("↩", service.settings.pastesDirectly && service.canPaste ? "Paste" : "Copy")
+            KeyHint("↩", "Copy")
             KeyHint("⇧↩", "Plain text")
             KeyHint("⌘P", "Pin")
             KeyHint("⌘D", "Favorite")

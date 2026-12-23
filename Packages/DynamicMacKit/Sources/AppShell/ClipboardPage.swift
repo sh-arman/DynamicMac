@@ -96,9 +96,9 @@ struct ClipboardPage: View {
                     Button("Ask Again") { clipboard.requestPasteAccess() }
                 }
             }
-            Toggle("Keep the last search when I open the history again", isOn: $settings.keepsSearch)
+            Toggle("Keep the last search when I open the clipboard page again", isOn: $settings.keepsSearch)
         } header: {
-            Text("History window")
+            Text("Choosing a clip")
         } footer: {
             Text("Without pasting right away, picking a clip copies it and you press ⌘V yourself.")
         }

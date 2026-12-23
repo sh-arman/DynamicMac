@@ -13,6 +13,7 @@ import Testing
 
 @testable import AppShell
 @testable import BuiltInDroplets
+@testable import CaptureKit
 @testable import CleanKit
 @testable import PlatformKit
 
@@ -167,13 +168,43 @@ struct AppShellTests {
 
     @Test func aClosedWindowDropsItsContent() async throws {
         let presenter = WindowPresenter()
-        let window = presenter.window("Test", size: CGSize(width: 200, height: 100)) { Text("Content") }
+        let window = presenter.prepare { Text("Content") }
         #expect(window.contentView is NSHostingView<AnyView>)
         window.close()
         try await Task.sleep(for: .milliseconds(200))
         #expect(!(window.contentView is NSHostingView<AnyView>))
-        #expect(presenter.window("Test", size: .zero) { Text("Again") } === window)
+        #expect(presenter.prepare { Text("Again") } === window)
         #expect(window.contentView is NSHostingView<AnyView>)
+    }
+
+    @Test func settingsOpenWhereTheyWereLeft() {
+        let navigation = Navigation()
+        #expect(navigation.route == .place(.dashboard) && navigation.settingsPage == .general)
+        navigation.route = .settings(.mail)
+        navigation.route = .place(.notes)
+        #expect(navigation.settingsPage == .mail)
+        // Every feature with options leads to a page of its own.
+        let pages = MainView.Place.allCases.compactMap(\.settings)
+        #expect(Set(pages).count == pages.count && pages.count == MainView.Place.allCases.count - 1)
+    }
+
+    @Test func commandSearchClosesBeforeItRuns() {
+        let palette = PaletteModel { _ in [] }
+        var wasOpen: Bool?
+        palette.open([
+            Command(id: "a", title: "Sample", detail: "", symbol: "star") { wasOpen = palette.isOpen }
+        ])
+        #expect(palette.isOpen)
+        palette.query = "sam"
+        palette.run()
+        #expect(wasOpen == false)
+    }
+
+    @Test func watchersShareTheLooks() {
+        let now = Date.now
+        #expect(MusicDroplet.isDue(nil, after: 2, now: now))
+        #expect(!MusicDroplet.isDue(now - 1, after: 2, now: now))
+        #expect(MusicDroplet.isDue(now - 1.9, after: 2, now: now))
     }
 
     @Test func speedsNeedACounterThatGrows() {
@@ -385,19 +416,29 @@ struct AppShellTests {
         timer.beginFocus()
         defer { timer.cancel() }
         downloads.add(["Sample report.pdf", "Holiday pictures.zip"].map { URL(filePath: "/tmp/\($0)") })
-        container.place = .cleaner
+        container.navigation.route = .place(.cleaner)
         // The other pages would ask players, mail or calendars of this Mac.
         for page in [SettingsView.Page.notices, .downloads, .tools, .system, .capture, .clipboard, .island, .cleaner] {
-            container.settingsPage = page
+            container.navigation.route = .settings(page)
             let view = AnyView(SettingsView(container: container))
             try await draw(page.rawValue, CGSize(width: 880, height: 1300), view, container)
         }
+        // None of these asks another app either.
+        for id in ["music", "mail", "calendar"] { container.droplets.setEnabled(false, id) }
+        for place in [MainView.Place.dashboard, .clipboard, .tray, .notes, .calculator, .music] {
+            container.navigation.route = .place(place)
+            let view = AnyView(MainView(container: container))
+            try await draw("Window \(place.rawValue)", CGSize(width: 1080, height: 700), view, container)
+        }
+        container.navigation.route = .place(.cleaner)
+        container.navigation.showsOptions = true
         for (name, view) in [("Timer card", timer.makeView()), ("Downloads card", downloads.makeView())] {
             let card = AnyView(view.padding().background(.black).colorScheme(.dark))
             try await draw(name, CGSize(width: 230, height: 130), card, container)
         }
         try await draw(
-            "Cleaner window", CGSize(width: 900, height: 640), AnyView(MainView(container: container)), container)
+            "Window Cleaner with options", CGSize(width: 1080, height: 700), AnyView(MainView(container: container)),
+            container)
         let home = directory.appending(path: "home").resolvingSymlinksInPath()
         let logs = home.appending(path: "Library/Logs")
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
@@ -446,6 +487,28 @@ struct AppShellTests {
         }
         print("Memory in MB after each 20 rounds: \(readings)")
         #expect(readings[5] - readings[1] < 15)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["DYNAMICMAC_MEASURE"] != nil))
+    func readingTextInPicturesKeepsTheMemorySteady() async throws {
+        var readings = [Self.footprint()]
+        for round in 1...50 {
+            let image = NSImage(size: NSSize(width: 1400, height: 900), flipped: false) { rect in
+                NSColor.white.setFill()
+                rect.fill()
+                for line in 0..<20 {
+                    ("Sample line \(line) of picture \(round)" as NSString).draw(
+                        at: NSPoint(x: 60, y: 40 + line * 42), withAttributes: [.font: NSFont.systemFont(ofSize: 28)])
+                }
+                return true
+            }
+            let text = try await TextRecognizer.text(in: try #require(image.tiffRepresentation), language: nil)
+            #expect(text.contains("Sample line"))
+            if round % 10 == 0 { readings.append(Self.footprint()) }
+        }
+        try await Task.sleep(for: .seconds(20))
+        readings.append(Self.footprint())
+        print("Memory in MB before, after each 10 pictures, and 20 s later: \(readings)")
     }
 
     private static func footprint() -> Int {

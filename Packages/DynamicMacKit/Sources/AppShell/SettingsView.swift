@@ -88,7 +88,7 @@ struct SettingsView: View {
     @Environment(\.look) private var look
     @FocusState private var focusedPage: Page?
 
-    private var page: Page { container.settingsPage }
+    private var page: Page { container.navigation.settingsPage }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -105,41 +105,39 @@ struct SettingsView: View {
                             SidebarRow(
                                 title: item.rawValue, symbol: item.symbol, color: item.color, isSelected: item == page
                             ) {
-                                container.settingsPage = item
+                                container.openSettings(item)
                                 // The keyboard ring follows the selection instead of staying behind.
                                 if focusedPage != nil { focusedPage = item }
                             }
                             .focused($focusedPage, equals: item)
+                            .accessibilityIdentifier("settings.\(item.rawValue)")
                         }
                     }
                 }
-                .padding(Spacing.small)
+                .padding([.horizontal, .bottom], Spacing.small)
             }
             .scrollIndicators(.never)
-            .frame(width: 204)
-            .cardSurface(radius: Radius.widget)
-            .padding(Spacing.small)
-            // Leaves room for the window buttons.
-            .padding(.top, Spacing.huge)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(page.rawValue)
-                    .font(.pageTitle)
-                    .padding(.horizontal, Spacing.large)
-                    .padding(.top, Spacing.huge)
-                    .accessibilityAddTraits(.isHeader)
-                Divider().padding(.top, Spacing.small)
-                Form { content }
-                    .formStyle(.grouped)
-                    .scrollContentBackground(.hidden)
-                    // Rows would otherwise slide up behind the title.
-                    .clipped()
-                    .id(page)
-            }
-            // The sidebar stays glass. Text needs a calmer ground.
-            .background(Color(nsColor: .windowBackgroundColor).opacity(0.8 * look.window.density))
+            .frame(width: 190)
+            Divider().opacity(0.5)
+            SettingsForm(container: container, page: page)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { Pane(shape: .rect) }
+        // Text needs a calmer ground than the glass of the sidebar.
+        .background(Color(nsColor: .windowBackgroundColor).opacity(0.6 * look.window.density))
+    }
+}
+
+/// The options of one page, in the settings or beside the feature itself.
+struct SettingsForm: View {
+    let container: AppContainer
+    let page: SettingsView.Page
+
+    var body: some View {
+        Form { content }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            // Rows would otherwise slide up behind the title.
+            .clipped()
+            .id(page)
     }
 
     @ViewBuilder private var content: some View {
@@ -185,21 +183,10 @@ struct SettingsView: View {
         case .system:
             let system = container.tools.system
             integration(system.info) {
-                Section {
-                    LabeledContent("Graphs, disk, network, battery and heat") {
-                        Button("Open System Monitor") { container.openMain(.system) }
-                    }
-                }
                 SystemOptions(droplet: system)
                 notification(.system)
             }
-        case .cleaner:
-            Section {
-                LabeledContent("Scan, look through the list and confirm") {
-                    Button("Open Cleaner") { container.openMain(.cleaner) }
-                }
-            }
-            CleanOptions(cleaner: container.tools.cleaner)
+        case .cleaner: CleanOptions(cleaner: container.tools.cleaner)
         case .capture:
             if let storage = container.storage {
                 CapturePage(settings: storage.captureSettings, screenshots: storage.screenshots)

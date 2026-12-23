@@ -32,10 +32,7 @@ public final class AppContainer {
     let notices: NoticeSettings
     let integrations: Integrations
     let tools: Tools
-    /// The page the settings window shows.
-    var settingsPage = SettingsView.Page.general
-    /// What the main window shows.
-    var place = MainView.Place.calendar
+    let navigation = Navigation()
     /// `nil` when the database could not be opened. Everything that does not store data still works.
     let storage: Storage?
     let problem: (any UserFacingError)?
@@ -63,12 +60,14 @@ public final class AppContainer {
         let captureSettings: CaptureSettings
         let screenshots: ScreenshotFolder
         let recognition: RecognitionQueue
-        let history: HistoryPanel
+        /// What the clipboard page of the main window shows.
+        let history: HistoryModel
     }
 
     @ObservationIgnored private let windows = WindowPresenter()
     @ObservationIgnored private var activity: SystemActivity?
-    @ObservationIgnored private lazy var palette = CommandPalette(container: self)
+    @ObservationIgnored private(set) lazy var palette = PaletteModel { [weak self] in self?.answers(to: $0) ?? [] }
+    @ObservationIgnored private var clipboardPage: ClipboardDroplet?
     @ObservationIgnored private var textCapture: ScreenTextCapture?
 
     public init(
@@ -149,14 +148,19 @@ public final class AppContainer {
                 captureSettings: captureSettings,
                 screenshots: ScreenshotFolder(clipboard: clipboard, settings: captureSettings),
                 recognition: RecognitionQueue(clipboard: clipboard, settings: captureSettings),
-                history: HistoryPanel(service: clipboard, appearance: appearance))
+                history: HistoryModel(service: clipboard))
             storage = opened
-            let clipboardPage = ClipboardDroplet(service: clipboard) {
+            let page = ClipboardDroplet(service: clipboard) {
                 link.island?.close()
-                opened.history.show()
+            } openHistory: {
+                link.openMain(.clipboard)
             }
+            clipboardPage = page
             droplets =
-                [clipboardPage, TrayDroplet(service: opened.tray), NotesDroplet(service: opened.notes)] + droplets
+                [
+                    page, TrayDroplet(service: opened.tray) { link.openMain(.tray) },
+                    NotesDroplet(service: opened.notes),
+                ] + droplets
         } catch {
             Log.app.error("Storage unavailable: \(String(describing: error), privacy: .private)")
             problem = error as? any UserFacingError ?? StorageError.cannotOpen(reason: error.localizedDescription)
@@ -254,7 +258,7 @@ public final class AppContainer {
         if !onboarding.isFinished {
             showOnboarding()
         } else if general.opensSettingsAtLaunch || !isReachable {
-            openSettings()
+            openMain()
         }
     }
 
@@ -284,10 +288,10 @@ public final class AppContainer {
 
     func run(_ command: AppCommand) {
         switch command {
-        case .palette: palette.toggle()
+        case .palette: searchCommands()
         case .window: openMain()
         case .newNote: writeNote()
-        case .history: storage?.history.toggle()
+        case .history: searchClipboard()
         case .island: island.toggle()
         case .screenText: captureScreenText()
         case .pause:
@@ -305,15 +309,32 @@ public final class AppContainer {
         if NSApp.activationPolicy() != policy { windows.setPolicy(policy) }
     }
 
-    func openSettings(_ page: SettingsView.Page) {
-        settingsPage = page
-        openSettings()
+    func openSettings(_ page: SettingsView.Page? = nil) { open(.settings(page ?? navigation.settingsPage)) }
+
+    /// Without a route, the window opens where it was left.
+    private func open(_ route: Navigation.Route? = nil) {
+        if let route, route != navigation.route { navigation.route = route }
+        palette.close()
+        windows.show { MainView(container: self).styled(by: appearance) }
     }
 
-    public func openSettings() {
-        windows.show("Settings", size: CGSize(width: 880, height: 700)) {
-            SettingsView(container: self).styled(by: appearance)
-        }
+    /// Searches in the island, over the app in front, so that a clip can be pasted there. The window takes over where
+    /// the island has no clipboard.
+    private func searchClipboard() {
+        guard let clipboardPage else { return }
+        let id = clipboardPage.info.id
+        guard island.isVisible, droplets.enabledIDs.contains(id) else { return openMain(.clipboard) }
+        if island.isOpen(page: id) { return island.close() }
+        clipboardPage.prepareSearch()
+        island.open(page: id)
+    }
+
+    private func searchCommands() {
+        if palette.isOpen, windows.isShowing { return palette.close() }
+        // Without its tab in the island nothing has read the notes yet.
+        Task { await storage?.notes.load() }
+        openMain()
+        palette.open(commands)
     }
 
     /// The island is closest. Where Notes is not part of it, the main window takes over.
@@ -331,11 +352,8 @@ public final class AppContainer {
     }
 
     func openMain(_ place: MainView.Place? = nil) {
-        if let place { self.place = place }
         island.close()
-        windows.show("DynamicMac", size: CGSize(width: 960, height: 660), isResizable: true) {
-            MainView(container: self).styled(by: appearance)
-        }
+        open(place.map { .place($0) })
     }
 
     public func openMainWindow() { openMain() }
@@ -346,22 +364,14 @@ public final class AppContainer {
         if calendar.canWrite { calendar.addEvent() }
     }
 
-    func showOnboarding() {
-        windows.show("Welcome", size: CGSize(width: 600, height: 600)) {
-            OnboardingView(container: self) { [weak self] in
-                self?.onboarding.finish()
-                self?.windows.close("Welcome")
-            }
-            .styled(by: appearance)
-        }
-    }
+    func showOnboarding() { open(.welcome) }
 
     /// The menu of the Dock icon.
     public func makeDockMenu() -> NSMenu {
         let menu = NSMenu()
         menu.addItem(ActionItem.make("Open DynamicMac") { [weak self] in self?.openMain() })
         menu.addItem(ActionItem.make("Command Search") { [weak self] in self?.run(.palette) })
-        if storage != nil { menu.addItem(ActionItem.make("Clipboard History") { [weak self] in self?.run(.history) }) }
+        if storage != nil { menu.addItem(ActionItem.make("Clipboard") { [weak self] in self?.openMain(.clipboard) }) }
         menu.addItem(ActionItem.make("Open Island") { [weak self] in self?.run(.island) })
         menu.addItem(ActionItem.make("Settings…") { [weak self] in self?.openSettings() })
         return menu

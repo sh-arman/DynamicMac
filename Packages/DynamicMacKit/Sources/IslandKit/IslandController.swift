@@ -143,7 +143,10 @@ final class IslandController {
     func finishEditing() { change { $0.isEditing = false } }
     func select(_ page: String?) { change { $0.page = page } }
     func togglePin() { send(.pinToggled) }
-    func close() { send(.closed) }
+    func close() {
+        returnKeyboard()
+        send(.closed)
+    }
     /// Lets it close as soon as the pointer is elsewhere.
     func release() { send(.released) }
 
@@ -313,11 +316,14 @@ final class IslandController {
     private func settled() {
         send(.settled)
         checkPointer()
-        // A click into a text field gave the island the keyboard. Leaving the screen is how a window hands it back.
-        if !machine.isOpen, panel.isKeyWindow {
-            panel.orderOut(nil)
-            panel.orderFrontRegardless()
-        }
+        if !machine.isOpen { returnKeyboard() }
+    }
+
+    /// A text field gave the island the keyboard. Leaving the screen is how a window hands it back.
+    private func returnKeyboard() {
+        guard panel.isKeyWindow else { return }
+        panel.orderOut(nil)
+        panel.orderFrontRegardless()
     }
 
     /// Follows the Droplets and the notices.

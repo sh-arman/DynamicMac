@@ -9,52 +9,82 @@ public final class ClipboardDroplet: Droplet {
     public let info = DropletInfo(
         id: "clipboard", name: "Clipboard", symbol: "doc.on.clipboard", summary: "Your recent copies in the island.",
         placement: .page)
-    private let service: ClipboardService
+    private let model: HistoryModel
     private let openHistory: () -> Void
 
-    public init(service: ClipboardService, openHistory: @escaping () -> Void) {
-        self.service = service
+    /// `close` hides the island, and `openHistory` leads to the page with every clip.
+    public init(service: ClipboardService, close: @escaping () -> Void, openHistory: @escaping () -> Void) {
+        model = HistoryModel(service: service, place: .island, close: close)
         self.openHistory = openHistory
     }
+
+    /// Call this just before the island opens, to search with the keyboard at once.
+    public func prepareSearch() { model.reset(wantsKeyboard: true) }
 
     // Saving copies does not depend on this tab, so there is nothing to start.
     public func start() {}
     public func stop() {}
 
     public func makeView() -> AnyView {
-        AnyView(ClipStrip(service: service, openHistory: openHistory))
+        AnyView(ClipStrip(model: model, openHistory: openHistory))
     }
 }
 
 private struct ClipStrip: View {
-    let service: ClipboardService
+    @Environment(\.takeKeyboard) private var takeKeyboard
+    @FocusState private var isSearching: Bool
+    @Bindable var model: HistoryModel
     let openHistory: () -> Void
+
+    private var service: ClipboardService { model.service }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
-            HStack {
-                Text("Recent").font(.headline)
+            HStack(spacing: Spacing.small) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("Search your copies", text: $model.query.text).textFieldStyle(.plain).font(.headline)
+                    .focused($isSearching)
                 if service.status != .watching { WatchStatus(service: service) }
-                Spacer()
-                Button("All Clips", systemImage: "magnifyingglass", action: openHistory)
+                Button("All Clips", systemImage: "macwindow", action: openHistory)
                     .buttonStyle(.borderless)
                     .font(.callout)
             }
-            if service.recent.isEmpty {
+            if !model.hasLoaded {
+                Color.clear
+            } else if model.clips.isEmpty, model.query != ClipQuery() {
+                EmptyMessage("Nothing found", detail: "Try other words.", symbol: "magnifyingglass")
+            } else if model.clips.isEmpty {
                 EmptyMessage(
                     "No clips yet",
                     detail: service.status == .off
                         ? "Turn on clipboard history in Settings." : "Copy something and it shows up here.",
                     symbol: "doc.on.clipboard")
             } else {
-                ScrollView(.horizontal) {
-                    LazyHStack(spacing: Spacing.small) {
-                        ForEach(service.recent.prefix(20)) { ClipCard(clip: $0, service: service) }
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal) {
+                        LazyHStack(spacing: Spacing.small) {
+                            ForEach(model.clips) { clip in
+                                ClipCard(
+                                    clip: clip, isSelected: isSearching && clip.id == model.selectedID,
+                                    service: service)
+                            }
+                        }
+                    }
+                    .scrollIndicators(.never)
+                    .onChange(of: model.selectedID) { _, id in
+                        if isSearching, let id { proxy.scrollTo(id) }
                     }
                 }
-                .scrollIndicators(.never)
             }
         }
+        .onKeys(model.handle)
+        .task(id: model.request) { await model.load() }
+        .onChange(of: model.openCount, initial: true) {
+            guard model.wantsKeyboard else { return }
+            takeKeyboard()
+            isSearching = true
+        }
+        .onDisappear { model.reset(wantsKeyboard: false) }
     }
 }
 
@@ -79,6 +109,7 @@ private struct WatchStatus: View {
 
 private struct ClipCard: View {
     let clip: Clip
+    let isSelected: Bool
     let service: ClipboardService
     @State private var isHovered = false
 
@@ -105,7 +136,7 @@ private struct ClipCard: View {
             }
             .frame(width: 148)
             .frame(maxHeight: .infinity)
-            .cardSurface(isHighlighted: isHovered, radius: Radius.widget)
+            .cardSurface(isHighlighted: isHovered || isSelected, radius: Radius.widget)
             .rounded(Radius.widget)
             .contentShape(.rect)
         }
@@ -115,6 +146,7 @@ private struct ClipCard: View {
         .contextMenu { ClipMenu(clip: clip, service: service) }
         .accessibilityLabel("\(clip.kind.title): \(clip.title)")
         .accessibilityHint("Copies this clip")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     @ViewBuilder private var preview: some View {

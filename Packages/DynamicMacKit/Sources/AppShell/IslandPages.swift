@@ -90,7 +90,7 @@ struct LayoutPage: View {
         .onChange(of: island.arrangement) { if showsChanges { island.preview() } }
         Section {
             LayoutEditor(registry: container.droplets, rows: settings.rows) { id in
-                Self.pages[id].map { page in { container.settingsPage = page } }
+                Self.pages[id].map { page in { container.openSettings(page) } }
             }
             .padding(.vertical, Spacing.tiny)
         } header: {

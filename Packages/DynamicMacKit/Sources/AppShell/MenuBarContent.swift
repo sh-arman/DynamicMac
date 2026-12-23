@@ -25,7 +25,7 @@ public struct MenuBarScene: Scene {
             CommandGroup(replacing: .newItem) {
                 Button("Open DynamicMac") { container.openMain() }
                 Button("Command Search") { container.run(.palette) }
-                if container.storage != nil { Button("Clipboard History") { container.run(.history) } }
+                if container.storage != nil { Button("Clipboard") { container.openMain(.clipboard) } }
                 if container.storage != nil { Button("New Note") { container.writeNote() } }
                 Button("Open Island") { container.run(.island) }
                 Button("System Monitor") { container.openMain(.system) }

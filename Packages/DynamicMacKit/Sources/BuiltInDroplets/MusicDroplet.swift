@@ -53,7 +53,9 @@ public final class MusicDroplet: Droplet {
     let chrome: ChromeLink
     private(set) var source: MediaSource?
     private(set) var track: MediaSource.Track?
-    private(set) var artwork: NSImage?
+    private(set) var artwork: NSImage? { didSet { if artwork !== oldValue { glow = artwork?.glow } } }
+    /// The colors of the cover, for the background of the card.
+    private(set) var glow: NSImage?
     /// What each source has open, what plays first.
     private(set) var tracks: [MediaSource: [MediaSource.Track]] = [:]
     private(set) var checkedAt: Date?
@@ -69,8 +71,9 @@ public final class MusicDroplet: Droplet {
     @ObservationIgnored private var isPausedUntil = Date.distantPast
     /// Paused from the island, so the button to go on stays for a while.
     @ObservationIgnored private var keepsPausedUntil = Date.distantPast
-    /// How many open widgets refresh this themselves.
+    /// How many open widgets and pages refresh this themselves, and how many of them also show what is paused.
     @ObservationIgnored private var watchers = 0
+    @ObservationIgnored private var closeWatchers = 0
 
     /// The sources this build may control.
     static let available = MediaSource.allCases.filter { Automation.permittedApps.contains($0.bundleID) }
@@ -136,7 +139,7 @@ public final class MusicDroplet: Droplet {
                 while isRefreshing, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
                 await refresh()
             }
-            try? await Task.sleep(for: .milliseconds(300))
+            try? await Task.sleep(for: .milliseconds(500), tolerance: .milliseconds(100))
         }
     }
 
@@ -273,15 +276,26 @@ public final class MusicDroplet: Droplet {
     }
 
     /// Keeps an open widget current. A new track would change the layout while the island opens, so the first look
-    /// waits. A silent player is asked less often.
+    /// waits. A silent player is asked less often. Several watchers share the looks.
     func watch(isWatched: Bool = false) async {
         watchers += 1
-        defer { watchers -= 1 }
-        try? await Task.sleep(for: .milliseconds(600))
-        while !Task.isCancelled {
-            await refresh(isWatched: isWatched)
-            try? await Task.sleep(for: .seconds(track?.isPlaying == true ? 2 : 5))
+        closeWatchers += isWatched ? 1 : 0
+        defer {
+            watchers -= 1
+            closeWatchers -= isWatched ? 1 : 0
         }
+        try? await Task.sleep(for: .milliseconds(600))
+        if isWatched, !Task.isCancelled { await refresh(isWatched: true) }
+        while !Task.isCancelled {
+            let pause = track?.isPlaying == true ? 2.0 : 5
+            if Self.isDue(checkedAt, after: pause) { await refresh(isWatched: closeWatchers > 0) }
+            try? await Task.sleep(for: .seconds(pause), tolerance: .seconds(pause / 10))
+        }
+    }
+
+    /// Whether nobody has looked for most of this time.
+    static func isDue(_ checkedAt: Date?, after pause: Double, now: Date = .now) -> Bool {
+        checkedAt.map { now.timeIntervalSince($0) > pause * 0.75 } ?? true
     }
 
     func send(_ command: MediaSource.Command) {
@@ -442,12 +456,9 @@ private struct MusicWidget: View {
         }
         // The cover gives the whole card its color.
         .background {
-            if let artwork = droplet.artwork {
+            if let glow = droplet.glow {
                 Color.clear
-                    .overlay {
-                        Image(nsImage: artwork).resizable().scaledToFill().blur(radius: 36).saturation(1.3)
-                            .opacity(0.45)
-                    }
+                    .overlay { Image(nsImage: glow).resizable().interpolation(.high).scaledToFill().opacity(0.5) }
                     .clipShape(.rect(cornerRadius: look.radius(Radius.widget), style: .continuous))
                     .padding(-Spacing.card)
                     .allowsHitTesting(false)
@@ -659,6 +670,23 @@ private struct SeekBar: View {
         .accessibilityAdjustableAction { direction in
             seek(min(max(position + (direction == .increment ? 10 : -10), 0), duration))
         }
+    }
+}
+
+extension NSImage {
+    /// So few pixels that they run into each other when drawn large. A real blur would be worked out again each time
+    /// something in the window moves.
+    fileprivate var glow: NSImage? {
+        let side = 8
+        guard let image = cgImage(forProposedRect: nil, context: nil, hints: nil),
+            let context = CGContext(
+                data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        return context.makeImage().map { NSImage(cgImage: $0, size: NSSize(width: side, height: side)) }
     }
 }
 

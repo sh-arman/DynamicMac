@@ -182,6 +182,11 @@ public final class IslandManager: IslandPresenting {
         for controller in controllers.values { controller.close() }
     }
 
+    /// Whether it is open on this page.
+    public func isOpen(page id: String) -> Bool {
+        current.map { $0.machine.isOpen && $0.page == id } ?? false
+    }
+
     public func toggle() {
         guard let current else { return }
         if current.machine.isOpen { current.close() } else { current.open(page: nil) }

@@ -34,6 +34,8 @@ public final class TrayService {
     public private(set) var items: [TrayItem] = []
     public private(set) var problem: String?
     var selection: Set<Int64> = []
+    /// The file that the main window shows in large.
+    var previewed: TrayItem?
     public let settings: TraySettings
 
     @ObservationIgnored private let store: TrayStore
@@ -76,6 +78,7 @@ public final class TrayService {
                 return TrayItem(record: record, file: resolve(record))
             }
             selection.formIntersection(items.map(\.id))
+            if let old = previewed { previewed = items.first { $0.id == old.id && $0.file != nil } }
             problem = nil
         } catch {
             report(error, "Could not read the tray.")
@@ -100,11 +103,7 @@ public final class TrayService {
             return false
         }
         let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
-        if let urls, !urls.isEmpty {
-            let files = urls.prefix(Self.limit - items.count).map(ScopedFile.init)
-            Task { await add(files) }
-            return true
-        }
+        if let urls, !urls.isEmpty { return accept(urls) }
         if let receivers = pasteboard.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver],
             !receivers.isEmpty
         {
@@ -116,6 +115,13 @@ public final class TrayService {
             return save(Data(text.utf8), as: "Text.txt")
         }
         return false
+    }
+
+    func accept(_ urls: [URL]) -> Bool {
+        let files = urls.prefix(max(Self.limit - items.count, 0)).map(ScopedFile.init)
+        guard !files.isEmpty else { return false }
+        Task { await add(files) }
+        return true
     }
 
     private func add(_ files: [ScopedFile]) async {

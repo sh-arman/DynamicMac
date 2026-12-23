@@ -14,6 +14,10 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 15))
         capture("1 Welcome")
         start.click()
+        let main = app.windows["DynamicMac"]
+        XCTAssertTrue(main.buttons["place.Dashboard"].waitForExistence(timeout: 5))
+        capture("1 Dashboard")
+        main.buttons[XCUIIdentifierCloseWindow].click()
 
         for write in try samples() {
             pasteboard.clearContents()
@@ -73,22 +77,31 @@ final class LaunchTests: XCTestCase {
         close(app)
 
         choose("Open DynamicMac", in: app)
-        let main = app.windows["DynamicMac"]
         XCTAssertTrue(main.waitForExistence(timeout: 5))
-        capture("7 Main calendar")
-        main.buttons["Notes"].click()
+        for place in ["Dashboard", "Calendar", "Mail", "Music and Video", "Clipboard", "File Tray", "Cleaner"] {
+            main.buttons["place.\(place)"].click()
+            Thread.sleep(forTimeInterval: 1)
+            expectOneWindow(app)
+            capture("7 Main \(place)")
+        }
+        main.buttons["Options"].click()
+        XCTAssertTrue(main.buttons["Hide Options"].waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 1)
+        capture("7 Main options")
+        main.buttons["Hide Options"].click()
+        main.buttons["place.Notes"].click()
         XCTAssertTrue(main.textViews.firstMatch.waitForExistence(timeout: 3))
         main.buttons["New Note"].firstMatch.click()
         app.typeText("# Trip\n- [ ] Pack **bags** #travel\n- [x] Book")
         main.buttons["Show Formatted"].click()
         XCTAssertTrue(main.buttons["To do: Pack **bags** #travel"].waitForExistence(timeout: 3))
         capture("7 Main notes")
-        main.buttons["Calculator"].click()
+        main.buttons["place.Calculator"].click()
         app.typeKey("a", modifierFlags: .command)
         app.typeText("2(3+4)^2\r")
         XCTAssertTrue(main.buttons["2(3+4)^2 equals 98"].waitForExistence(timeout: 3))
         capture("7 Main calculator")
-        main.buttons["System Monitor"].click()
+        main.buttons["place.System Monitor"].click()
         Thread.sleep(forTimeInterval: 8)
         capture("7 Main system monitor")
 
@@ -105,7 +118,7 @@ final class LaunchTests: XCTestCase {
         main.buttons[XCUIIdentifierCloseWindow].click()
 
         choose("Settings…", in: app)
-        let settings = app.windows["Settings"]
+        let settings = app.windows["DynamicMac"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         for page in [
             "General", "Appearance", "Shortcuts", "Notifications", "Island", "Clipboard", "File Tray", "Notes",
@@ -116,10 +129,11 @@ final class LaunchTests: XCTestCase {
             "Storage",
             "About", "Layout",
         ] {
-            let row = settings.buttons[page].firstMatch
+            let row = settings.buttons["settings.\(page)"]
             XCTAssertTrue(row.waitForExistence(timeout: 5), page)
             row.click()
             Thread.sleep(forTimeInterval: 0.5)
+            expectOneWindow(app)
             capture("8 Settings \(page)")
         }
 
@@ -145,7 +159,7 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(settings.buttons["Remove Battery"].waitForExistence(timeout: 3))
         Thread.sleep(forTimeInterval: 3)
 
-        settings.buttons["About"].firstMatch.click()
+        settings.buttons["settings.About"].click()
         settings.buttons["Privacy Policy…"].click()
         let done = settings.sheets.buttons["Done"]
         XCTAssertTrue(done.waitForExistence(timeout: 3))
@@ -153,7 +167,7 @@ final class LaunchTests: XCTestCase {
         done.click()
 
         // Without its icon the app keeps running, and its settings stay in reach.
-        settings.buttons["General"].firstMatch.click()
+        settings.buttons["settings.General"].click()
         let icon = settings.switches.element(boundBy: 2)
         XCTAssertTrue(icon.waitForExistence(timeout: 3))
         icon.click()
@@ -170,7 +184,7 @@ final class LaunchTests: XCTestCase {
             capture("8 Settings Dock")
         }
 
-        settings.buttons["Appearance"].firstMatch.click()
+        settings.buttons["settings.Appearance"].click()
         for (mode, backdrop) in [("Light", "Clear glass"), ("Dark", "Aurora")] {
             settings.radioButtons[mode].click()
             settings.buttons[backdrop].click()
@@ -307,7 +321,7 @@ final class LaunchTests: XCTestCase {
         choose("Open DynamicMac", in: app)
         let main = app.windows["DynamicMac"]
         XCTAssertTrue(main.waitForExistence(timeout: 5))
-        main.buttons["Cleaner"].click()
+        main.buttons["place.Cleaner"].click()
         Thread.sleep(forTimeInterval: 1)
         capture("11 Cleaner")
         XCTAssertFalse(main.buttons["Scan"].isEnabled)
@@ -351,11 +365,16 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(app.buttons["Get Started"].waitForExistence(timeout: 15))
         app.buttons["Get Started"].click()
         choose("Settings…", in: app)
-        let settings = app.windows["Settings"]
+        let settings = app.windows["DynamicMac"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        settings.buttons[page].firstMatch.click()
+        settings.buttons["settings.\(page)"].click()
         Thread.sleep(forTimeInterval: 1)
         return settings
+    }
+
+    /// Only an ordinary window has a close button. The island has none.
+    @MainActor private func expectOneWindow(_ app: XCUIApplication) {
+        XCTAssertEqual(app.windows.buttons.matching(identifier: XCUIIdentifierCloseWindow).count, 1)
     }
 
     @MainActor private func choose(_ item: String, in app: XCUIApplication) {

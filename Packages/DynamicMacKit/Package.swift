@@ -81,7 +81,7 @@ let package = Package(
         .testTarget(
             name: "AppShellTests",
             dependencies: [
-                "AppShell", "BuiltInDroplets", "CleanKit", "ClipboardKit", "DesignSystem", "DropletKit", "IslandKit", "PlatformKit"],
+                "AppShell", "BuiltInDroplets", "CaptureKit", "CleanKit", "ClipboardKit", "DesignSystem", "DropletKit", "IslandKit", "PlatformKit"],
             swiftSettings: mainActor),
     ]
 )

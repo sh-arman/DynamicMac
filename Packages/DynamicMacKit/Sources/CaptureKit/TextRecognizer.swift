@@ -24,7 +24,10 @@ public nonisolated enum TextRecognizer {
         request.recognitionLevel = .accurate
         request.automaticallyDetectsLanguage = language == nil
         if let language { request.recognitionLanguages = [language] }
-        try handler.perform([request])
-        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+        // Vision leaves large objects behind, which would otherwise stay until much later.
+        return try autoreleasepool {
+            try handler.perform([request])
+            return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+        }
     }
 }

@@ -1,14 +1,22 @@
 import BuiltInDroplets
 import CalculatorKit
 import CleanKit
+import ClipboardKit
 import DesignSystem
+import DropletKit
 import NotesKit
 import SwiftUI
+import TrayKit
 
-/// The features that are too large for the island, in one window.
+/// The one window of the app: a sidebar that stays, and the chosen page beside it.
 struct MainView: View {
     enum Place: String, CaseIterable, Identifiable {
+        case dashboard = "Dashboard"
         case calendar = "Calendar"
+        case mail = "Mail"
+        case music = "Music and Video"
+        case clipboard = "Clipboard"
+        case tray = "File Tray"
         case notes = "Notes"
         case calculator = "Calculator"
         case system = "System Monitor"
@@ -16,98 +24,208 @@ struct MainView: View {
 
         var id: Self { self }
 
-        /// The settings that belong to it. They also know its symbol and color.
-        var settings: SettingsView.Page {
+        /// The options that belong to it. They also know its symbol and color.
+        var settings: SettingsView.Page? {
             switch self {
+            case .dashboard: nil
             case .calendar: .calendar
+            case .mail: .mail
+            case .music: .music
+            case .clipboard: .clipboard
+            case .tray: .fileTray
             case .notes: .notes
             case .calculator: .calculator
             case .system: .system
             case .cleaner: .cleaner
             }
         }
+
+        var symbol: String { settings?.symbol ?? "square.grid.2x2.fill" }
+        var color: Color { settings?.color ?? .indigo }
     }
 
     let container: AppContainer
 
-    private var place: Place { container.place }
+    private var navigation: Navigation { container.navigation }
 
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(spacing: Spacing.hair) {
-                ForEach(Place.allCases) { item in
-                    SidebarRow(
-                        title: item.rawValue, symbol: item.settings.symbol, color: item.settings.color,
-                        isSelected: item == place
-                    ) { container.place = item }
-                }
-                Spacer()
-                if container.storage != nil {
-                    SidebarRow(title: "Clipboard", symbol: "doc.on.clipboard.fill", color: .blue, isSelected: false) {
-                        container.run(.history)
-                    }
-                }
-                SidebarRow(title: "Command Search", symbol: "magnifyingglass", color: .indigo, isSelected: false) {
-                    container.run(.palette)
-                }
-                SidebarRow(title: "Settings", symbol: "gearshape.fill", color: .gray, isSelected: false) {
-                    container.openSettings()
+        Group {
+            if navigation.route == .welcome {
+                OnboardingView(container: container)
+            } else {
+                HStack(spacing: 0) {
+                    Sidebar(container: container)
+                    page
                 }
             }
-            .padding(Spacing.small)
-            .frame(width: 190)
-            .cardSurface(radius: Radius.widget)
-            .padding(Spacing.small)
-            // Leaves room for the window buttons.
-            .padding(.top, Spacing.huge)
-            VStack(alignment: .leading, spacing: Spacing.medium) {
-                HStack {
-                    Text(place.rawValue).font(.pageTitle).accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    Button("Options…") { container.openSettings(place.settings) }.quietButton()
-                }
-                .padding(.horizontal, place == .system ? Spacing.large : 0)
-                content.frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .padding(.top, Spacing.huge)
-            // The system monitor scrolls up to the edge.
-            .padding([.horizontal, .bottom], place == .system ? 0 : Spacing.large)
-            .background(Color(nsColor: .windowBackgroundColor).opacity(0.5))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .disabled(container.palette.isOpen)
+        .overlay { if container.palette.isOpen { PaletteView(model: container.palette) } }
         .background { Pane(shape: .rect) }
     }
 
-    @ViewBuilder private var content: some View {
-        switch place {
-        case .calendar:
-            let calendar = container.integrations.calendar
-            if isUsed(calendar.info.id) {
-                CalendarBoard(droplet: calendar)
-            } else {
-                unused("Calendar", calendar.info.id)
+    private var page: some View {
+        VStack(alignment: .leading, spacing: Spacing.medium) {
+            header.padding(.horizontal, Spacing.large)
+            HStack(spacing: 0) {
+                PageRouter(container: container).frame(maxWidth: .infinity, maxHeight: .infinity)
+                if navigation.showsOptions, let options {
+                    Divider().opacity(0.5)
+                    SettingsForm(container: container, page: options).frame(width: 330)
+                }
             }
-        case .notes:
-            if let notes = container.storage?.notes {
-                NotesView(service: notes, isWindow: true).task { await notes.load() }
-            } else {
-                Text(container.problem?.message ?? "Storage is not available.").foregroundStyle(.secondary)
+        }
+        .padding(.top, Spacing.huge)
+        .background(Color(nsColor: .windowBackgroundColor).opacity(0.5))
+    }
+
+    private var header: some View {
+        HStack {
+            Text(title).font(.pageTitle).accessibilityAddTraits(.isHeader)
+            Spacer()
+            if options != nil {
+                Button(navigation.showsOptions ? "Hide Options" : "Options") { navigation.showsOptions.toggle() }
+                    .quietButton()
             }
-        case .calculator: CalculatorView(calculator: container.tools.calculator, isWindow: true)
-        case .cleaner: CleanView(cleaner: container.tools.cleaner)
-        case .system:
-            let system = container.tools.system
-            if isUsed(system.info.id) { SystemDashboard(droplet: system) } else { unused("System", system.info.id) }
         }
     }
 
-    private func isUsed(_ id: String) -> Bool { container.droplets.enabledIDs.contains(id) }
-
-    /// These two read from the Mac, and a feature that is not in the island does no work.
-    private func unused(_ name: String, _ id: String) -> some View {
-        Prompt("The \(name) card is not in the island, so nothing is read.", symbol: place.settings.symbol) {
-            Button("Add It") { container.droplets.setEnabled(true, id) }
+    private var title: String {
+        switch navigation.route {
+        case .welcome: ""
+        case .place(let place): place.rawValue
+        case .settings(let page): page.rawValue
         }
-        .frame(maxWidth: 380)
+    }
+
+    private var options: SettingsView.Page? {
+        if case .place(let place) = navigation.route { place.settings } else { nil }
+    }
+}
+
+private struct Sidebar: View {
+    let container: AppContainer
+
+    private var route: Navigation.Route { container.navigation.route }
+
+    var body: some View {
+        VStack(spacing: Spacing.hair) {
+            ScrollView {
+                VStack(spacing: Spacing.hair) {
+                    ForEach(MainView.Place.allCases) { place in
+                        SidebarRow(
+                            title: place.rawValue, symbol: place.symbol, color: place.color,
+                            isSelected: route == .place(place)
+                        ) { container.openMain(place) }
+                        .accessibilityIdentifier("place.\(place.rawValue)")
+                    }
+                }
+            }
+            .scrollIndicators(.never)
+            SidebarRow(title: "Command Search", symbol: "magnifyingglass", color: .indigo, isSelected: false) {
+                container.run(.palette)
+            }
+            SidebarRow(title: "Settings", symbol: "gearshape.fill", color: .gray, isSelected: isInSettings) {
+                container.openSettings()
+            }
+        }
+        .padding(Spacing.small)
+        .frame(width: 190)
+        .cardSurface(radius: Radius.widget)
+        .padding(Spacing.small)
+        // Leaves room for the window buttons.
+        .padding(.top, Spacing.huge)
+    }
+
+    private var isInSettings: Bool { if case .settings = route { true } else { false } }
+}
+
+/// Turns a route into its page. Every page shows a service that exists already.
+private struct PageRouter: View {
+    let container: AppContainer
+
+    var body: some View {
+        switch container.navigation.route {
+        case .welcome: EmptyView()
+        case .settings: SettingsView(container: container)
+        case .place(.system): droplet(container.tools.system) { SystemDashboard(droplet: $0) }
+        // The system monitor and the settings scroll up to the edge.
+        case .place(let place): page(place).padding([.horizontal, .bottom], Spacing.large)
+        }
+    }
+
+    @ViewBuilder private func page(_ place: MainView.Place) -> some View {
+        switch place {
+        case .dashboard: DashboardView(container: container)
+        case .calendar: droplet(container.integrations.calendar) { CalendarBoard(droplet: $0) }
+        case .mail:
+            droplet(container.integrations.mail) {
+                $0.makeView().padding(Spacing.large).cardSurface(radius: Radius.widget)
+            }
+        case .music:
+            droplet(container.integrations.music) {
+                $0.makeView().frame(maxWidth: 340, maxHeight: 460).padding(Spacing.large)
+                    .cardSurface(radius: Radius.widget).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        case .clipboard: storage { HistoryView(model: $0.history) }
+        case .tray: storage { TrayBoard(service: $0.tray) }
+        case .notes:
+            storage { storage in
+                NotesView(service: storage.notes, isWindow: true).task { await storage.notes.load() }
+            }
+        case .calculator: CalculatorView(calculator: container.tools.calculator, isWindow: true)
+        case .cleaner: CleanView(cleaner: container.tools.cleaner)
+        case .system: EmptyView()
+        }
+    }
+
+    /// A feature that is not in the island does no work, so there is nothing to show.
+    @ViewBuilder private func droplet<D: Droplet>(_ droplet: D, @ViewBuilder content: (D) -> some View) -> some View {
+        if container.droplets.enabledIDs.contains(droplet.info.id) {
+            content(droplet)
+        } else {
+            Prompt("\(droplet.info.name) is turned off, so nothing is read.", symbol: droplet.info.symbol) {
+                Button("Turn On") { container.droplets.setEnabled(true, droplet.info.id) }
+            }
+            .frame(maxWidth: 380)
+        }
+    }
+
+    @ViewBuilder private func storage(@ViewBuilder content: (AppContainer.Storage) -> some View) -> some View {
+        if let storage = container.storage {
+            content(storage)
+        } else {
+            Text(container.problem?.message ?? "Storage is not available.").foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// The cards of the island, all at once and without its limits.
+private struct DashboardView: View {
+    let container: AppContainer
+
+    var body: some View {
+        let cards = container.droplets.cards
+        if cards.isEmpty {
+            EmptyMessage(
+                "Nothing to show yet", detail: "Choose your cards in Settings, under Layout.",
+                symbol: "square.grid.2x2")
+        } else {
+            ScrollView {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 270), spacing: Spacing.medium)], spacing: Spacing.medium
+                ) {
+                    ForEach(cards, id: \.info.id) { droplet in
+                        droplet.makeView()
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .padding(Spacing.card)
+                            .frame(height: 170)
+                            .cardSurface(radius: Radius.widget)
+                    }
+                }
+            }
+            .scrollIndicators(.never)
+        }
     }
 }
