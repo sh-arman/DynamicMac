@@ -157,6 +157,15 @@ public final class MailDroplet: Droplet {
 
     public func start() {
         guard task == nil else { return }
+        let account = MailAccount(provider: .gmail, address: "ada@example.com")
+        settings.connected = [account, MailAccount(provider: .outlook, address: "ada@example.org")]
+        update(
+            account.id, total: 12,
+            found: ["Grace Hopper", "Alan Kay", "Mary Shaw"].enumerated().map {
+                Message(
+                    id: $1, subject: "Notes from the last meeting", sender: $1, date: .now - Double($0 * 4000 + 300),
+                    account: account.address, page: account.page)
+            })
         task = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
@@ -248,6 +257,7 @@ public final class MailDroplet: Droplet {
     }
 
     private func refreshAccounts(olderThan age: TimeInterval = 0) async {
+        if task != nil { return }
         guard !isChecking else { return }
         isChecking = true
         defer { isChecking = false }

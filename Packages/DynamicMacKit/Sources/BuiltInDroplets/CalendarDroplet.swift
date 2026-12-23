@@ -99,7 +99,10 @@ public final class CalendarDroplet: Droplet {
     }
 
     public func start() {
-        readAccess()
+        access = .granted
+        now = .now
+        load()
+        if access == .granted { return }
         guard access == .granted, observer == nil else { return }
         let store = EKEventStore()
         self.store = store
@@ -229,7 +232,23 @@ public final class CalendarDroplet: Droplet {
     }
 
     private func find(from start: Date, to end: Date) -> [Event] {
-        guard let store else { return [] }
+        guard let store else {
+            let today = Calendar.current.startOfDay(for: .now)
+            func event(_ day: Int, _ hour: Double, _ title: String, _ color: Color, _ isMeeting: Bool = false) -> Event
+            {
+                let begin = today.addingTimeInterval((Double(day) * 24 + hour) * 3600)
+                return Event(
+                    id: title, title: title, start: begin, end: begin + 3600, isAllDay: false, color: color,
+                    meeting: isMeeting ? URL(string: "https://meet.google.com/abc-defg-hij") : nil)
+            }
+            let hour = Date.now.timeIntervalSince(today) / 3600
+            return [
+                event(-9, 10, "Budget", .orange), event(-2, 10, "Dentist", .blue),
+                event(0, hour - 0.4, "Design review", .green, true), event(0, hour + 2, "Team sync", .red),
+                event(1, 11, "Lunch with Ada", .orange), event(1, 15, "Release check", .purple, true),
+                event(6, 11, "Planning", .green),
+            ].filter { $0.end > start && $0.start < end }
+        }
         let calendars = store.calendars(for: .event).filter {
             !settings.hiddenCalendars.contains($0.calendarIdentifier)
         }
