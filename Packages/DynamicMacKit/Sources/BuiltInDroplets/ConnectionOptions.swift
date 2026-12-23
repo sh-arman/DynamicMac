@@ -5,6 +5,7 @@ import SwiftUI
 /// Whether a service is connected, with the one button that helps.
 private struct ConnectionStatus: View {
     let name: String
+    var connected = "Connected"
     let access: Automation.Access?
     var checkedAt: Date?
     var problem: String?
@@ -38,7 +39,7 @@ private struct ConnectionStatus: View {
 
     private var title: String {
         switch access {
-        case .granted: "Connected"
+        case .granted: connected
         case .denied: "Turned off in System Settings"
         case .undecided: "Not connected yet"
         case .notRunning, nil: "\(name) is closed"
@@ -49,7 +50,8 @@ private struct ConnectionStatus: View {
 extension ConnectionStatus {
     init(droplet: MusicDroplet, source: MediaSource) {
         self.init(
-            name: source.name, access: droplet.access[source], checkedAt: droplet.checkedAt,
+            name: source.name, connected: source.isBrowser ? "Titles can be read" : "Connected",
+            access: droplet.access[source], checkedAt: droplet.checkedAt,
             connect: { await droplet.connect([source]) }, allow: Automation.openPrivacySettings,
             open: { Automation.launch(source.bundleID) }, check: { await droplet.refresh(isWatched: true) })
     }
@@ -198,29 +200,74 @@ private struct SourceSection: View {
 
 /// Three steps, because Chrome lets no app install an extension by itself.
 struct ChromeSetup: View {
+    /// Only what was seen counts: the file was saved, the extension has answered, it is connected now.
+    enum Status {
+        case connected, waiting, silent, notLoaded, notStarted
+
+        init(isConnected: Bool, isAllowed: Bool, hasAnswered: Bool, isPageOpen: Bool) {
+            self =
+                if isConnected { .connected } else if !isAllowed { .notStarted } else if !hasAnswered {
+                    .notLoaded
+                } else { isPageOpen ? .silent : .waiting }
+        }
+
+        var title: String {
+            switch self {
+            case .connected: "Connected"
+            case .waiting: "Ready"
+            case .silent: "The extension does not answer"
+            case .notLoaded: "Not finished: Chrome does not have the extension yet"
+            case .notStarted: "Not set up"
+            }
+        }
+
+        var detail: String {
+            switch self {
+            case .connected: "Pause, skip and seek work from the island."
+            case .waiting: "It connects when you open YouTube in Chrome."
+            case .silent: "Open Chrome's extensions page and check that DynamicMac is there and turned on."
+            case .notLoaded: "Do steps 2 and 3."
+            case .notStarted: "Three steps, once."
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .connected: "checkmark.circle.fill"
+            case .waiting: "checkmark.circle"
+            case .silent, .notLoaded: "exclamationmark.triangle.fill"
+            case .notStarted: "circle.dashed"
+            }
+        }
+
+        var color: Color {
+            switch self {
+            case .connected, .waiting: .green
+            case .silent, .notLoaded: .orange
+            case .notStarted: .secondary
+            }
+        }
+    }
+
     let droplet: MusicDroplet
     @State private var problem: String?
     @State private var showsSteps = false
 
+    private var isAllowed: Bool { droplet.settings.helperPath == ChromeHelper.path }
+
     var body: some View {
-        let settings = droplet.settings
-        let isReady = settings.hasExtension && settings.helperPath == ChromeHelper.path
+        let status = Status(
+            isConnected: droplet.chrome.isConnected, isAllowed: isAllowed,
+            hasAnswered: droplet.settings.extensionVersion != nil,
+            isPageOpen: droplet.tracks[.chrome]?.isEmpty == false)
+        let isDone = [.connected, .waiting].contains(status)
         Section {
-            if droplet.chrome.isConnected || isReady {
-                LabeledContent {
-                    if !droplet.chrome.isConnected {
-                        Button(showsSteps ? "Hide Steps" : "Set Up Again") { showsSteps.toggle() }
-                    }
-                } label: {
-                    Label {
-                        Text(droplet.chrome.isConnected ? "Extension connected" : "Extension set up")
-                    } icon: {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                    }
-                    if !droplet.chrome.isConnected { Text("It connects when a YouTube page is open.") }
-                }
+            LabeledContent {
+                if isDone { Button(showsSteps ? "Hide Steps" : "Show Steps") { showsSteps.toggle() } }
+            } label: {
+                step(status.symbol, status.title, status.detail, color: status.color)
             }
-            if !droplet.chrome.isConnected, !isReady || showsSteps { steps }
+            if !isDone || showsSteps { steps }
         } header: {
             Text("Pause, skip and seek in Chrome")
         } footer: {
@@ -231,7 +278,6 @@ struct ChromeSetup: View {
     }
 
     @ViewBuilder private var steps: some View {
-        let isAllowed = droplet.settings.helperPath == ChromeHelper.path
         LabeledContent {
             Button(isAllowed ? "Save Again…" : "Save…") {
                 do {
@@ -278,14 +324,15 @@ struct ChromeSetup: View {
         }
     }
 
-    private func step(_ symbol: String, _ title: String, _ detail: String) -> some View {
+    private func step(_ symbol: String, _ title: String, _ detail: String, color: Color? = nil) -> some View {
         Label {
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 Text(title)
                 Text(detail).font(.caption).foregroundStyle(.secondary)
             }
         } icon: {
-            Image(systemName: symbol).foregroundStyle(symbol.hasPrefix("checkmark") ? .green : .secondary)
+            Image(systemName: symbol)
+                .foregroundStyle(color ?? (symbol.hasPrefix("checkmark") ? .green : .secondary))
         }
     }
 }

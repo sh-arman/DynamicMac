@@ -24,11 +24,12 @@ public final class ChromeLink {
             let at: Double
         }
 
-        let type: String
+        let type: String?
         let id: Int?
         let front: Bool?
         let state: State?
         let image: String?
+        let version: String?
     }
 
     private struct Command: Encodable {
@@ -42,7 +43,16 @@ public final class ChromeLink {
     static let folder = Bundle.module.url(forResource: "ChromeExtension", withExtension: nil)
     public nonisolated static let socket = URL.temporaryDirectory.appending(path: "chrome.sock")
 
+    /// The version of the extension that comes with this app.
+    static let bundledVersion: String? = folder.flatMap { folder in
+        let data = try? Data(contentsOf: folder.appending(path: "manifest.json"))
+        return data.flatMap { try? JSONDecoder().decode(Message.self, from: $0) }?.version
+    }
+
     var isConnected: Bool { !clients.isEmpty }
+    /// What the extension said it is when it connected last.
+    private(set) var version: String?
+    @ObservationIgnored private var didReload = false
     private var clients: Set<Int> = []
     @ObservationIgnored private var pages: [Page: (track: MediaSource.Track, at: Date)] = [:]
     @ObservationIgnored private var images: [Page: Data] = [:]
@@ -84,6 +94,14 @@ public final class ChromeLink {
         case .message(let client, let data):
             guard let message = try? JSONDecoder().decode(Message.self, from: data) else { return }
             if !clients.contains(client) { clients.insert(client) }
+            if message.type == "hello", let version = message.version, version.count < 20 {
+                self.version = version
+                // Chrome keeps the old files of an extension until it is told to look again.
+                if version != Self.bundledVersion, !didReload {
+                    didReload = true
+                    send("reload", to: Page(client: client, id: 0))
+                }
+            }
             let page = message.id.map { Page(client: client, id: $0) }
             switch (message.type, page) {
             case ("state", let page?):

@@ -866,10 +866,31 @@ struct AppShellTests {
         #expect(helper["allowed_origins"] as? [String] == [ChromeLink.origin])
     }
 
+    @Test func onlyARealAnswerCountsAsSetUp() throws {
+        let link = ChromeLink(address: nil)
+        link.receive(message(1, #"{"type":"hello"}"#))
+        #expect(link.version == nil)
+        let version = try #require(ChromeLink.bundledVersion)
+        link.receive(message(1, #"{"type":"hello","version":"\#(version)"}"#))
+        #expect(link.version == version)
+        func status(_ isConnected: Bool, _ isAllowed: Bool, _ hasAnswered: Bool, _ isPageOpen: Bool)
+            -> ChromeSetup.Status
+        {
+            ChromeSetup.Status(
+                isConnected: isConnected, isAllowed: isAllowed, hasAnswered: hasAnswered, isPageOpen: isPageOpen)
+        }
+        #expect(status(false, false, false, true) == .notStarted)
+        #expect(status(false, true, false, true) == .notLoaded)
+        #expect(status(false, true, true, true) == .silent)
+        #expect(status(false, true, true, false) == .waiting)
+        #expect(status(true, false, false, true) == .connected)
+    }
+
     @Test func resettingKeepsTheExtensionSetUp() {
         var values = MusicPreferences()
-        (values.keepsCard, values.hasExtension, values.helperPath) = (true, true, "/A")
-        #expect(!values.restored.keepsCard && values.restored.hasExtension && values.restored.helperPath == "/A")
+        (values.keepsCard, values.extensionVersion, values.helperPath) = (true, "1", "/A")
+        #expect(
+            !values.restored.keepsCard && values.restored.extensionVersion == "1" && values.restored.helperPath == "/A")
     }
 
     @Test func theCardLeavesHomeWhileNothingPlays() {

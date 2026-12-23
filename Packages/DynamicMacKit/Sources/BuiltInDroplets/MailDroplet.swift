@@ -72,6 +72,8 @@ public final class MailDroplet: Droplet {
 
     struct Inbox {
         var unread = 0
+        /// What the source said, before accounts were left out.
+        var total = 0
         var messages: [Message] = []
         /// Everything seen before, or `nil` before the first look.
         var known: Set<String>?
@@ -95,6 +97,9 @@ public final class MailDroplet: Droplet {
     private(set) var didFail = false
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var isChecking = false
+    @ObservationIgnored private var readUntil = Date.distantPast
+    /// How many cards are on the screen.
+    @ObservationIgnored private var watchers = 0
     @ObservationIgnored private let present: (IslandNotice) -> Void
 
     public init(defaults: UserDefaults, online: OnlineAccounts, present: @escaping (IslandNotice) -> Void) {
@@ -154,10 +159,42 @@ public final class MailDroplet: Droplet {
     public func start() {
         guard task == nil else { return }
         task = Task { [weak self] in
+            var checkedAt = Date.distantPast
             while !Task.isCancelled {
-                await self?.refresh()
-                try? await Task.sleep(for: .seconds((self?.settings.minutes ?? 2) * 60))
+                if -checkedAt.timeIntervalSinceNow >= Double((self?.settings.minutes ?? 2) * 60) {
+                    checkedAt = .now
+                    await self?.refresh()
+                }
+                try? await Task.sleep(for: self?.pause ?? .seconds(15))
+                await self?.look()
             }
+        }
+    }
+
+    /// Someone who reads in Mail expects the island to follow. Otherwise this only has to see what was read elsewhere.
+    private var pause: Duration {
+        if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == Self.bundleID { readUntil = .now + 20 }
+        return .seconds(readUntil > .now || watchers > 0 ? 3 : 15)
+    }
+
+    /// Asks Mail for one number, and for the messages only when that number is another one.
+    private func look() async {
+        guard task != nil, settings.usesMailApp, access == .granted, Automation.isRunning(Self.bundleID),
+            let inbox = inboxes[Self.mailApp], inbox.total > 0 || readUntil > .now || watchers > 0,
+            let count = await Automation.run("return unread count of inbox", in: Self.bundleID),
+            count.intValue != inbox.total
+        else { return }
+        await refreshMailApp()
+    }
+
+    /// Keeps the card current while it is on the screen.
+    func watch() async {
+        watchers += 1
+        defer { watchers -= 1 }
+        await refresh(olderThan: 60)
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(60))
+            if !Task.isCancelled { await refreshAccounts(olderThan: 50) }
         }
     }
 
@@ -242,7 +279,7 @@ public final class MailDroplet: Droplet {
         let known = inboxes.values.reduce(into: Set<String>()) { $0.formUnion($1.known ?? []) }
         // Mail counts all accounts together, so with a filter only the messages listed here count.
         inboxes[source] = Inbox(
-            unread: hidden.isEmpty ? total : visible.count, messages: visible,
+            unread: hidden.isEmpty ? total : visible.count, total: total, messages: visible,
             known: (inboxes[source]?.known ?? []).union(found.map(\.id)), checkedAt: .now)
         let new =
             isFirst
@@ -266,6 +303,12 @@ public final class MailDroplet: Droplet {
     func open(_ url: URL? = nil) {
         if let url {
             NSWorkspace.shared.open(url)
+            // It is read in a moment, on the website or in Mail.
+            readUntil = .now + 20
+            Task {
+                try? await Task.sleep(for: .seconds(8))
+                await refreshAccounts(olderThan: 5)
+            }
         } else if let account = connected.first(where: { $0.id == source })
             ?? (settings.usesMailApp ? nil : connected.first)
         {

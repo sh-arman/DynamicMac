@@ -1,5 +1,8 @@
 // Runs on YouTube pages only. Tells the app what the player does, and does what the island asks for.
 (() => {
+// An earlier version of the extension leaves its script behind, but without a runtime.
+if (globalThis.isServed?.()) return;
+globalThis.isServed = () => Boolean(chrome.runtime?.id);
 const isMusic = location.hostname === "music.youtube.com";
 let port, last = "", timer;
 

@@ -9,7 +9,7 @@ function connect() {
   app = chrome.runtime.connectNative("io.github.sh_arman.dynamicmac");
   app.onMessage.addListener(command);
   app.onDisconnect.addListener(() => { void chrome.runtime.lastError; app = null; });
-  app.postMessage({ type: "hello" });
+  app.postMessage({ type: "hello", version: chrome.runtime.getManifest().version });
   for (const id of pages.keys()) tell(id);
 }
 
@@ -19,6 +19,8 @@ function tell(id) {
 }
 
 async function command({ id, action, value }) {
+  // The app was updated and brought a newer version of these files.
+  if (action === "reload") return chrome.runtime.reload();
   const page = pages.get(id);
   if (!page) return;
   if (action !== "show") return page.port.postMessage({ action, value });
@@ -69,12 +71,17 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 
-// Lets the app know at once that the extension is there, and serves the pages that are open already.
-chrome.runtime.onInstalled.addListener(async () => {
+// Lets the app know at once that the extension is there.
+chrome.runtime.onInstalled.addListener(() => {
   connect();
+  setTimeout(() => { if (!pages.size) { app?.disconnect(); app = null; triedAt = 0; } }, 5000);
+});
+
+// Serves the pages that were open before. One that is served already ignores this.
+async function join() {
   const { matches: url, js: files } = chrome.runtime.getManifest().content_scripts[0];
   for (const { id } of await chrome.tabs.query({ url })) {
     chrome.scripting.executeScript({ target: { tabId: id }, files }).catch(() => {});
   }
-  setTimeout(() => { if (!pages.size) { app?.disconnect(); app = null; triedAt = 0; } }, 5000);
-});
+}
+join();

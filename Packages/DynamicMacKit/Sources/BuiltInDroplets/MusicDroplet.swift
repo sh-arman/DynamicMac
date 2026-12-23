@@ -13,8 +13,8 @@ public nonisolated struct MusicPreferences: Preferences {
     var showsBesideNotch = true
     var keepsCard = false
     var showsArtwork = true
-    /// The extension in Chrome has answered before.
-    var hasExtension = false
+    /// The version of the extension that has answered from Chrome, or `nil` while none has.
+    var extensionVersion: String?
     /// Where Chrome looks for its helper, which is this app.
     var helperPath: String?
 
@@ -23,7 +23,7 @@ public nonisolated struct MusicPreferences: Preferences {
     /// A new start for what is a matter of taste. The extension stays set up.
     public var restored: MusicPreferences {
         var values = MusicPreferences()
-        (values.hasExtension, values.helperPath) = (hasExtension, helperPath)
+        (values.extensionVersion, values.helperPath) = (extensionVersion, helperPath)
         return values
     }
 
@@ -33,7 +33,7 @@ public nonisolated struct MusicPreferences: Preferences {
         case showsBesideNotch = "mediaBesideNotch"
         case keepsCard = "mediaKeepsCard"
         case showsArtwork = "mediaArtwork"
-        case hasExtension = "mediaChromeExtension"
+        case extensionVersion = "mediaChromeVersion"
         case helperPath = "mediaChromeHelper"
     }
 }
@@ -142,7 +142,7 @@ public final class MusicDroplet: Droplet {
 
     /// A page has news. The title of a new video arrives a moment after the video.
     private func pageChanged() {
-        if chrome.isConnected { settings.hasExtension = true }
+        if let version = chrome.version { settings.extensionVersion = version }
         let isPause = chrome.tracks(on: sites).contains { !$0.isPlaying && $0.title == track?.title }
         pageTask?.cancel()
         pageTask = Task { [weak self] in
@@ -190,7 +190,7 @@ public final class MusicDroplet: Droplet {
 
     /// Running apps the user has not decided about yet.
     var undecided: [MediaSource] {
-        active.filter { access[$0] == .undecided && !($0 == .chrome && settings.hasExtension) }
+        active.filter { access[$0] == .undecided && !($0 == .chrome && settings.extensionVersion != nil) }
     }
 
     /// Every running player and browser refuses to answer.

@@ -85,6 +85,7 @@ Scripts for other apps run in `ScriptRunner`, one after another on a queue of th
 - Chrome learns about the helper from a file in its own folder. The sandbox allows writing it only through the save panel, which is why the app has the entitlement to write to files the user selects. The file names the place of the app, so Settings asks again after the app was moved.
 - The key in `manifest.json` is public and gives the extension the same ID on every Mac. Nothing is signed with it.
 - While the extension is connected, Chrome gets no Apple events.
+- Loading the extension also serves YouTube pages that are open already. Its first message carries its version, and the app asks an older one to load its files again. Settings calls it set up only after such a message, and connected only while it is.
 
 ## The cleaner
 

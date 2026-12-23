@@ -70,10 +70,7 @@ struct MailWidget: View {
         .task {
             // New messages would change the layout while the island opens.
             try? await Task.sleep(for: .milliseconds(600))
-            while !Task.isCancelled {
-                await droplet.refresh(olderThan: 60)
-                try? await Task.sleep(for: .seconds(20))
-            }
+            if !Task.isCancelled { await droplet.watch() }
         }
     }
 
