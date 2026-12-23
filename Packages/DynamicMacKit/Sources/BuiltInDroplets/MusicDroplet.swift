@@ -142,7 +142,10 @@ public final class MusicDroplet: Droplet {
 
     /// A page has news. The title of a new video arrives a moment after the video.
     private func pageChanged() {
-        if let version = chrome.version { settings.extensionVersion = version }
+        if let version = chrome.version {
+            // It could only connect because Chrome knows where this app is.
+            (settings.extensionVersion, settings.helperPath) = (version, ChromeHelper.path)
+        }
         let isPause = chrome.tracks(on: sites).contains { !$0.isPlaying && $0.title == track?.title }
         pageTask?.cancel()
         pageTask = Task { [weak self] in
