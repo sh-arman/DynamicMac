@@ -73,9 +73,10 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
 @MainActor extension MediaSource {
     /// What is open, and what plays first. A silent browser is asked for its tabs only when `isWatched`, because
     /// that is the most work this module does.
-    func tracks(on sites: [MediaSite], last: [Track], isWatched: Bool) async -> [Track] {
+    /// - Parameter isPaused: The video was just paused, although the browser still has its sound open.
+    func tracks(on sites: [MediaSite], last: [Track], isWatched: Bool, isPaused: Bool = false) async -> [Track] {
         guard isBrowser else { return await playerTrack().map { [$0] } ?? [] }
-        let hasSound = SoundOutput.isActive(in: soundProcesses)
+        let hasSound = isPaused ? false : SoundOutput.isActive(in: soundProcesses)
         if hasSound == false, !isWatched { return [] }
         return Self.sorted(await browserTracks(on: sites), last: last, hasSound: hasSound ?? false)
     }
@@ -99,9 +100,10 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
 
     /// Whether the user looks at this tab already.
     func isInView(_ track: Track) -> Bool {
-        track.isInFront && track.tab?.window == 1
-            && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID
+        track.isInFront && track.tab?.window == 1 && isFrontmost
     }
+
+    var isFrontmost: Bool { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID }
 
     /// Brings what plays to the front. This works without the browser setting the controls need.
     func show(_ track: Track) async {

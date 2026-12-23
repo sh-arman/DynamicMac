@@ -51,7 +51,10 @@ public final class MusicDroplet: Droplet {
     /// The browser whose setting for the controls the user is looking for.
     private(set) var guide: Guide?
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var videoTask: Task<Void, Never>?
     @ObservationIgnored private var isRefreshing = false
+    /// A pause in Chrome was seen, so its open sound means nothing until then.
+    @ObservationIgnored private var isPausedUntil = Date.distantPast
     /// Paused from the island, so the button to go on stays for a while.
     @ObservationIgnored private var keepsPausedUntil = Date.distantPast
     /// How many open widgets refresh this themselves.
@@ -92,10 +95,47 @@ public final class MusicDroplet: Droplet {
                 try? await Task.sleep(for: .seconds(4))
             }
         }
+        videoTask = Task { [weak self] in await self?.watchVideo() }
     }
+
+    /// Sees a pause in Chrome at once, instead of at the next look or when Chrome closes its sound.
+    private func watchVideo() async {
+        let chrome = MediaSource.chrome
+        var (wasHeld, lastSeen) = (false, Date.distantPast)
+        while !Task.isCancelled {
+            if source == chrome { lastSeen = .now }
+            guard lastSeen.timeIntervalSinceNow > -60 else {
+                wasHeld = false
+                try? await Task.sleep(for: .seconds(2))
+                continue
+            }
+            let isHeld = VideoLock.isHeld(by: chrome.bundleID)
+            if isHeld != wasHeld {
+                wasHeld = isHeld
+                if isHeld { isPausedUntil = .distantPast } else { await videoStopped() }
+                while isRefreshing, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
+                await refresh()
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+    }
+
+    /// The video was paused, or it is only out of sight. It is a pause if the user still has the tab in front.
+    private func videoStopped() async {
+        guard let track, source == .chrome, !track.isControllable, MediaSource.chrome.isFrontmost else { return }
+        // Between two videos it also stops for a moment.
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !VideoLock.isHeld(by: MediaSource.chrome.bundleID) else { return }
+        let tabs = await MediaSource.chrome.tracks(on: sites, last: [], isWatched: true)
+        guard tabs.contains(where: { $0.title == track.title && $0.isInFront }) else { return }
+        isPausedUntil = .now.addingTimeInterval(12)
+    }
+
+    private var sites: [MediaSite] { MediaSite.allCases.filter { !settings.skippedSites.contains($0) } }
 
     public func stop() {
         task?.cancel()
+        videoTask?.cancel()
         task = nil
         (source, track, artwork, checkedAt, guide) = (nil, nil, nil, nil, nil)
         tracks = [:]
@@ -106,6 +146,7 @@ public final class MusicDroplet: Droplet {
             start()
         } else {
             task?.cancel()
+            videoTask?.cancel()
             task = nil
         }
     }
@@ -133,7 +174,7 @@ public final class MusicDroplet: Droplet {
         guard task != nil, !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
-        let sites = MediaSite.allCases.filter { !settings.skippedSites.contains($0) }
+        let sites = self.sites
         var tracks: [MediaSource: [MediaSource.Track]] = [:]
         for source in Self.available {
             guard Automation.isRunning(source.bundleID) else {
@@ -144,7 +185,8 @@ public final class MusicDroplet: Droplet {
             if access[source] != answer { access[source] = answer }
             guard answer == .granted, settings.sources.contains(source) else { continue }
             tracks[source] = await source.tracks(
-                on: sites, last: self.tracks[source] ?? [], isWatched: isWatched || source == self.source)
+                on: sites, last: self.tracks[source] ?? [], isWatched: isWatched || source == self.source,
+                isPaused: source == .chrome && isPausedUntil > .now)
         }
         // It may have been turned off while an app was thinking.
         guard task != nil else { return }

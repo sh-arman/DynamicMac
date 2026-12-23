@@ -1,4 +1,6 @@
+import AppKit
 import CoreAudio
+import IOKit.pwr_mgt
 
 /// Whether an app puts out sound right now. Core Audio tells this without a permission and without the sound itself.
 nonisolated enum SoundOutput {
@@ -42,5 +44,23 @@ nonisolated enum SoundOutput {
     private static func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
         AudioObjectPropertyAddress(
             mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+    }
+}
+
+/// Whether Chrome keeps the display awake for a video. It lets go at once when the video pauses, while its sound stays
+/// open for 10 more seconds. It also lets go when the video is out of sight, so letting go alone proves nothing.
+nonisolated enum VideoLock {
+    private static let name = "Video Wake Lock"
+
+    static func isHeld(by bundleID: String) -> Bool {
+        var list: Unmanaged<CFDictionary>?
+        guard IOPMCopyAssertionsByProcess(&list) == kIOReturnSuccess,
+            let assertions = list?.takeRetainedValue() as? [NSNumber: [[String: Any]]]
+        else { return false }
+        return NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).contains { app in
+            assertions[NSNumber(value: app.processIdentifier)]?.contains {
+                $0[kIOPMAssertionNameKey] as? String == name
+            } ?? false
+        }
     }
 }

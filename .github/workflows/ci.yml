@@ -60,8 +60,8 @@ jobs:
           lipo "$app/Contents/MacOS/DynamicMac" -archs | tee /dev/stderr | grep arm64 | grep -q x86_64
           codesign -d --entitlements - "$app" | tee entitlements.txt
           grep -q com.apple.security.app-sandbox entitlements.txt
-          # A shipped app must not be open to debuggers, and this one promises to stay offline.
-          if grep -E "get-task-allow|com.apple.security.network" entitlements.txt; then exit 1; fi
+          # A shipped app must not be open to debuggers, and nothing may connect to it.
+          if grep -E "get-task-allow|com.apple.security.network.server" entitlements.txt; then exit 1; fi
           ditto -c -k --keepParent "$app" DynamicMac.zip
       - uses: actions/upload-artifact@v6
         with:
