@@ -24,9 +24,14 @@ Record a result for each step. Nothing below is proved by CI.
 2. Menu bar items beside the notch can still be clicked while the island is closed.
 3. Opening the island does not take the keyboard from the app in front.
 4. Start a timer. The time shows beside the notch.
-5. Connect and remove a display. Each display follows its own setting.
+5. Connect and remove a display. Each display follows its own setting, and an open island stays open.
 6. Turn on Reduce Motion, then Reduce Transparency. The island fades, then turns solid.
 7. Open a full-screen video. The island stays away unless the setting allows it.
+
+8. Press Escape or the close button with the pointer on the notch. The island stays closed until the pointer has left.
+9. Pin the island and click elsewhere. It stays. Unpin it and click elsewhere. It closes.
+10. Start a 5-minute timer and keep the island open. "Time is up" appears inside it.
+11. Drop a file from Finder on the desktop below the closed island. It lands on the desktop.
 
 **Clipboard**
 

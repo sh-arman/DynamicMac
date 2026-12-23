@@ -115,6 +115,7 @@ public final class MailDroplet: Droplet {
     }
 
     func refresh() async {
+        guard task != nil else { return }
         guard Self.isAvailable, Automation.isRunning(Self.bundleID) else {
             access = .notRunning
             return

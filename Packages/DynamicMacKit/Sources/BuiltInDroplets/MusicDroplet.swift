@@ -94,7 +94,7 @@ public final class MusicDroplet: Droplet {
     }
 
     func refresh() async {
-        guard !isRefreshing else { return }
+        guard task != nil, !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
         let sites = MediaSite.allCases.filter { !settings.skippedSites.contains($0) }

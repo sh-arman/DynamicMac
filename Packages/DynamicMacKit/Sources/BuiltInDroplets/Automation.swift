@@ -106,7 +106,7 @@ nonisolated struct ScriptValue: Sendable {
     let doubleValue: Double
     let booleanValue: Bool
     let dateValue: Date?
-    /// Only for values without a text, such as a picture.
+    /// Only for other values, such as a picture.
     let data: Data?
 
     init(_ descriptor: NSAppleEventDescriptor) {
@@ -117,7 +117,9 @@ nonisolated struct ScriptValue: Sendable {
         doubleValue = isList ? 0 : descriptor.doubleValue
         booleanValue = !isList && descriptor.booleanValue
         dateValue = isList ? nil : descriptor.dateValue
-        data = isList || stringValue != nil ? nil : descriptor.data
+        let isText = [typeUnicodeText, typeUTF8Text, typeUTF16ExternalRepresentation].contains(
+            descriptor.descriptorType)
+        data = isList || isText ? nil : descriptor.data
     }
 
     /// A script can answer anything, and a huge number must not stop the app.

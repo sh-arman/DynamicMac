@@ -64,6 +64,19 @@ struct IslandControllerTests {
         #expect(controller.panel.contentView?.subviews.count == subviews)
     }
 
+    @Test func nothingIsLeftAfterwards() async throws {
+        weak var released: IslandController?
+        weak var panel: IslandPanel?
+        do {
+            let controller = try controller()
+            (released, panel) = (controller, controller.panel)
+            controller.show()
+            controller.open(page: nil)
+            controller.tearDown()
+        }
+        await wait { released == nil && panel == nil }
+    }
+
     @Test func aDisplayChangeMovesTheOpenIsland() throws {
         let controller = try controller()
         controller.show()
