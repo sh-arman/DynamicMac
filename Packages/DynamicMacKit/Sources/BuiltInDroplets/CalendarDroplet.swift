@@ -81,17 +81,7 @@ public final class CalendarDroplet: Droplet {
     }
 
     public func start() {
-        access = .granted
-        now = .now
-        events = [
-            Event(
-                id: "a", title: "Design review", start: now - 840, end: now + 2760, isAllDay: false, color: .green,
-                meeting: URL(string: "https://meet.google.com/abc-defg-hij")),
-            Event(
-                id: "b", title: "Team sync", start: now + 7200, end: now + 9000, isAllDay: false, color: .red,
-                meeting: nil),
-        ]
-        if access == .granted { return }
+        readAccess()
         guard access == .granted, observer == nil else { return }
         let store = EKEventStore()
         self.store = store

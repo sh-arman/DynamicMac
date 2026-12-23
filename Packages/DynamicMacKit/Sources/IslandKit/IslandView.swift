@@ -27,6 +27,7 @@ struct IslandView: View {
     var body: some View {
         content
             .environment(\.sharesArtwork, true)
+            .modifier(BodyWidth(width: controller.visibleSize.width))
             .frame(width: controller.visibleSize.width, height: controller.visibleSize.height, alignment: .top)
             .padding(.horizontal, flare)
             .background {
@@ -110,17 +111,41 @@ struct IslandView: View {
                         .transition(emerging)
                 }
             case .expanded:
-                // Laid out once at its final size, which keeps opening cheap. It is drawn as large as the body is at
-                // each moment, so nothing is cut off on the way.
-                GeometryReader { proxy in
-                    ExpandedIsland(controller: controller)
-                        .frame(width: controller.openSize.width, height: controller.openSize.height)
-                        .animation(nil, value: controller.openSize)
-                        .scaleEffect(proxy.size.width / max(controller.openSize.width, 1), anchor: .topLeading)
-                }
-                .transition(emerging)
+                // Laid out once at its final size, which keeps opening cheap.
+                FittedIsland(controller: controller)
+                    .transition(emerging)
             }
         }
+    }
+}
+
+/// Tells the content how wide the body is at each moment of an animation, not only where it ends.
+private struct BodyWidth: ViewModifier, Animatable {
+    nonisolated var width: CGFloat
+
+    nonisolated var animatableData: CGFloat {
+        get { width }
+        set { width = newValue }
+    }
+
+    func body(content: Content) -> some View { content.environment(\.bodyWidth, width) }
+}
+
+extension EnvironmentValues {
+    @Entry fileprivate var bodyWidth: CGFloat = 0
+}
+
+/// The open island, drawn as large as the body is right now, so that nothing is cut off on the way.
+private struct FittedIsland: View {
+    @Environment(\.bodyWidth) private var bodyWidth
+    let controller: IslandController
+
+    var body: some View {
+        let size = controller.openSize
+        ExpandedIsland(controller: controller)
+            .frame(width: size.width, height: size.height)
+            .animation(nil, value: size)
+            .scaleEffect(bodyWidth > 0 ? bodyWidth / max(size.width, 1) : 1, anchor: .top)
     }
 }
 
@@ -130,7 +155,7 @@ private struct Emerge: Transition {
 
     func body(content: Content, phase: TransitionPhase) -> some View {
         content.animation(
-            (phase.isIdentity ? Animation.easeOut(duration: 2.2).delay(0.8) : .easeOut(duration: 1.4)).speed(speed)
+            (phase.isIdentity ? Animation.easeOut(duration: 0.22).delay(0.08) : .easeOut(duration: 0.14)).speed(speed)
         ) {
             $0.opacity(phase.isIdentity ? 1 : 0).blur(radius: phase.isIdentity ? 0 : 4)
         }
