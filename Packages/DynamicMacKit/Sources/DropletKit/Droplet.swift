@@ -34,7 +34,7 @@ public struct DropletInfo: Identifiable, Sendable, Hashable {
         self.units = units
     }
 
-    public func units(columns: Int) -> Int { columns > 1 ? min(units, 2) : units }
+    public nonisolated func units(columns: Int) -> Int { columns > 1 ? min(units, 2) : units }
 }
 
 /// What the closed island shows beside the notch.

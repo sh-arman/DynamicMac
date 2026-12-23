@@ -237,7 +237,8 @@ struct AppShellTests {
         let now = Date.now
         func event(in minutes: Double, meeting: Bool) -> CalendarDroplet.Event {
             CalendarDroplet.Event(
-                id: "1", title: "Sample", start: now.addingTimeInterval(minutes * 60), isAllDay: false, color: .red,
+                id: "1", title: "Sample", start: now.addingTimeInterval(minutes * 60),
+                end: now.addingTimeInterval((minutes + 30) * 60), isAllDay: false, color: .red,
                 meeting: meeting ? URL(string: "https://zoom.us/j/1") : nil)
         }
         #expect(CalendarDroplet.isDue(event(in: 4, meeting: true), now: now, settings: settings))
