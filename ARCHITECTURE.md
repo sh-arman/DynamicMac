@@ -75,12 +75,14 @@ GRDB 7 on SQLite, in the sandbox container at `Application Support/DynamicMac`, 
 
 Scripts for other apps run in `ScriptRunner`, one after another on a queue of their own. `NSAppleScript` may only be used on the main thread, so this uses OSAKit, whose AppleScript component reports that it is thread-safe.
 
-## Mail
+## Mail and online accounts
 
 - `MailDroplet` keeps one `Inbox` per source: the Mail app, through its scripting interface, and each Gmail or Outlook account. The card shows one source or all of them, and a message with the same Message-ID counts once.
-- `MailClient` makes every request the app ever sends. It refuses servers that are not on its list, follows no redirect and keeps no cookies or cache.
-- Signing in uses `ASWebAuthenticationSession` with PKCE. There is no client secret. The client IDs in `MailProvider` are public by design, and a provider without one is not offered.
-- The scopes are the smallest that show senders and subjects: `gmail.metadata` and `Mail.ReadBasic`. Neither gives the text of a message.
+- `OnlineAccounts` holds the Gmail and Outlook accounts, and `MailDroplet` and `CalendarDroplet` share it, so one sign-in serves both. Each can leave an account out. Two requests at the same time share one renewal of a pass.
+- `CalendarDroplet` keeps the events of each account for the next 7 days and for the week or month on the card, and asks again after 5 minutes. An event with the same title and start on this Mac and online counts once.
+- `OnlineClient` makes every request the app ever sends. It refuses servers that are not on its list, follows no redirect and keeps no cookies or cache.
+- Signing in uses `ASWebAuthenticationSession` with PKCE. There is no client secret. The client IDs in `OnlineProvider` are public by design, and a provider without one is not offered.
+- The scopes are the smallest that show senders, subjects and events: `gmail.metadata` and `calendar.events.owned.readonly`, `Mail.ReadBasic` and `Calendars.ReadBasic`. None gives the text of a message or can change anything. Only the main calendar of an account is read, because listing the others needs one more permission.
 - Only the lasting key is stored, in the login Keychain. With ad-hoc signing macOS sees each new version as another app, so it asks once per update whether DynamicMac may read the key.
 
 ## Platform limits

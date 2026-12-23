@@ -43,24 +43,38 @@ struct CalendarWidget: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.snug) {
-            WidgetHeader(info: droplet.info, open: ("Open Calendar", { Automation.launch("com.apple.iCal") })) {
-                if droplet.access == .granted { SpanPicker(span: span, select: droplet.show) }
+            WidgetHeader(info: droplet.info, open: ("Open Calendar", { droplet.open() })) {
+                if droplet.isReady { SpanPicker(span: span, select: droplet.show) }
             }
-            switch droplet.access {
-            case .undecided, .notRunning:
-                today("Your next events and meetings") {
-                    Button("Connect") { Task { await droplet.requestAccess() } }
-                }
-            case .denied:
-                today("Calendar access is off") {
-                    Button("Open Settings") { CalendarDroplet.openPrivacySettings() }
-                }
-            case .granted:
+            if droplet.isWaiting, let account = droplet.connected.first {
+                waiting(for: account, droplet.problems[account.id])
+            } else if droplet.isReady {
                 if span == .day { dayView } else { DaysView(droplet: droplet) }
+            } else {
+                today("Your next events and meetings") {}
+                HStack(spacing: Spacing.snug) {
+                    SignInButtons(online: droplet.online)
+                    if droplet.access == .denied {
+                        Button("Allow Calendars…") { CalendarDroplet.openPrivacySettings() }
+                    } else {
+                        Button(OnlineProvider.available.isEmpty ? "Connect" : "This Mac") {
+                            Task { await droplet.requestAccess() }
+                        }
+                    }
+                }
+                .quietButton()
             }
         }
         // The next look starts at today again.
         .onDisappear { droplet.pick(nil) }
+    }
+
+    private func waiting(for account: OnlineAccount, _ problem: OnlineError?) -> some View {
+        today(problem?.text(account.provider.name) ?? "Checking your calendar…") {
+            if [.signedOut, .notAllowed].contains(problem) {
+                Button("Connect") { Task { await droplet.online.signIn(to: account.provider) } }
+            }
+        }
     }
 
     @ViewBuilder private var dayView: some View {

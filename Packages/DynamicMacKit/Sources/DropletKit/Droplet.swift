@@ -122,12 +122,15 @@ public struct IslandNotice: Identifiable, Equatable {
     public let priority: Priority
     /// After this it is not worth showing any more.
     public let expires: Date
+    /// For a notice that waits for the user to do something: whether that is done, so it can leave early.
+    public let isDone: (() -> Bool)?
     public let makeView: () -> AnyView
 
     public init(
         duration: Duration = .seconds(3), priority: Priority = .normal, expires: Date? = nil,
-        makeView: @escaping () -> AnyView
+        isDone: (() -> Bool)? = nil, makeView: @escaping () -> AnyView
     ) {
+        self.isDone = isDone
         self.duration = duration
         self.priority = priority
         self.expires = expires ?? .now.addingTimeInterval(priority.lifetime)

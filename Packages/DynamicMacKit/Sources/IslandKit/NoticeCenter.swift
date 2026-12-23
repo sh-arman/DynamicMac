@@ -48,8 +48,15 @@ final class NoticeCenter {
         current = next
         task?.cancel()
         task = Task { [weak self] in
-            try? await Task.sleep(for: next.duration)
-            while !Task.isCancelled, self?.isInUse() == true { try? await Task.sleep(for: .milliseconds(300)) }
+            if let isDone = next.isDone {
+                let end = ContinuousClock.now + next.duration
+                while !Task.isCancelled, !isDone(), .now < end { try? await Task.sleep(for: .milliseconds(300)) }
+            } else {
+                try? await Task.sleep(for: next.duration)
+            }
+            while !Task.isCancelled, next.isDone?() != true, self?.isInUse() == true {
+                try? await Task.sleep(for: .milliseconds(300))
+            }
             if !Task.isCancelled { self?.dismiss() }
         }
     }

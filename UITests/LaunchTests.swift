@@ -38,12 +38,6 @@ final class LaunchTests: XCTestCase {
         let clipboard = app.buttons["Clipboard"]
         XCTAssertTrue(clipboard.waitForExistence(timeout: 5))
         capture("5 Island home")
-        for span in ["Week", "Month"] {
-            app.buttons[span].firstMatch.click()
-            Thread.sleep(forTimeInterval: 1)
-            capture("5 Island home \(span)")
-        }
-        app.buttons["Day"].firstMatch.click()
         clipboard.click()
         Thread.sleep(forTimeInterval: 1)
         capture("6 Island clipboard")

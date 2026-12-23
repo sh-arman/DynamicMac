@@ -54,6 +54,16 @@ struct IslandControllerTests {
         #expect(condition())
     }
 
+    @Test func aNoticeThatIsDoneLeavesEarly() async {
+        var isDone = false
+        notices.post(
+            IslandNotice(duration: .seconds(60), priority: .urgent, isDone: { isDone }) { AnyView(Text("Notice")) })
+        try? await Task.sleep(for: .milliseconds(400))
+        #expect(notices.current != nil)
+        isDone = true
+        await wait { notices.current == nil }
+    }
+
     @Test func openingAHundredTimesNeverTouchesTheWindow() throws {
         let controller = try controller()
         controller.show()

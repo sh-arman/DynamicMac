@@ -26,8 +26,9 @@ public struct LayoutEditor: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
-            island
+            // First, so that it is in view when the drawing is taller than the window.
             shelf
+            island
         }
         .animation(look.motion.quick, value: registry.order)
         .animation(look.motion.quick, value: registry.enabledIDs)

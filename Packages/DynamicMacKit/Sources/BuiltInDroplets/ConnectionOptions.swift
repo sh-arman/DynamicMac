@@ -159,7 +159,18 @@ private struct SourceSection: View {
             .onChange(of: settings.sources) { Task { await droplet.refresh(isWatched: true) } }
             if isAvailable, isInstalled, settings.sources.contains(source) {
                 ConnectionStatus(droplet: droplet, source: source)
-                if droplet.access[source] == .granted { NowPlayingRow(track: droplet.tracks[source]?.first) }
+                if droplet.access[source] == .granted {
+                    let track = droplet.tracks[source]?.first
+                    NowPlayingRow(track: track)
+                    if track?.isControllable == false {
+                        LabeledContent {
+                            Button("Allow…") { droplet.showSetting(of: source) }
+                        } label: {
+                            Text("Pause, skip and seek from the island")
+                            Text("\(source.name) does not allow it yet. This takes you there.")
+                        }
+                    }
+                }
             }
         } footer: {
             Text(isAvailable ? explanation : "This version cannot control other apps.")
@@ -170,7 +181,7 @@ private struct SourceSection: View {
         switch source {
         case .music: "Title, artist, cover, position and controls come from the Music app on this Mac."
         case .spotify:
-            "Covers are missing, because Spotify only offers them online and DynamicMac goes online for nothing but mail."
+            "Covers are missing, because Spotify only offers them online and DynamicMac goes online for nothing but mail and calendars."
         case .safari:
             "The setting is in Settings > Advanced > Show features for web developers, then Developer. Safari does not say which windows are private, so YouTube in a private window can show up too."
         case .chrome:
@@ -207,29 +218,11 @@ public struct MailOptions: View {
 
     public var body: some View {
         @Bindable var settings = droplet.settings
-        if !MailProvider.available.isEmpty || !settings.connected.isEmpty {
-            Section {
-                ForEach(settings.connected) { MailAccountRow(droplet: droplet, account: $0) }
-                ForEach(MailProvider.available) { provider in
-                    LabeledContent {
-                        Button("Sign In…") { Task { await droplet.signIn(to: provider) } }
-                            .disabled(droplet.isSigningIn)
-                    } label: {
-                        Text(
-                            settings.connected.contains { $0.provider == provider }
-                                ? "Another \(provider.name) account" : provider.name)
-                        Text("Opens the \(provider == .gmail ? "Google" : "Microsoft") page to sign in.")
-                    }
-                }
-                if let problem = droplet.signInProblem { Text(problem).foregroundStyle(.orange) }
-            } header: {
-                Text("Gmail and Outlook")
-            } footer: {
-                Text(
-                    "DynamicMac asks Google and Microsoft only for the sender, subject and date of unread messages, straight from this Mac. It cannot read the text, and marks nothing as read. The key to each account is in your Keychain. DynamicMac never sees your password."
-                )
-            }
-        }
+        OnlineAccountsSection(
+            online: droplet.online, use: "Show its mail", hidden: $settings.hiddenOnline,
+            state: { (droplet.inboxes[$0.id]?.checkedAt, droplet.inboxes[$0.id]?.problem) }
+        )
+        .onChange(of: settings.hiddenOnline) { Task { await droplet.refresh(olderThan: 60) } }
         if MailDroplet.isAvailable {
             Section {
                 Toggle("Use the Mail app", isOn: $settings.usesMailApp)
@@ -290,30 +283,71 @@ public struct MailOptions: View {
     }
 }
 
-private struct MailAccountRow: View {
-    let droplet: MailDroplet
-    let account: MailAccount
+/// The Gmail and Outlook accounts, on the pages of the mail and the calendar.
+private struct OnlineAccountsSection: View {
+    let online: OnlineAccounts
+    /// What the switch of an account does on this page.
+    let use: String
+    @Binding var hidden: Set<String>
+    let state: (OnlineAccount) -> (checkedAt: Date?, problem: OnlineError?)
+
+    var body: some View {
+        if !OnlineProvider.available.isEmpty || !online.connected.isEmpty {
+            Section {
+                ForEach(online.connected) { account in
+                    let state = self.state(account)
+                    OnlineAccountRow(
+                        online: online, account: account, checkedAt: state.checkedAt, problem: state.problem)
+                    Toggle(use, isOn: Set.isMissing(account.id, from: $hidden))
+                }
+                ForEach(OnlineProvider.available) { provider in
+                    LabeledContent {
+                        Button("Connect…") { Task { await online.signIn(to: provider) } }
+                            .disabled(online.isSigningIn)
+                    } label: {
+                        Text(
+                            online.connected.contains { $0.provider == provider }
+                                ? "Another \(provider.name) account" : provider.name)
+                        Text("Mail and calendar. You sign in on the page of \(provider.company).")
+                    }
+                }
+                if let problem = online.problem { Text(problem).foregroundStyle(.orange) }
+            } header: {
+                Text("Gmail and Outlook")
+            } footer: {
+                Text(
+                    "DynamicMac asks Google and Microsoft, straight from this Mac, for the sender, subject and date of unread messages, and for the title, time, place and meeting link of events in your main calendar. It cannot read the text of a message or change anything. The key to each account is in your Keychain. DynamicMac never sees your password."
+                )
+            }
+        }
+    }
+}
+
+private struct OnlineAccountRow: View {
+    let online: OnlineAccounts
+    let account: OnlineAccount
+    let checkedAt: Date?
+    let problem: OnlineError?
     @State private var isConfirming = false
 
     var body: some View {
-        let inbox = droplet.inboxes[account.id]
         LabeledContent {
-            if inbox?.problem == .signedOut {
-                Button("Sign In…") { Task { await droplet.signIn(to: account.provider) } }
-                    .disabled(droplet.isSigningIn)
+            if [.signedOut, .notAllowed].contains(problem) {
+                Button("Connect…") { Task { await online.signIn(to: account.provider) } }
+                    .disabled(online.isSigningIn)
             }
             Button("Sign Out…") { isConfirming = true }
         } label: {
+            let isFine = checkedAt != nil && problem == nil
             Label {
                 Text(account.address)
             } icon: {
-                let isFine = inbox?.checkedAt != nil && inbox?.problem == nil
                 Image(systemName: isFine ? "checkmark.circle.fill" : "circle.dashed")
                     .foregroundStyle(isFine ? .green : .secondary)
             }
-            if let problem = inbox?.problem {
+            if let problem {
                 Text(problem.text(account.provider.name))
-            } else if let checkedAt = inbox?.checkedAt {
+            } else if let checkedAt, checkedAt != .distantPast {
                 Text(
                     "\(account.provider.name), last checked at \(checkedAt, format: .dateTime.hour().minute().second())"
                 )
@@ -322,12 +356,12 @@ private struct MailAccountRow: View {
             }
         }
         .confirmationDialog("Sign out of \(account.address)?", isPresented: $isConfirming) {
-            Button("Sign Out", role: .destructive) { Task { await droplet.signOut(of: account) } }
+            Button("Sign Out", role: .destructive) { Task { await online.signOut(of: account) } }
         } message: {
             Text(
                 account.provider == .gmail
-                    ? "This deletes the key from your Keychain and cancels it at Google."
-                    : "This deletes the key from your Keychain. To cancel it at Microsoft too, remove DynamicMac on your Microsoft account page, under Privacy."
+                    ? "Its mail and events leave the island. This deletes the key from your Keychain and cancels it at Google."
+                    : "Its mail and events leave the island. This deletes the key from your Keychain. To cancel it at Microsoft too, remove DynamicMac on your Microsoft account page, under Privacy."
             )
         }
     }
@@ -344,16 +378,19 @@ public struct CalendarOptions: View {
 
     public var body: some View {
         @Bindable var settings = droplet.settings
-        Section("Connection") {
+        OnlineAccountsSection(
+            online: droplet.online, use: "Show its events", hidden: $settings.hiddenCalendars,
+            state: { (droplet.checkedAt($0), droplet.problems[$0.id]) })
+        Section("Calendars on this Mac") {
             ConnectionStatus(
                 name: "Calendar", access: droplet.access,
                 checkedAt: droplet.loadedAt == .distantPast ? nil : droplet.loadedAt,
                 connect: { await droplet.requestAccess() }, allow: CalendarDroplet.openPrivacySettings,
-                check: { droplet.load() })
+                check: { droplet.checkAgain() })
             AccountsButton()
         }
         if !droplet.sources.isEmpty {
-            Section("Calendars") {
+            Section("Which ones") {
                 ForEach(droplet.sources) { source in
                     DisclosureGroup(source.name) {
                         ForEach(source.calendars, id: \.id) { calendar in

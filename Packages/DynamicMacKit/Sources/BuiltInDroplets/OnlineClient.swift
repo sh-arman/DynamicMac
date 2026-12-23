@@ -4,28 +4,31 @@ import CryptoKit
 import Foundation
 import Security
 
-nonisolated enum MailProvider: String, Codable, CaseIterable, Identifiable, Sendable {
+nonisolated enum OnlineProvider: String, Codable, CaseIterable, Identifiable, Sendable {
     case gmail, outlook
 
     var id: Self { self }
     var name: String { self == .gmail ? "Gmail" : "Outlook" }
+    var company: String { self == .gmail ? "Google" : "Microsoft" }
 
     /// Names the app to Google and Microsoft. It is not a secret, and there is none.
     var clientID: String {
         switch self {
-        case .gmail: "sample"
-        case .outlook: "sample"
+        case .gmail: ""
+        case .outlook: ""
         }
     }
 
     /// The providers this build is registered with.
-    static var available: [MailProvider] { allCases.filter { !$0.clientID.isEmpty } }
+    static var available: [OnlineProvider] { allCases.filter { !$0.clientID.isEmpty } }
 
-    /// The least that gives senders and subjects. Neither provider hands over the text of a message with it.
+    /// The least that gives senders, subjects and events. It cannot change anything, or read the text of a message.
     var scope: String {
         switch self {
-        case .gmail: "https://www.googleapis.com/auth/gmail.metadata"
-        case .outlook: "openid profile offline_access https://graph.microsoft.com/Mail.ReadBasic"
+        case .gmail:
+            "openid email https://www.googleapis.com/auth/gmail.metadata https://www.googleapis.com/auth/calendar.events.owned.readonly"
+        case .outlook:
+            "openid profile offline_access https://graph.microsoft.com/Mail.ReadBasic https://graph.microsoft.com/Calendars.ReadBasic"
         }
     }
 
@@ -56,8 +59,8 @@ nonisolated enum MailProvider: String, Codable, CaseIterable, Identifiable, Send
     }
 }
 
-nonisolated struct MailAccount: Codable, Hashable, Identifiable, Sendable {
-    let provider: MailProvider
+nonisolated struct OnlineAccount: Codable, Hashable, Identifiable, Sendable {
+    let provider: OnlineProvider
     let address: String
 
     var id: String { "\(provider.rawValue):\(address)" }
@@ -68,10 +71,26 @@ nonisolated struct MailAccount: Codable, Hashable, Identifiable, Sendable {
         case .outlook: URL(string: "https://outlook.office.com/mail/?login_hint=\(address.formEncoded)")!
         }
     }
+
+    var calendarPage: URL {
+        switch provider {
+        case .gmail: URL(string: "https://calendar.google.com/calendar/?authuser=\(address.formEncoded)")!
+        case .outlook: URL(string: "https://outlook.office.com/calendar/?login_hint=\(address.formEncoded)")!
+        }
+    }
 }
 
-nonisolated enum MailError: Error, Equatable {
-    case cancelled, offline, signedOut, notSaved, unreadable
+nonisolated struct OnlineEvent: Equatable, Sendable {
+    let id: String
+    let title: String
+    let start: Date
+    let end: Date
+    let isAllDay: Bool
+    let meeting: URL?
+}
+
+nonisolated enum OnlineError: Error, Equatable {
+    case cancelled, offline, signedOut, notAllowed, notSaved, unreadable
     case refused(Int)
 
     func text(_ provider: String) -> String {
@@ -79,6 +98,7 @@ nonisolated enum MailError: Error, Equatable {
         case .cancelled: "The sign-in was cancelled."
         case .offline: "\(provider) could not be reached. Check the internet connection."
         case .signedOut: "\(provider) needs you to sign in again."
+        case .notAllowed: "\(provider) did not get your permission for this. Connect again and allow it there."
         case .notSaved: "The sign-in could not be saved in the Keychain."
         case .unreadable: "\(provider) sent an answer DynamicMac does not understand."
         case .refused(let status): "\(provider) refused the request (\(status))."
@@ -86,7 +106,7 @@ nonisolated enum MailError: Error, Equatable {
     }
 }
 
-nonisolated struct MailTokens: Decodable, Equatable, Sendable {
+nonisolated struct OnlineTokens: Decodable, Equatable, Sendable {
     let access: String
     /// Lasts, and is kept in the Keychain.
     let refresh: String?
@@ -108,6 +128,26 @@ nonisolated struct MailTokens: Decodable, Equatable, Sendable {
         expires = .now.addingTimeInterval(try values.decode(Double.self, forKey: .expires) - 60)
         identity = try values.decodeIfPresent(String.self, forKey: .identity)
     }
+
+    /// The identity comes straight from the provider over HTTPS, so it needs no other proof.
+    var address: String {
+        get throws {
+            nonisolated struct Identity: Decodable {
+                let email: String?
+                let username: String?
+                enum CodingKeys: String, CodingKey {
+                    case email
+                    case username = "preferred_username"
+                }
+            }
+            let parts = identity?.split(separator: ".") ?? []
+            guard parts.count == 3, let data = Data(base64URL: parts[1]),
+                let identity = try? JSONDecoder().decode(Identity.self, from: data),
+                let address = identity.username ?? identity.email, !address.isEmpty
+            else { throw OnlineError.unreadable }
+            return address
+        }
+    }
 }
 
 // MARK: Keys
@@ -122,7 +162,7 @@ nonisolated protocol TokenVault: Sendable {
 nonisolated struct Keychain: TokenVault {
     private func query(_ account: String) -> [CFString: Any] {
         [
-            kSecClass: kSecClassGenericPassword, kSecAttrService: "DynamicMac Mail", kSecAttrAccount: account,
+            kSecClass: kSecClassGenericPassword, kSecAttrService: "DynamicMac Accounts", kSecAttrAccount: account,
         ]
     }
 
@@ -148,18 +188,19 @@ nonisolated struct Keychain: TokenVault {
 // MARK: Requests
 
 /// Everything DynamicMac ever sends to the internet.
-nonisolated struct MailClient: Sendable {
+nonisolated struct OnlineClient: Sendable {
     typealias Load = @Sendable (URLRequest) async throws -> (Data, Int)
 
     static let hosts: Set<String> = [
-        "oauth2.googleapis.com", "gmail.googleapis.com", "login.microsoftonline.com", "graph.microsoft.com",
+        "oauth2.googleapis.com", "gmail.googleapis.com", "www.googleapis.com", "login.microsoftonline.com",
+        "graph.microsoft.com",
     ]
 
-    let provider: MailProvider
+    let provider: OnlineProvider
     var clientID: String
     let load: Load
 
-    init(provider: MailProvider, clientID: String? = nil, load: @escaping Load) {
+    init(provider: OnlineProvider, clientID: String? = nil, load: @escaping Load) {
         self.provider = provider
         self.clientID = clientID ?? provider.clientID
         self.load = load
@@ -174,7 +215,7 @@ nonisolated struct MailClient: Sendable {
         let session = URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
         return { request in
             guard request.url?.scheme == "https", hosts.contains(request.url?.host() ?? "") else {
-                throw MailError.unreadable
+                throw OnlineError.unreadable
             }
             let (data, response) = try await session.data(for: request)
             return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
@@ -201,7 +242,7 @@ nonisolated struct MailClient: Sendable {
     }
 
     /// The code in the address the browser came back with. The state proves that it answers this sign-in.
-    static func code(in address: URL, state: String) throws(MailError) -> String {
+    static func code(in address: URL, state: String) throws(OnlineError) -> String {
         let items = URLComponents(url: address, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         guard value("state") == state else { throw .unreadable }
@@ -210,14 +251,14 @@ nonisolated struct MailClient: Sendable {
         return code
     }
 
-    func exchange(_ code: String, verifier: String) async throws -> MailTokens {
+    func exchange(_ code: String, verifier: String) async throws -> OnlineTokens {
         try await token([
             "grant_type": "authorization_code", "code": code, "code_verifier": verifier,
             "redirect_uri": provider.returnAddress(clientID).address,
         ])
     }
 
-    func renew(_ key: String) async throws -> MailTokens {
+    func renew(_ key: String) async throws -> OnlineTokens {
         try await token(["grant_type": "refresh_token", "refresh_token": key])
     }
 
@@ -227,14 +268,14 @@ nonisolated struct MailClient: Sendable {
         _ = try? await load(Self.form("https://oauth2.googleapis.com/revoke", ["token": key]))
     }
 
-    private func token(_ values: [String: String]) async throws -> MailTokens {
+    private func token(_ values: [String: String]) async throws -> OnlineTokens {
         let (data, status) = try await load(
             Self.form(provider.tokenAddress, values.merging(["client_id": clientID]) { $1 }))
         if status == 200 { return try Self.decode(data) }
         nonisolated struct Problem: Decodable { let error: String }
         let problem = try? JSONDecoder().decode(Problem.self, from: data).error
         throw ["invalid_grant", "interaction_required"].contains(problem)
-            ? MailError.signedOut : MailError.refused(status)
+            ? OnlineError.signedOut : OnlineError.refused(status)
     }
 
     private static func form(_ address: String, _ values: [String: String]) -> URLRequest {
@@ -247,25 +288,8 @@ nonisolated struct MailClient: Sendable {
 
     // MARK: Reading
 
-    func address(_ token: MailTokens) async throws -> String {
-        switch provider {
-        case .gmail:
-            nonisolated struct Profile: Decodable { let emailAddress: String }
-            return try await get(Self.gmail + "profile?fields=emailAddress", token, as: Profile.self).emailAddress
-        case .outlook:
-            // The identity comes straight from Microsoft over HTTPS, so it needs no other proof.
-            nonisolated struct Identity: Decodable {
-                let address: String
-                enum CodingKeys: String, CodingKey { case address = "preferred_username" }
-            }
-            let parts = token.identity?.split(separator: ".") ?? []
-            guard parts.count == 3, let data = Data(base64URL: parts[1]) else { throw MailError.unreadable }
-            return try Self.decode(data, as: Identity.self).address
-        }
-    }
-
     /// The number of unread messages, and the newest ten. Messages in `known` are not asked for again.
-    func inbox(_ token: MailTokens, of account: MailAccount, known: [MailDroplet.Message]) async throws -> (
+    func inbox(_ token: OnlineTokens, of account: OnlineAccount, known: [MailDroplet.Message]) async throws -> (
         unread: Int, messages: [MailDroplet.Message]
     ) {
         switch provider {
@@ -278,7 +302,7 @@ nonisolated struct MailClient: Sendable {
     private static let graph = "https://graph.microsoft.com/v1.0/me/mailFolders/inbox"
 
     private func gmail(
-        _ token: MailTokens, _ account: MailAccount, _ known: [MailDroplet.Message]
+        _ token: OnlineTokens, _ account: OnlineAccount, _ known: [MailDroplet.Message]
     ) async throws -> (unread: Int, messages: [MailDroplet.Message]) {
         nonisolated struct Label: Decodable { let messagesUnread: Int? }
         nonisolated struct List: Decodable {
@@ -321,7 +345,7 @@ nonisolated struct MailClient: Sendable {
     }
 
     private func outlook(
-        _ token: MailTokens, _ account: MailAccount
+        _ token: OnlineTokens, _ account: OnlineAccount
     ) async throws -> (unread: Int, messages: [MailDroplet.Message]) {
         nonisolated struct Folder: Decodable { let unreadItemCount: Int }
         nonisolated struct List: Decodable {
@@ -355,27 +379,119 @@ nonisolated struct MailClient: Sendable {
         return (folder.unreadItemCount, messages)
     }
 
+    /// The events of the main calendar between two dates. Descriptions and guests are not asked for.
+    func events(_ token: OnlineTokens, in range: DateInterval) async throws -> [OnlineEvent] {
+        let (start, end) = (range.start.ISO8601Format().formEncoded, range.end.ISO8601Format().formEncoded)
+        switch provider {
+        case .gmail: return try await googleEvents(token, start, end)
+        case .outlook: return try await outlookEvents(token, start, end)
+        }
+    }
+
+    private func googleEvents(_ token: OnlineTokens, _ start: String, _ end: String) async throws -> [OnlineEvent] {
+        nonisolated struct List: Decodable {
+            nonisolated struct Time: Decodable { let date: String?, dateTime: String? }
+            nonisolated struct Entry: Decodable { let entryPointType: String?, uri: String? }
+            nonisolated struct Conference: Decodable { let entryPoints: [Entry]? }
+            nonisolated struct Item: Decodable {
+                let id: String
+                let eventType: String?
+                let summary: String?
+                let location: String?
+                let hangoutLink: String?
+                let conferenceData: Conference?
+                let start: Time
+                let end: Time
+            }
+            let items: [Item]?
+        }
+        let fields =
+            "items(id,eventType,summary,location,hangoutLink,conferenceData/entryPoints(entryPointType,uri),start,end)"
+        let list = try await get(
+            "https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime"
+                + "&maxResults=250&timeMin=\(start)&timeMax=\(end)&fields=\(fields.formEncoded)", token, as: List.self)
+        let reader = ISO8601DateFormatter()
+        return (list.items ?? []).compactMap { item in
+            func date(_ time: List.Time) -> Date? {
+                time.dateTime.flatMap { reader.date(from: $0) } ?? time.date.flatMap(Self.midnight)
+            }
+            guard item.eventType != "workingLocation", let start = date(item.start), let end = date(item.end) else {
+                return nil
+            }
+            let video = item.conferenceData?.entryPoints?.first { $0.entryPointType == "video" }?.uri
+            return OnlineEvent(
+                id: item.id, title: item.summary ?? "Untitled", start: start, end: end,
+                isAllDay: item.start.dateTime == nil,
+                meeting: MeetingLink.find(in: (video ?? item.hangoutLink).flatMap(URL.init), item.location))
+        }
+    }
+
+    private func outlookEvents(_ token: OnlineTokens, _ start: String, _ end: String) async throws -> [OnlineEvent] {
+        nonisolated struct List: Decodable {
+            nonisolated struct Time: Decodable { let dateTime: String }
+            nonisolated struct Place: Decodable { let displayName: String? }
+            nonisolated struct Meeting: Decodable { let joinUrl: String? }
+            nonisolated struct Item: Decodable {
+                let id: String
+                let subject: String?
+                let isAllDay: Bool?
+                let isCancelled: Bool?
+                let location: Place?
+                let onlineMeeting: Meeting?
+                let start: Time
+                let end: Time
+            }
+            let value: [Item]
+        }
+        let list = try await get(
+            "https://graph.microsoft.com/v1.0/me/calendarView?startDateTime=\(start)&endDateTime=\(end)&$top=250"
+                + "&$orderby=start/dateTime&$select=id,subject,isAllDay,isCancelled,location,onlineMeeting,start,end",
+            token, as: List.self)
+        let reader = ISO8601DateFormatter()
+        return list.value.compactMap { item in
+            let isAllDay = item.isAllDay ?? false
+            // Without another wish, Microsoft answers in UTC and leaves the zone out of the time.
+            func date(_ time: List.Time) -> Date? {
+                isAllDay ? Self.midnight(time.dateTime) : reader.date(from: time.dateTime.prefix(19) + "Z")
+            }
+            guard item.isCancelled != true, let start = date(item.start), let end = date(item.end) else { return nil }
+            return OnlineEvent(
+                id: item.id, title: item.subject ?? "Untitled", start: start, end: end, isAllDay: isAllDay,
+                meeting: MeetingLink.find(
+                    in: item.onlineMeeting?.joinUrl.flatMap(URL.init), item.location?.displayName))
+        }
+    }
+
+    /// An event for a whole day has no time zone: it is that day wherever this Mac is.
+    private static func midnight(_ day: String) -> Date? {
+        let parts = day.prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return Calendar(identifier: .gregorian).date(
+            from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+
     private static func trimmed(_ id: String?) -> String? {
         id.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")) }.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     private func get<Value: Decodable>(
-        _ address: String, _ token: MailTokens, as type: Value.Type
+        _ address: String, _ token: OnlineTokens, as type: Value.Type
     ) async throws -> Value {
-        guard let url = URL(string: address) else { throw MailError.unreadable }
+        guard let url = URL(string: address) else { throw OnlineError.unreadable }
         var request = URLRequest(url: url)
         request.setValue("Bearer \(token.access)", forHTTPHeaderField: "Authorization")
         let (data, status) = try await load(request)
         switch status {
         case 200: return try Self.decode(data)
-        default: throw MailError.refused(status)
+        case 403: throw OnlineError.notAllowed
+        default: throw OnlineError.refused(status)
         }
     }
 
     private static func decode<Value: Decodable>(_ data: Data, as type: Value.Type = Value.self) throws -> Value {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        guard let value = try? decoder.decode(type, from: data) else { throw MailError.unreadable }
+        guard let value = try? decoder.decode(type, from: data) else { throw OnlineError.unreadable }
         return value
     }
 }
@@ -383,15 +499,15 @@ nonisolated struct MailClient: Sendable {
 // MARK: The browser window
 
 /// Shows the provider's page in the system's sign-in window. Only macOS and the provider see what is typed there.
-final class MailSignIn: NSObject, ASWebAuthenticationPresentationContextProviding {
+final class OnlineSignIn: NSObject, ASWebAuthenticationPresentationContextProviding {
     private var session: ASWebAuthenticationSession?
 
-    func run(_ client: MailClient) async throws -> MailTokens {
+    func run(_ client: OnlineClient) async throws -> OnlineTokens {
         let (state, verifier) = (Self.random(), Self.random())
         guard let page = client.signInPage(state: state, challenge: Self.challenge(verifier)) else {
-            throw MailError.unreadable
+            throw OnlineError.unreadable
         }
-        let (answers, answer) = AsyncStream.makeStream(of: Result<URL, MailError>.self)
+        let (answers, answer) = AsyncStream.makeStream(of: Result<URL, OnlineError>.self)
         let session = ASWebAuthenticationSession(
             url: page, callbackURLScheme: client.provider.returnAddress(client.clientID).scheme
         ) { @Sendable url, error in
@@ -404,9 +520,9 @@ final class MailSignIn: NSObject, ASWebAuthenticationPresentationContextProvidin
         defer { self.session = nil }
         if !session.start() { answer.finish() }
         for await result in answers {
-            return try await client.exchange(MailClient.code(in: result.get(), state: state), verifier: verifier)
+            return try await client.exchange(OnlineClient.code(in: result.get(), state: state), verifier: verifier)
         }
-        throw MailError.unreadable
+        throw OnlineError.unreadable
     }
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {

@@ -36,6 +36,7 @@ public final class AppContainer {
     let problem: (any UserFacingError)?
 
     struct Integrations {
+        let online: OnlineAccounts
         let calendar: CalendarDroplet
         let mail: MailDroplet
         let music: MusicDroplet
@@ -74,10 +75,12 @@ public final class AppContainer {
         self.appearance = appearance
 
         let link = Link()
+        let online = OnlineAccounts(defaults: defaults)
         let integrations = Integrations(
-            calendar: CalendarDroplet(defaults: defaults) { link.island?.show($0) },
-            mail: MailDroplet(defaults: defaults) { link.island?.show($0) },
-            music: MusicDroplet(defaults: defaults) { link.island?.show($0) })
+            online: online,
+            calendar: CalendarDroplet(defaults: defaults, online: online) { link.island?.show($0) },
+            mail: MailDroplet(defaults: defaults, online: online) { link.island?.show($0) },
+            music: MusicDroplet(defaults: defaults, closeIsland: { link.island?.close() }) { link.island?.show($0) })
         self.integrations = integrations
         let tools = Tools(
             timer: TimerDroplet(defaults: defaults) {
@@ -228,7 +231,7 @@ public final class AppContainer {
         }
     }
 
-    /// Everything the user made stays: clips, files, favorite apps and the folder with screenshots.
+    /// Everything the user made stays: clips, files, favorite apps, accounts and the folder with screenshots.
     func resetSettings() {
         general.reset()
         appearance.reset()
@@ -239,7 +242,7 @@ public final class AppContainer {
         tools.battery.settings.reset()
         tools.system.settings.reset()
         integrations.calendar.settings.reset()
-        integrations.mail.resetSettings()
+        integrations.mail.settings.reset()
         integrations.music.settings.reset()
         guard let storage else { return }
         storage.clipboard.settings.values = storage.clipboard.settings.values.restored

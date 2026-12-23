@@ -2,15 +2,15 @@
 
 Last changed on 23 December 2026.
 
-DynamicMac works on your Mac. It has no account, no ads and no statistics, and its creator receives nothing from it. It uses the internet for one thing only: your mail, after you sign in to Gmail or Outlook in DynamicMac.
+DynamicMac works on your Mac. It has no account, no ads and no statistics, and its creator receives nothing from it. It uses the internet for one thing only: your mail and calendar, after you sign in to Gmail or Outlook in DynamicMac.
 
 ## What it saves
 
-What you copy, if you turned on the clipboard history, together with the name of the app you copied from and the time. New screenshots, if you chose a folder for them. The text found in saved pictures. The files, texts and pictures you put in the tray. The notes you write. Your settings, with the addresses of the mail accounts you signed in to.
+What you copy, if you turned on the clipboard history, together with the name of the app you copied from and the time. New screenshots, if you chose a folder for them. The text found in saved pictures. The files, texts and pictures you put in the tray. The notes you write. Your settings, with the addresses of the accounts you signed in to.
 
 All of it is in the app's own folder in your user account. It is not encrypted by DynamicMac. FileVault protects it when your Mac is off.
 
-The key to each mail account is in the Keychain of macOS. It is not your password.
+The key to each account is in the Keychain of macOS. It is not your password.
 
 ## What it never saves
 
@@ -20,9 +20,9 @@ Text that looks like a password, key or card number is skipped unless you turn t
 
 ## What goes online
 
-Nothing, unless you sign in to Gmail or Outlook. You do that on the page of Google or Microsoft, and DynamicMac never sees your password. From then on it asks Google or Microsoft, straight from your Mac, for your address, the number of unread messages, and the sender, subject, date and identifier of the newest unread ones. The permission it asks for does not include the text of messages or attachments, and it changes nothing in your mailbox. No other server is involved.
+Nothing, unless you sign in to Gmail or Outlook. You do that on the page of Google or Microsoft, and DynamicMac never sees your password. From then on it asks Google or Microsoft, straight from your Mac, for your address, the number of unread messages, and the sender, subject, date and identifier of the newest unread ones, and the title, time, place and meeting link of the events in your main calendar. The permission it asks for does not include the text of messages or attachments, and it cannot change your mail or your calendar. Descriptions and guests of events are not asked for. You can turn off the mail or the calendar of an account. No other server is involved.
 
-DynamicMac uses what it receives from Google only to show you your mail. It is not shared, sold, used for advertising or read by people. This follows the Google API Services User Data Policy, including the Limited Use requirements.
+DynamicMac uses what it receives from Google only to show you your mail and events. It is not shared, sold, used for advertising or read by people. This follows the Google API Services User Data Policy, including the Limited Use requirements.
 
 Sign Out deletes the key from your Keychain, and also cancels it at Google. At Microsoft you can remove DynamicMac on your account page, under Privacy.
 
@@ -34,7 +34,7 @@ When you use Copy Text from Screen, it reads one picture of the area you select 
 
 ## How to delete it
 
-Clips are deleted on their own after the time you choose. You can erase the history, clear the tray and delete your notes under Settings, Storage. Sign out of your mail accounts under Settings, Mail. To remove everything, quit DynamicMac and delete it together with the data folder shown there.
+Clips are deleted on their own after the time you choose. You can erase the history, clear the tray and delete your notes under Settings, Storage. Sign out of your accounts under Settings, Mail or Calendar. To remove everything, quit DynamicMac and delete it together with the data folder shown there.
 
 ## Permissions
 

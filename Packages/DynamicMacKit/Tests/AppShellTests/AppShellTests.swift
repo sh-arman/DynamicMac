@@ -321,7 +321,7 @@ struct AppShellTests {
 
     @Test func announcesOnlyNewMail() {
         var notices = 0
-        let mail = MailDroplet(defaults: defaults) { _ in notices += 1 }
+        let mail = MailDroplet(defaults: defaults, online: OnlineAccounts(defaults: defaults)) { _ in notices += 1 }
         func message(_ id: String, account: String = "Work") -> MailDroplet.Message {
             MailDroplet.Message(
                 id: id, subject: "Sample", sender: "\"Ada\" <a@example.com>", date: .now, account: account)
@@ -339,11 +339,101 @@ struct AppShellTests {
         #expect(message("1").name == "Ada")
     }
 
-    @Test func showsTheChosenMailAndCountsNoMessageTwice() {
+    /// Keys in memory, so that a test never touches the Keychain.
+    private actor TestVault: TokenVault {
+        private(set) var keys: [String: String] = [:]
+        func read(_ account: String) -> String? { keys[account] }
+        func save(_ key: String, for account: String) -> Bool {
+            keys[account] = key
+            return true
+        }
+        func remove(_ account: String) { keys[account] = nil }
+
+        private(set) var renewals = 0
+        func count() { renewals += 1 }
+    }
+
+    private static let identity = Data(#"{"email":"a@example.com"}"#.utf8).base64URL
+
+    private static func tokens(expires: Int = 3600) throws -> OnlineTokens {
+        try JSONDecoder().decode(
+            OnlineTokens.self,
+            from: Data(
+                #"{"access_token":"a","refresh_token":"r1","expires_in":\#(expires),"id_token":"x.\#(identity).y"}"#
+                    .utf8))
+    }
+
+    @Test func oneSignInServesMailAndCalendarUntilSignOut() async throws {
+        let vault = TestVault()
+        let online = OnlineAccounts(defaults: defaults, vault: vault) { request in
+            if request.url?.path() == "/token" { await vault.count() }
+            return (Data(#"{"access_token":"b","refresh_token":"r2","expires_in":3600}"#.utf8), 200)
+        }
+        var changes = 0
+        online.changes.append { changes += 1 }
+        try await online.add(Self.tokens(expires: 0), from: .gmail)
+        let account = OnlineAccount(provider: .gmail, address: "a@example.com")
+        #expect(online.connected == [account] && online.services == ["Google"] && changes == 1)
+        // Both ask at once, and the old pass has run out.
+        async let first = online.ask(account) { $1.access }
+        async let second = online.ask(account) { $1.access }
+        #expect(try await [first, second] == ["b", "b"])
+        #expect(await vault.renewals == 1)
+        #expect(await vault.keys == [account.id: "r2"])
+        #expect(OnlineAccounts(defaults: defaults, vault: vault) { _ in (Data(), 0) }.connected == [account])
+        await online.signOut(of: account)
+        #expect(online.connected.isEmpty && changes == 2)
+        #expect(await vault.keys.isEmpty)
+        await #expect(throws: OnlineError.signedOut) { try await online.ask(account) { $1.access } }
+    }
+
+    @Test func readsEventsFromBothProviders() async throws {
+        let load: OnlineClient.Load = { request in
+            let url = try #require(request.url)
+            #expect(OnlineClient.hosts.contains(url.host() ?? ""))
+            let answer =
+                switch url.path() {
+                case "/calendar/v3/calendars/primary/events":
+                    #"{"items":[{"id":"1","summary":"Review","hangoutLink":"https://meet.google.com/a","start":{"dateTime":"2026-12-23T10:00:00-05:00"},"end":{"dateTime":"2026-12-23T11:00:00-05:00"}},{"id":"2","start":{"date":"2026-12-25"},"end":{"date":"2026-12-26"}},{"id":"3","eventType":"workingLocation","start":{"date":"2026-12-25"},"end":{"date":"2026-12-26"}}]}"#
+                case "/v1.0/me/calendarView":
+                    #"{"value":[{"id":"1","subject":"Review","isAllDay":false,"onlineMeeting":{"joinUrl":"https://teams.microsoft.com/l/a"},"start":{"dateTime":"2026-12-23T15:00:00.0000000","timeZone":"UTC"},"end":{"dateTime":"2026-12-23T16:00:00.0000000","timeZone":"UTC"}},{"id":"2","subject":null,"isAllDay":true,"start":{"dateTime":"2026-12-25T00:00:00.0000000"},"end":{"dateTime":"2026-12-26T00:00:00.0000000"}},{"id":"3","isCancelled":true,"start":{"dateTime":"2026-12-25T00:00:00.0000000"},"end":{"dateTime":"2026-12-26T00:00:00.0000000"}}]}"#
+                default: "{}"
+                }
+            return (Data(answer.utf8), 200)
+        }
+        let start = try Date("2026-12-23T15:00:00Z", strategy: .iso8601)
+        let christmas = try #require(
+            Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: 25)))
+        for provider in OnlineProvider.allCases {
+            let client = OnlineClient(provider: provider, clientID: "id", load: load)
+            let events = try await client.events(try Self.tokens(), in: DateInterval(start: start, duration: 604_800))
+            #expect(events.map(\.title) == ["Review", "Untitled"])
+            #expect(events.map(\.start) == [start, christmas] && events.map(\.isAllDay) == [false, true])
+            #expect(events[0].end == start.addingTimeInterval(3600) && events[0].meeting != nil)
+        }
+        let refused = OnlineClient(provider: .gmail, clientID: "id") { _ in (Data(), 403) }
+        await #expect(throws: OnlineError.notAllowed) {
+            try await refused.events(try Self.tokens(), in: DateInterval(start: start, duration: 60))
+        }
+    }
+
+    @Test func anEventInTwoCalendarsCountsOnce() {
+        func event(_ id: String, _ title: String, _ start: Double) -> CalendarDroplet.Event {
+            CalendarDroplet.Event(
+                id: id, title: title, start: Date(timeIntervalSince1970: start), end: .distantFuture, isAllDay: false,
+                color: .red, meeting: nil)
+        }
+        let merged = CalendarDroplet.merged(
+            [event("mac", "Review", 100)], [event("online", "Review", 100), event("other", "Lunch", 50)])
+        #expect(merged.map(\.id) == ["other", "mac"])
+    }
+
+    @Test func showsTheChosenMailAndCountsNoMessageTwice() async throws {
         var notices = 0
-        let mail = MailDroplet(defaults: defaults) { _ in notices += 1 }
-        let account = MailAccount(provider: .gmail, address: "a@example.com")
-        mail.settings.connected = [account]
+        let online = OnlineAccounts(defaults: defaults, vault: TestVault()) { _ in (Data(), 200) }
+        let mail = MailDroplet(defaults: defaults, online: online) { _ in notices += 1 }
+        let account = OnlineAccount(provider: .gmail, address: "a@example.com")
+        try await online.add(Self.tokens(), from: .gmail)
         func message(_ id: String, _ age: Double) -> MailDroplet.Message {
             MailDroplet.Message(
                 id: id, subject: "Sample", sender: "Ada", date: .now.addingTimeInterval(-age),
@@ -357,10 +447,12 @@ struct AppShellTests {
         #expect(notices == 1)
         mail.settings.source = account.id
         #expect(mail.source == account.id)
-        mail.resetSettings()
-        #expect(mail.settings.connected == [account])
-        mail.settings.connected = []
+        mail.settings.hiddenOnline = [account.id]
+        #expect(mail.source == MailDroplet.everything && mail.unread == 0)
+        mail.settings.reset()
+        #expect(mail.unread == 41)
         mail.settings.source = account.id
+        await online.signOut(of: account)
         #expect(mail.source == MailDroplet.everything)
         #expect(mail.messages.isEmpty)
     }
@@ -368,26 +460,26 @@ struct AppShellTests {
     @Test func signInFollowsTheStandard() throws {
         // The example in RFC 7636.
         #expect(
-            MailSignIn.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+            OnlineSignIn.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
                 == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
-        #expect(MailSignIn.random().count == 43 && MailSignIn.random() != MailSignIn.random())
-        let client = MailClient(provider: .gmail, clientID: "1-a.apps.googleusercontent.com") { _ in (Data(), 0) }
+        #expect(OnlineSignIn.random().count == 43 && OnlineSignIn.random() != OnlineSignIn.random())
+        let client = OnlineClient(provider: .gmail, clientID: "1-a.apps.googleusercontent.com") { _ in (Data(), 0) }
         let page = try #require(client.signInPage(state: "s", challenge: "c")?.absoluteString)
         #expect(page.contains("redirect_uri=com.googleusercontent.apps.1-a%3A%2Foauth&"))
-        #expect(page.contains("code_challenge_method=S256") && page.contains("gmail.metadata&"))
+        #expect(page.contains("code_challenge_method=S256") && page.contains("calendar.events.owned.readonly&"))
         let answer = { try #require(URL(string: "scheme:/oauth?" + $0)) }
-        #expect(try MailClient.code(in: answer("code=x%2Fy&state=s"), state: "s") == "x/y")
-        #expect(throws: MailError.unreadable) { try MailClient.code(in: answer("code=x&state=other"), state: "s") }
-        #expect(throws: MailError.unreadable) { try MailClient.code(in: answer("code=x"), state: "s") }
-        #expect(throws: MailError.cancelled) {
-            try MailClient.code(in: answer("error=access_denied&state=s"), state: "s")
+        #expect(try OnlineClient.code(in: answer("code=x%2Fy&state=s"), state: "s") == "x/y")
+        #expect(throws: OnlineError.unreadable) { try OnlineClient.code(in: answer("code=x&state=other"), state: "s") }
+        #expect(throws: OnlineError.unreadable) { try OnlineClient.code(in: answer("code=x"), state: "s") }
+        #expect(throws: OnlineError.cancelled) {
+            try OnlineClient.code(in: answer("error=access_denied&state=s"), state: "s")
         }
     }
 
     @Test func readsUnreadMailFromBothProviders() async throws {
-        let load: MailClient.Load = { request in
+        let load: OnlineClient.Load = { request in
             let url = try #require(request.url)
-            #expect(url.scheme == "https" && MailClient.hosts.contains(url.host() ?? ""))
+            #expect(url.scheme == "https" && OnlineClient.hosts.contains(url.host() ?? ""))
             let answer =
                 switch url.path() {
                 case "/token", "/common/oauth2/v2.0/token": #"{"access_token":"a","expires_in":3600}"#
@@ -402,9 +494,9 @@ struct AppShellTests {
                 }
             return (Data(answer.utf8), 200)
         }
-        for (provider, unread) in [(MailProvider.gmail, 7), (.outlook, 3)] {
-            let client = MailClient(provider: provider, clientID: "id", load: load)
-            let account = MailAccount(provider: provider, address: "a@example.com")
+        for (provider, unread) in [(OnlineProvider.gmail, 7), (.outlook, 3)] {
+            let client = OnlineClient(provider: provider, clientID: "id", load: load)
+            let account = OnlineAccount(provider: provider, address: "a@example.com")
             let found = try await client.inbox(try await client.renew("key"), of: account, known: [])
             #expect(found.unread == unread)
             let message = try #require(found.messages.first)
@@ -415,12 +507,12 @@ struct AppShellTests {
     }
 
     @Test func aCancelledKeyAsksForANewSignIn() async {
-        let refused = MailClient(provider: .outlook, clientID: "id") { _ in
+        let refused = OnlineClient(provider: .outlook, clientID: "id") { _ in
             (Data(#"{"error":"invalid_grant"}"#.utf8), 400)
         }
-        await #expect(throws: MailError.signedOut) { try await refused.renew("old") }
-        let broken = MailClient(provider: .outlook, clientID: "id") { _ in (Data(), 503) }
-        await #expect(throws: MailError.refused(503)) { try await broken.renew("old") }
+        await #expect(throws: OnlineError.signedOut) { try await refused.renew("old") }
+        let broken = OnlineClient(provider: .outlook, clientID: "id") { _ in (Data(), 503) }
+        await #expect(throws: OnlineError.refused(503)) { try await broken.renew("old") }
     }
 
     @Test func calendarShowsWholeWeeks() throws {

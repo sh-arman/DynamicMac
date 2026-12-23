@@ -1,0 +1,113 @@
+import CoreKit
+import Foundation
+import Observation
+
+nonisolated struct OnlineAccountList: Preferences {
+    var accounts: [OnlineAccount] = []
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case accounts = "onlineAccounts" }
+}
+
+/// The Gmail and Outlook accounts the user signed in to here. One sign-in serves both the mail and the calendar.
+@Observable
+public final class OnlineAccounts {
+    private(set) var isSigningIn = false
+    private(set) var problem: String?
+    /// Called after a sign-in or a sign-out.
+    @ObservationIgnored var changes: [() -> Void] = []
+    private let saved: PreferenceStore<OnlineAccountList>
+    @ObservationIgnored private var tokens: [String: OnlineTokens] = [:]
+    @ObservationIgnored private var renewals: [String: Task<OnlineTokens, any Error>] = [:]
+    @ObservationIgnored private let vault: any TokenVault
+    @ObservationIgnored private let load: OnlineClient.Load
+
+    public convenience init(defaults: UserDefaults) {
+        self.init(defaults: defaults, vault: Keychain(), load: OnlineClient.online)
+    }
+
+    init(defaults: UserDefaults, vault: any TokenVault, load: @escaping OnlineClient.Load) {
+        saved = PreferenceStore(defaults: defaults)
+        self.vault = vault
+        self.load = load
+    }
+
+    var connected: [OnlineAccount] { saved.accounts }
+
+    /// The companies this app talks to over the internet.
+    public var services: [String] { Set(connected.map(\.provider.company)).sorted() }
+
+    /// Opens the provider's own page in a browser window. DynamicMac never sees the password.
+    func signIn(to provider: OnlineProvider) async {
+        guard !isSigningIn else { return }
+        (isSigningIn, problem) = (true, nil)
+        defer { isSigningIn = false }
+        do {
+            let new = try await OnlineSignIn().run(OnlineClient(provider: provider, load: load))
+            try await add(new, from: provider)
+        } catch {
+            let error = error as? OnlineError ?? .offline
+            if error != .cancelled { problem = error.text(provider.name) }
+        }
+    }
+
+    func add(_ new: OnlineTokens, from provider: OnlineProvider) async throws {
+        let account = OnlineAccount(provider: provider, address: try new.address)
+        guard let key = new.refresh, await vault.save(key, for: account.id) else { throw OnlineError.notSaved }
+        tokens[account.id] = new
+        if !connected.contains(account) { saved.accounts.append(account) }
+        for change in changes { change() }
+    }
+
+    func signOut(of account: OnlineAccount) async {
+        saved.accounts.removeAll { $0 == account }
+        tokens[account.id] = nil
+        for change in changes { change() }
+        let key = await vault.read(account.id)
+        await vault.remove(account.id)
+        if let key { await OnlineClient(provider: account.provider, load: load).revoke(key) }
+    }
+
+    /// Runs a request with a valid pass, and drops the answer if the user signed out meanwhile.
+    func ask<Answer: Sendable>(
+        _ account: OnlineAccount, _ request: (OnlineClient, OnlineTokens) async throws -> Answer
+    ) async throws -> Answer {
+        let client = OnlineClient(provider: account.provider, load: load)
+        let token = try await token(for: account, client)
+        do {
+            let answer = try await request(client, token)
+            guard connected.contains(account) else { throw OnlineError.cancelled }
+            return answer
+        } catch OnlineError.refused(401) {
+            // The next request gets a new pass.
+            tokens[account.id] = nil
+            throw OnlineError.refused(401)
+        }
+    }
+
+    /// The mail and the calendar may ask at the same time, but a key is only used once.
+    private func token(for account: OnlineAccount, _ client: OnlineClient) async throws -> OnlineTokens {
+        if let token = tokens[account.id], token.expires > .now { return token }
+        if let renewal = renewals[account.id] { return try await renewal.value }
+        let renewal = Task { try await renew(account, client) }
+        renewals[account.id] = renewal
+        defer { renewals[account.id] = nil }
+        return try await renewal.value
+    }
+
+    private func renew(_ account: OnlineAccount, _ client: OnlineClient) async throws -> OnlineTokens {
+        guard let key = await vault.read(account.id) else { throw OnlineError.signedOut }
+        let new = try await client.renew(key)
+        // Signing out has deleted the key, so it must not come back.
+        guard connected.contains(account) else { throw OnlineError.cancelled }
+        // Microsoft gives a new key with each renewal.
+        if let next = new.refresh, next != key, await !vault.save(next, for: account.id) {
+            problem = OnlineError.notSaved.text(account.provider.name)
+        }
+        guard connected.contains(account) else {
+            await vault.remove(account.id)
+            throw OnlineError.cancelled
+        }
+        tokens[account.id] = new
+        return new
+    }
+}

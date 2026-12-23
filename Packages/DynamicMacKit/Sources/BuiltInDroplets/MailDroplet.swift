@@ -10,11 +10,12 @@ public typealias MailSettings = PreferenceStore<MailPreferences>
 public nonisolated struct MailPreferences: Preferences {
     var minutes = 2
     var usesMailApp = true
-    /// Accounts the user signed in to here. Their keys are in the Keychain.
-    var connected: [MailAccount] = []
     /// What the card shows: everything, the Mail app, or one account.
     var source = MailDroplet.everything
+    /// Accounts in the Mail app.
     var hiddenAccounts: Set<String> = []
+    /// Accounts signed in to here that are only used for the calendar.
+    var hiddenOnline: Set<String> = []
     var showsNotices = true
     var showsSubjects = true
     var showsBesideNotch = false
@@ -24,9 +25,9 @@ public nonisolated struct MailPreferences: Preferences {
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case minutes = "mailMinutes"
         case usesMailApp = "mailUseApp"
-        case connected = "mailConnected"
         case source = "mailSource"
         case hiddenAccounts = "mailHidden"
+        case hiddenOnline = "mailHiddenOnline"
         case showsNotices = "mailNotices"
         case showsSubjects = "mailSubjects"
         case showsBesideNotch = "mailBesideNotch"
@@ -74,7 +75,7 @@ public final class MailDroplet: Droplet {
         /// Everything seen before, or `nil` before the first look.
         var known: Set<String>?
         var checkedAt: Date?
-        var problem: MailError?
+        var problem: OnlineError?
     }
 
     nonisolated static let everything = "all"
@@ -83,45 +84,32 @@ public final class MailDroplet: Droplet {
     static var isAvailable: Bool { Automation.permittedApps.contains(bundleID) }
 
     public let settings: MailSettings
+    let online: OnlineAccounts
     private(set) var access: Automation.Access?
     /// By `mailApp` or the id of an account.
     private(set) var inboxes: [String: Inbox] = [:]
     /// The accounts in the Mail app.
     private(set) var accounts: [String] = []
-    private(set) var isSigningIn = false
-    private(set) var signInProblem: String?
     /// Mail was open and allowed, but did not answer the last time.
     private(set) var didFail = false
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var isChecking = false
-    @ObservationIgnored private var tokens: [String: MailTokens] = [:]
-    @ObservationIgnored private let vault: any TokenVault
-    @ObservationIgnored private let load: MailClient.Load
     @ObservationIgnored private let present: (IslandNotice) -> Void
 
-    public convenience init(defaults: UserDefaults, present: @escaping (IslandNotice) -> Void) {
-        self.init(defaults: defaults, vault: Keychain(), load: MailClient.online, present: present)
-    }
-
-    init(
-        defaults: UserDefaults, vault: any TokenVault, load: @escaping MailClient.Load,
-        present: @escaping (IslandNotice) -> Void
-    ) {
+    public init(defaults: UserDefaults, online: OnlineAccounts, present: @escaping (IslandNotice) -> Void) {
         settings = MailSettings(defaults: defaults)
-        self.vault = vault
-        self.load = load
+        self.online = online
         self.present = present
+        online.changes.append { [weak self] in self?.accountsChanged() }
     }
 
-    /// The companies this app talks to over the internet.
-    public var onlineServices: [String] {
-        Set(settings.connected.map { $0.provider == .gmail ? "Google" : "Microsoft" }).sorted()
-    }
+    /// The accounts signed in to here whose mail is shown.
+    var connected: [OnlineAccount] { online.connected.filter { !settings.hiddenOnline.contains($0.id) } }
 
     /// The sources that are in use, by id and name.
     var sources: [(id: String, name: String)] {
         (Self.isAvailable && settings.usesMailApp ? [(Self.mailApp, "Apple Mail")] : [])
-            + settings.connected.map { ($0.id, $0.address) }
+            + connected.map { ($0.id, $0.address) }
     }
 
     /// The source on the card. One that is gone gives way to all of them.
@@ -129,7 +117,7 @@ public final class MailDroplet: Droplet {
 
     private var shown: [Inbox] {
         guard source == Self.everything else { return inboxes[source].map { [$0] } ?? [] }
-        let ids = (settings.usesMailApp ? [Self.mailApp] : []) + settings.connected.map(\.id)
+        let ids = (settings.usesMailApp ? [Self.mailApp] : []) + connected.map(\.id)
         return ids.compactMap { inboxes[$0] }
     }
 
@@ -143,10 +131,10 @@ public final class MailDroplet: Droplet {
     /// Whether at least one source on the card could be read.
     var isReady: Bool { shown.contains { $0.checkedAt != nil } }
 
-    /// The account on the card that must be signed in to again.
-    var signedOut: MailAccount? {
-        settings.connected.first {
-            inboxes[$0.id]?.problem == .signedOut && [Self.everything, $0.id].contains(source)
+    /// The account on the card that needs a new sign-in.
+    var signedOut: OnlineAccount? {
+        connected.first {
+            [.signedOut, .notAllowed].contains(inboxes[$0.id]?.problem) && [Self.everything, $0.id].contains(source)
         }
     }
 
@@ -157,15 +145,6 @@ public final class MailDroplet: Droplet {
 
     public func start() {
         guard task == nil else { return }
-        let account = MailAccount(provider: .gmail, address: "ada@example.com")
-        settings.connected = [account, MailAccount(provider: .outlook, address: "ada@example.org")]
-        update(
-            account.id, total: 12,
-            found: ["Grace Hopper", "Alan Kay", "Mary Shaw"].enumerated().map {
-                Message(
-                    id: $1, subject: "Notes from the last meeting", sender: $1, date: .now - Double($0 * 4000 + 300),
-                    account: account.address, page: account.page)
-            })
         task = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
@@ -177,7 +156,7 @@ public final class MailDroplet: Droplet {
     public func stop() {
         task?.cancel()
         task = nil
-        (inboxes, tokens, didFail) = ([:], [:], false)
+        (inboxes, didFail) = ([:], false)
     }
 
     public func setAwake(_ isAwake: Bool) {
@@ -194,13 +173,6 @@ public final class MailDroplet: Droplet {
     func connect() async {
         access = await Automation.access(to: Self.bundleID, asking: true)
         await refresh()
-    }
-
-    /// The accounts stay, because the user added them.
-    public func resetSettings() {
-        var values = MailPreferences()
-        values.connected = settings.connected
-        settings.values = values
     }
 
     /// - Parameter age: Accounts that were checked more recently than this are left alone.
@@ -228,68 +200,30 @@ public final class MailDroplet: Droplet {
 
     // MARK: Accounts
 
-    /// Opens the provider's own page in a browser window. DynamicMac never sees the password.
-    func signIn(to provider: MailProvider, _ signIn: MailSignIn = MailSignIn()) async {
-        guard !isSigningIn else { return }
-        (isSigningIn, signInProblem) = (true, nil)
-        defer { isSigningIn = false }
-        do {
-            let client = MailClient(provider: provider, load: load)
-            let new = try await signIn.run(client)
-            let account = MailAccount(provider: provider, address: try await client.address(new))
-            guard let key = new.refresh, await vault.save(key, for: account.id) else { throw MailError.notSaved }
-            tokens[account.id] = new
-            inboxes[account.id] = nil
-            if !settings.connected.contains(account) { settings.connected.append(account) }
-            await refreshAccounts()
-        } catch {
-            let problem = error as? MailError ?? .offline
-            if problem != .cancelled { signInProblem = problem.text(provider.name) }
+    private func accountsChanged() {
+        // A new sign-in starts over, so mail that waited meanwhile is not announced as new.
+        inboxes = inboxes.filter { id, inbox in
+            id == Self.mailApp || inbox.problem == nil && online.connected.contains { $0.id == id }
         }
-    }
-
-    func signOut(of account: MailAccount) async {
-        settings.connected.removeAll { $0 == account }
-        (inboxes[account.id], tokens[account.id]) = (nil, nil)
-        let key = await vault.read(account.id)
-        await vault.remove(account.id)
-        if let key { await MailClient(provider: account.provider, load: load).revoke(key) }
+        Task { await refreshAccounts(olderThan: 60) }
     }
 
     private func refreshAccounts(olderThan age: TimeInterval = 0) async {
-        if task != nil { return }
-        guard !isChecking else { return }
+        guard task != nil, !isChecking else { return }
         isChecking = true
         defer { isChecking = false }
-        for account in settings.connected {
+        for account in connected {
             if let last = inboxes[account.id]?.checkedAt, -last.timeIntervalSinceNow < age { continue }
+            let known = inboxes[account.id]?.messages ?? []
             do {
-                let client = MailClient(provider: account.provider, load: load)
-                let token = try await token(for: account, client)
-                let found = try await client.inbox(token, of: account, known: inboxes[account.id]?.messages ?? [])
-                // It may have been signed out while the answer was on its way.
-                guard task != nil, settings.connected.contains(account) else { continue }
+                let found = try await online.ask(account) { try await $0.inbox($1, of: account, known: known) }
+                guard task != nil, connected.contains(account) else { continue }
                 update(account.id, total: found.unread, found: found.messages)
             } catch {
-                guard task != nil, settings.connected.contains(account) else { continue }
-                let problem = error as? MailError ?? .offline
-                // The next look asks for a new pass.
-                if problem == .refused(401) { tokens[account.id] = nil }
-                inboxes[account.id, default: Inbox()].problem = problem
+                guard task != nil, connected.contains(account) else { continue }
+                inboxes[account.id, default: Inbox()].problem = error as? OnlineError ?? .offline
             }
         }
-    }
-
-    private func token(for account: MailAccount, _ client: MailClient) async throws -> MailTokens {
-        if let saved = tokens[account.id], saved.expires > .now { return saved }
-        guard let key = await vault.read(account.id) else { throw MailError.signedOut }
-        let new = try await client.renew(key)
-        // Signing out has deleted the key, so it must not come back.
-        guard settings.connected.contains(account) else { throw MailError.cancelled }
-        // Microsoft gives a new key with each renewal.
-        if let next = new.refresh, next != key { _ = await vault.save(next, for: account.id) }
-        tokens[account.id] = new
-        return new
     }
 
     /// Announces messages that arrived since the last look, but nothing on the first one.
@@ -316,8 +250,8 @@ public final class MailDroplet: Droplet {
     func open(_ url: URL? = nil) {
         if let url {
             NSWorkspace.shared.open(url)
-        } else if let account = settings.connected.first(where: { $0.id == source })
-            ?? (settings.usesMailApp ? nil : settings.connected.first)
+        } else if let account = connected.first(where: { $0.id == source })
+            ?? (settings.usesMailApp ? nil : connected.first)
         {
             NSWorkspace.shared.open(account.page)
         } else {

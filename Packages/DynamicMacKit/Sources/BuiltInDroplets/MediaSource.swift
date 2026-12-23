@@ -97,9 +97,17 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
             + tracks.filter { !$0.isPlaying && !$0.isControllable }
     }
 
+    /// Whether the user looks at this tab already.
+    func isInView(_ track: Track) -> Bool {
+        track.isInFront && track.tab?.window == 1
+            && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID
+    }
+
     /// Brings what plays to the front. This works without the browser setting the controls need.
     func show(_ track: Track) async {
-        guard let tab = track.tab else { return Automation.launch(bundleID) }
+        // Opening an app that runs brings it forward, also from another space.
+        defer { Automation.launch(bundleID) }
+        guard let tab = track.tab else { return }
         let select =
             self == .chrome
             ? "set active tab index of window \(tab.window) to \(tab.index)"
@@ -109,10 +117,10 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
             try
                 if (URL of tab \(tab.index) of window \(tab.window)) contains ".youtube.com/" then
                     \(select)
+                    set \(self == .chrome ? "minimized" : "miniaturized") of window \(tab.window) to false
                     set index of window \(tab.window) to 1
                 end if
             end try
-            activate
             """, in: bundleID)
     }
 
@@ -131,7 +139,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         _ = await Automation.run(script, in: bundleID)
     }
 
-    /// Spotify only offers a web address, and this app goes online only for mail.
+    /// Spotify only offers a web address, and this app goes online only for mail and calendars.
     func artwork(of track: Track) async -> NSImage? {
         if let tab = track.tab {
             guard track.isControllable, let address = await runInPage(Self.frameScript, tab: tab)?.stringValue,

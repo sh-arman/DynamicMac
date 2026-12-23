@@ -16,7 +16,7 @@ struct PrivacyPage: View {
         let clipboard = storage.clipboard
         @Bindable var settings = clipboard.settings
         Section {
-            let online = container.integrations.mail.onlineServices
+            let online = container.integrations.online.services
             if online.isEmpty {
                 fact(
                     "Nothing goes online",
@@ -24,8 +24,8 @@ struct PrivacyPage: View {
                     "network.slash")
             } else {
                 fact(
-                    "Online only for your mail",
-                    "It talks to \(online.formatted(.list(type: .and))) and nobody else. Your copies, files, notes and events never leave this Mac.",
+                    "Online only for your mail and calendar",
+                    "It only asks \(online.formatted(.list(type: .and))) for what the island shows. Your copies, files and notes never leave this Mac.",
                     "envelope.badge.shield.half.filled")
             }
             fact(
@@ -47,7 +47,8 @@ struct PrivacyPage: View {
             }
             reader(
                 container.integrations.calendar.info,
-                "Coming events are read for the island and its reminders. Never saved.")
+                "Events are read from this Mac and the accounts you connect, for the island and its reminders. Never saved."
+            )
             reader(
                 container.integrations.mail.info,
                 "Senders and subjects of unread mail are read from the accounts you connect. Never saved.")

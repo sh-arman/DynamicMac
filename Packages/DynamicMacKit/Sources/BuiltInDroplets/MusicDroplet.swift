@@ -29,6 +29,11 @@ public nonisolated struct MusicPreferences: Preferences {
 
 @Observable
 public final class MusicDroplet: Droplet {
+    struct Guide: Equatable {
+        let browser: MediaSource
+        let id = UUID()
+    }
+
     public let info = DropletInfo(
         id: "music", name: "Now Playing", symbol: "music.note",
         summary: "Music, Spotify, and YouTube in Safari and Chrome.", placement: .widget, units: 4)
@@ -41,6 +46,10 @@ public final class MusicDroplet: Droplet {
     private(set) var tracks: [MediaSource: [MediaSource.Track]] = [:]
     private(set) var checkedAt: Date?
     private(set) var access: [MediaSource: Automation.Access] = [:]
+    /// The user looks at the tab that plays, so a button that shows it would do nothing.
+    private(set) var isInView = false
+    /// The browser whose setting for the controls the user is looking for.
+    private(set) var guide: Guide?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var isRefreshing = false
     /// Paused from the island, so the button to go on stays for a while.
@@ -52,9 +61,14 @@ public final class MusicDroplet: Droplet {
     static let available = MediaSource.allCases.filter { Automation.permittedApps.contains($0.bundleID) }
 
     @ObservationIgnored private let present: (IslandNotice) -> Void
+    @ObservationIgnored private let closeIsland: () -> Void
 
-    public init(defaults: UserDefaults, present: @escaping (IslandNotice) -> Void = { _ in }) {
+    public init(
+        defaults: UserDefaults, closeIsland: @escaping () -> Void = {},
+        present: @escaping (IslandNotice) -> Void = { _ in }
+    ) {
         settings = MusicSettings(defaults: defaults)
+        self.closeIsland = closeIsland
         self.present = present
     }
 
@@ -83,7 +97,7 @@ public final class MusicDroplet: Droplet {
     public func stop() {
         task?.cancel()
         task = nil
-        (source, track, artwork, checkedAt) = (nil, nil, nil, nil)
+        (source, track, artwork, checkedAt, guide) = (nil, nil, nil, nil, nil)
         tracks = [:]
     }
 
@@ -100,6 +114,12 @@ public final class MusicDroplet: Droplet {
 
     /// Running apps the user has not decided about yet.
     var undecided: [MediaSource] { active.filter { access[$0] == .undecided } }
+
+    /// Every running player and browser refuses to answer.
+    var isDenied: Bool {
+        let answers = active.compactMap { access[$0] }.filter { $0 != .notRunning }
+        return !answers.isEmpty && answers.allSatisfy { $0 == .denied }
+    }
 
     private var active: [MediaSource] { Self.available.filter(settings.sources.contains) }
 
@@ -143,6 +163,9 @@ public final class MusicDroplet: Droplet {
         let isNew = current?.track.title != track?.title || current?.source != source
         if source != current?.source { source = current?.source }
         if track != current?.track { track = current?.track }
+        let isInView = current.map { $0.source.isInView($0.track) } ?? false
+        if self.isInView != isInView { self.isInView = isInView }
+        if let browser = guide?.browser, tracks[browser]?.contains(where: \.isControllable) == true { finishGuide() }
         guard isNew else { return }
         artwork = nil
         guard let current else { return }
@@ -189,7 +212,36 @@ public final class MusicDroplet: Droplet {
     /// Opens the player, or the tab that plays.
     func show() {
         guard let source, let track else { return }
+        closeIsland()
         Task { await source.show(track) }
+    }
+
+    /// Brings the browser forward and says where its setting is. No app can open that menu item without the
+    /// Accessibility permission, and only the user turns it on. The controls appear as soon as it is on.
+    func showSetting(of browser: MediaSource) {
+        closeIsland()
+        Automation.launch(browser.bundleID)
+        // A second click starts over, in case the first note is gone.
+        let guide = Guide(browser: browser)
+        self.guide = guide
+        present(
+            IslandNotice(
+                duration: .seconds(120), priority: .urgent, isDone: { [weak self] in self?.guide != guide }
+            ) { [weak self] in
+                self.map { AnyView(ControlsGuide(browser: browser, droplet: $0)) } ?? AnyView(EmptyView())
+            })
+    }
+
+    func stopGuide() { guide = nil }
+
+    private func finishGuide() {
+        guide = nil
+        present(
+            IslandNotice(duration: .seconds(4), priority: .urgent) {
+                AnyView(
+                    Label("Pause and skip work from here now.", systemImage: "checkmark.circle.fill")
+                        .font(.headline))
+            })
     }
 }
 
@@ -230,6 +282,27 @@ private struct TrackNotice: View {
             Spacer(minLength: 0)
             PlayingBars(isPlaying: true, color: source.tint).frame(width: 22, height: 18)
         }
+    }
+}
+
+/// Stays beside the menu bar while the user looks for the setting.
+private struct ControlsGuide: View {
+    let browser: MediaSource
+    let droplet: MusicDroplet
+
+    var body: some View {
+        HStack(spacing: Spacing.medium) {
+            AppIcon(bundleID: browser.bundleID).frame(width: 40, height: 40).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Spacing.hair) {
+                Text(browser.controlsPath).font(.callout.weight(.semibold)).lineLimit(2)
+                Text("It lets apps you allow to control \(browser.name) run code in its pages.")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .minimumScaleFactor(0.85)
+            Spacer(minLength: 0)
+            IconButton("Close", symbol: "xmark") { droplet.stopGuide() }
+        }
+        .task { await droplet.watch(isWatched: true) }
     }
 }
 
@@ -333,6 +406,9 @@ private struct MusicWidget: View {
                 } else if !undecided.isEmpty {
                     message("Show what plays in \(undecided.map(\.name).formatted(.list(type: .and)))")
                     Button("Connect") { Task { await droplet.connect(undecided) } }.quietButton()
+                } else if droplet.isDenied {
+                    message("DynamicMac may not see what plays")
+                    Button("Allow…", action: Automation.openPrivacySettings).quietButton()
                 } else {
                     message("Nothing is playing")
                     HStack(spacing: Spacing.small) {
@@ -360,10 +436,16 @@ private struct MusicWidget: View {
     }
 
     private func hint(_ source: MediaSource) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.snug) {
-            Button("Show in \(source.name)", action: droplet.show).quietButton()
-            Text(source.javaScriptHint).font(.caption2).foregroundStyle(.secondary).lineLimit(3)
+        let buttons = Group {
+            Button("Allow Controls…") { droplet.showSetting(of: source) }
+                .help("Shows where \(source.name) lets other apps pause and skip")
+            if !droplet.isInView { Button("Show in \(source.name)", action: droplet.show) }
         }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.snug) { buttons }
+            VStack(alignment: .leading, spacing: Spacing.snug) { buttons }
+        }
+        .quietButton()
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -475,10 +557,11 @@ extension MediaSource {
         }
     }
 
-    var javaScriptHint: String {
+    /// Where the setting is that lets other apps use the player of a page.
+    var controlsPath: String {
         self == .chrome
-            ? "To pause and skip here, turn on View > Developer > Allow JavaScript from Apple Events in Chrome."
-            : "To pause and skip here, turn on Allow JavaScript from Apple Events in Safari's Developer settings."
+            ? "In the menu bar: View › Developer › Allow JavaScript from Apple Events"
+            : "In Safari › Settings › Advanced, turn on the features for web developers. Then Developer › Allow JavaScript from Apple Events"
     }
 }
 

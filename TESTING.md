@@ -68,11 +68,11 @@ Record a result for each step. Nothing below is proved by CI.
 **Droplets and system**
 
 1. Connect Calendar, Mail and Now Playing. Each asks once and works after you allow it.
-2. Play a YouTube video in Chrome, then in Safari, first with Allow JavaScript from Apple Events off. The title shows within a few seconds, and a click on the card opens that tab. Play another video: the card follows. Pause it in the browser: the card leaves the island. Open several YouTube tabs and repeat. With the setting on, pause, skip and seek work, and a video paused from the island stays there for 2 minutes.
+2. Play a YouTube video in Chrome, then in Safari, first with Allow JavaScript from Apple Events off. The title shows within a few seconds, and a click on the card closes the island and brings that tab forward, also from another tab, window or space. Allow Controls brings the browser forward with a note beside the notch, and once the setting is on, the note changes and the card has its buttons. Play another video: the card follows. Pause it in the browser: the card leaves the island. Open several YouTube tabs and repeat. With the setting on, pause, skip and seek work, and a video paused from the island stays there for 2 minutes.
 3. Create an event with a Zoom or Meet link that starts in 6 minutes. A reminder with Join appears.
 4. Switch the calendar card to Day, Week and Month. Pick a day, turn the month, close and open the island: it is back at today.
 5. Open Notes, start a note, type and move the pointer away: the island stays open. Click elsewhere, open it again: the note is there. Delete it and press Undo.
-6. Sign in to Gmail and to Outlook under Settings, Mail. Send yourself a message: it shows, and stays unread. Change the default, sign out, and check that the account is gone.
+6. Connect Gmail and Outlook on the card or under Settings. The mail and the events of both show. Send yourself a message: it shows, and stays unread. Turn off the mail of one account: its events stay. Change the default, sign out, and check that the account is gone.
 7. Open the System Monitor from the menu and compare it with Activity Monitor.
 8. Drag an app from Finder to the island. It joins Apps and opens with a click.
 9. Turn on Open at login, log out and in again.

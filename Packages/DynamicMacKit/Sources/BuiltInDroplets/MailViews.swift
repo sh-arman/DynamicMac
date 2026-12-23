@@ -43,8 +43,11 @@ struct MailWidget: View {
                 if droplet.sources.count > 1 { sourceMenu }
             }
             if let account = droplet.signedOut {
-                Prompt("\(account.provider.name) needs you to sign in again.", symbol: "person.badge.key.fill") {
-                    Button("Sign In") { Task { await droplet.signIn(to: account.provider) } }
+                Prompt(
+                    droplet.inboxes[account.id]?.problem?.text(account.provider.name) ?? "",
+                    symbol: "person.badge.key.fill"
+                ) {
+                    Button("Connect") { Task { await droplet.online.signIn(to: account.provider) } }
                 }
             } else if !droplet.messages.isEmpty {
                 ViewThatFits(in: .vertical) {
@@ -98,8 +101,8 @@ struct MailWidget: View {
 
     /// Nothing could be read yet.
     @ViewBuilder private var setup: some View {
-        if !droplet.settings.connected.isEmpty, droplet.source != MailDroplet.mailApp {
-            let isOffline = droplet.settings.connected.contains { droplet.inboxes[$0.id]?.problem != nil }
+        if !droplet.connected.isEmpty, droplet.source != MailDroplet.mailApp {
+            let isOffline = droplet.connected.contains { droplet.inboxes[$0.id]?.problem != nil }
             Prompt(isOffline ? "Your mail could not be reached." : "Checking your mail…", symbol: "envelope.fill")
         } else if !MailDroplet.isAvailable || !droplet.settings.usesMailApp {
             Prompt("Sign in to see your unread mail.", symbol: "envelope.fill") { signInButtons }
@@ -127,11 +130,7 @@ struct MailWidget: View {
         }
     }
 
-    private var signInButtons: some View {
-        ForEach(MailProvider.available) { provider in
-            Button(provider.name) { Task { await droplet.signIn(to: provider) } }.disabled(droplet.isSigningIn)
-        }
-    }
+    private var signInButtons: some View { SignInButtons(online: droplet.online) }
 
     private func row(_ message: MailDroplet.Message) -> some View {
         Button {
@@ -166,5 +165,18 @@ struct MailWidget: View {
     private static func color(of name: String) -> Color {
         let colors: [Color] = [.blue, .purple, .pink, .orange, .green, .teal, .indigo]
         return colors[name.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % colors.count }]
+    }
+}
+
+/// One button for each provider. Signing in brings the mail and the calendar.
+struct SignInButtons: View {
+    let online: OnlineAccounts
+
+    var body: some View {
+        ForEach(OnlineProvider.available) { provider in
+            Button(provider.name) { Task { await online.signIn(to: provider) } }
+                .disabled(online.isSigningIn)
+                .accessibilityLabel("Connect \(provider.name)")
+        }
     }
 }

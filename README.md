@@ -7,7 +7,7 @@ A native macOS app that turns the top of your screen into a small workspace. Eve
 - **Text in images:** screenshots and pictures become searchable. Copy text from anything on screen.
 - **File tray:** drop files on the island and drag them out later. Your files are never moved.
 - **Now playing:** Music, Spotify, and YouTube and YouTube Music in Safari and Chrome, with play, skip and seek.
-- **Calendar and mail:** your next events with a Join button and reminders, and unread mail from the Mail app.
+- **Calendar and mail:** your next events with a Join button and reminders, and unread mail, from the calendars and the Mail app of this Mac or straight from Gmail and Outlook.
 - **Your layout:** drag features in, out and around the island, and add the apps you use most.
 - **Your look:** light, dark or Custom: glass, colors, cards, edges, shadows, corners and motion, with a live preview.
 
@@ -25,7 +25,7 @@ Change them in Settings. If you hide the menu bar icon, open DynamicMac again fr
 
 ## Privacy
 
-- The app goes online for one thing: Gmail and Outlook mail, after you sign in to them. `MailClient` holds every request and refuses any other server.
+- The app goes online for one thing: the mail and calendar of Gmail and Outlook, after you sign in to them. `OnlineClient` holds every request and refuses any other server.
 - Nothing is saved until you agree on the first screen.
 - Copies that an app marks as private are never read. Text that looks like a key or a card number is skipped.
 - An ordinary password copied as plain text looks like any other text and can be saved. Pause the history when you need to, or add the app to the ignored list.
@@ -43,7 +43,7 @@ All of them are optional. Settings, Privacy shows which ones are allowed. The fu
 ## Accounts and browsers
 
 - **Google, Outlook and Exchange:** add the account in System Settings, under Internet Accounts, and turn on Mail and Calendars. macOS signs in and syncs. DynamicMac never sees a password.
-- **The Outlook app:** the new Outlook has no way for other apps to read it, so its mail appears only through the Mail app.
+- **The Outlook app:** the new Outlook has no way for other apps to read it, so its mail appears through the Mail app or after you sign in to Outlook here.
 - **YouTube:** the title shows right away. For controls, turn on Allow JavaScript from Apple Events, in Chrome under View > Developer and in Safari in the Developer settings. DynamicMac reads the addresses of your tabs to find YouTube and looks inside no other page.
 
 ## Build

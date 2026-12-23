@@ -66,7 +66,18 @@ public final class CalendarDroplet: Droplet {
         let calendars: [(id: String, name: String, color: Color)]
     }
 
+    /// The events of one account in one stretch of time.
+    private struct Page {
+        let account: OnlineAccount
+        let range: DateInterval
+        let events: [Event]
+        var checkedAt = Date.now
+    }
+
     public let settings: CalendarSettings
+    let online: OnlineAccounts
+    private(set) var problems: [String: OnlineError] = [:]
+    private var pages: [Page] = []
     private(set) var access = Automation.Access.undecided
     /// What comes next, for the day view, the countdown and the reminders.
     private(set) var events: [Event] = []
@@ -78,14 +89,30 @@ public final class CalendarDroplet: Droplet {
     @ObservationIgnored private var store: EKEventStore?
     @ObservationIgnored private var observer: (any NSObjectProtocol)?
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var onlineTask: Task<Void, Never>?
+    @ObservationIgnored private var isOn = false
     private(set) var loadedAt = Date.distantPast
     @ObservationIgnored private var reminded: Set<String> = []
     @ObservationIgnored private let present: (IslandNotice) -> Void
 
-    public init(defaults: UserDefaults, present: @escaping (IslandNotice) -> Void) {
+    public init(defaults: UserDefaults, online: OnlineAccounts, present: @escaping (IslandNotice) -> Void) {
         settings = CalendarSettings(defaults: defaults)
+        self.online = online
         self.present = present
+        online.changes.append { [weak self] in self?.accountsChanged() }
     }
+
+    /// The Google and Microsoft accounts whose events are shown.
+    var connected: [OnlineAccount] { online.connected.filter { !settings.hiddenCalendars.contains($0.id) } }
+
+    /// Whether there is a calendar to show, on this Mac or online.
+    var isReady: Bool { access == .granted || !connected.isEmpty }
+
+    /// `nil` before the first answer.
+    func checkedAt(_ account: OnlineAccount) -> Date? { pages.last { $0.account == account }?.checkedAt }
+
+    /// Without a calendar on this Mac, an account that has not answered yet leaves nothing to show.
+    var isWaiting: Bool { access != .granted && connected.allSatisfy { checkedAt($0) == nil } }
 
     public var status: CompactStatus? {
         guard settings.showsCountdown, let next = events.first(where: { !$0.isAllDay && $0.start > now }) else {
@@ -99,20 +126,22 @@ public final class CalendarDroplet: Droplet {
     }
 
     public func start() {
-        access = .granted
-        now = .now
-        load()
-        if access == .granted { return }
-        guard access == .granted, observer == nil else { return }
-        let store = EKEventStore()
-        self.store = store
-        observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) {
-            [weak self] _ in MainActor.assumeIsolated { self?.load() }
+        isOn = true
+        readAccess()
+        if access == .granted, observer == nil {
+            let store = EKEventStore()
+            self.store = store
+            observer = NotificationCenter.default.addObserver(
+                forName: .EKEventStoreChanged, object: store, queue: .main
+            ) { [weak self] _ in MainActor.assumeIsolated { self?.load() } }
+            loadedAt = .distantPast
         }
         run()
     }
 
     private func run() {
+        task?.cancel()
+        guard isReady else { return }
         task = Task { [weak self] in
             while !Task.isCancelled {
                 self?.tick()
@@ -123,12 +152,16 @@ public final class CalendarDroplet: Droplet {
 
     public func setAwake(_ isAwake: Bool) {
         task?.cancel()
-        if isAwake, observer != nil { run() }
+        onlineTask?.cancel()
+        if isAwake, isOn { run() }
     }
 
     public func stop() {
         if let observer { NotificationCenter.default.removeObserver(observer) }
         task?.cancel()
+        onlineTask?.cancel()
+        isOn = false
+        (pages, problems) = ([], [:])
         (observer, task, store) = (nil, nil, nil)
         loadedAt = .distantPast
         (events, shown, pickedDay) = ([], [], nil)
@@ -139,6 +172,14 @@ public final class CalendarDroplet: Droplet {
     func requestAccess() async {
         _ = try? await EKEventStore().requestFullAccessToEvents()
         start()
+    }
+
+    func open() {
+        if access != .granted, let account = connected.first {
+            NSWorkspace.shared.open(account.calendarPage)
+        } else {
+            Automation.launch("com.apple.iCal")
+        }
     }
 
     static func openPrivacySettings() {
@@ -173,6 +214,7 @@ public final class CalendarDroplet: Droplet {
         guard day != pickedDay else { return }
         pickedDay = day
         loadShown()
+        refreshOnline()
     }
 
     /// Goes to the next or the last week or month.
@@ -184,6 +226,7 @@ public final class CalendarDroplet: Droplet {
         settings.span = span
         pickedDay = nil
         loadShown()
+        refreshOnline()
     }
 
     func events(on day: Date) -> [Event] { Self.events(shown, on: day) }
@@ -211,44 +254,60 @@ public final class CalendarDroplet: Droplet {
     func load() {
         now = .now
         loadedAt = now
-        guard let end = Calendar.current.date(byAdding: .day, value: 7, to: Calendar.current.startOfDay(for: now))
-        else { return }
-        let next = Array(find(from: now, to: end).prefix(20))
+        update()
+        refreshOnline()
+    }
+
+    /// Asks the accounts again now, not only when their events are old.
+    func checkAgain() {
+        for index in pages.indices { pages[index].checkedAt = .distantPast }
+        load()
+    }
+
+    private func update() {
+        let next = Array(find(in: comingDays).filter { $0.end > now }.prefix(20))
         if events != next { events = next }
         loadShown()
         remind()
     }
 
-    private func loadShown() {
+    private var comingDays: DateInterval {
+        let start = Calendar.current.startOfDay(for: now)
+        return DateInterval(start: start, end: Calendar.current.date(byAdding: .day, value: 7, to: start) ?? start)
+    }
+
+    /// The week or month on the card.
+    private var shownDays: DateInterval? {
         let days = Self.days(of: settings.span, around: day)
         guard settings.span != .day, let first = days.first, let last = days.last,
             let end = Calendar.current.date(byAdding: .day, value: 1, to: last)
-        else {
-            shown = []
-            return
-        }
-        let found = find(from: first, to: end)
+        else { return nil }
+        return DateInterval(start: first, end: end)
+    }
+
+    private func loadShown() {
+        let found = shownDays.map(find) ?? []
         if shown != found { shown = found }
     }
 
-    private func find(from start: Date, to end: Date) -> [Event] {
-        guard let store else {
-            let today = Calendar.current.startOfDay(for: .now)
-            func event(_ day: Int, _ hour: Double, _ title: String, _ color: Color, _ isMeeting: Bool = false) -> Event
-            {
-                let begin = today.addingTimeInterval((Double(day) * 24 + hour) * 3600)
-                return Event(
-                    id: title, title: title, start: begin, end: begin + 3600, isAllDay: false, color: color,
-                    meeting: isMeeting ? URL(string: "https://meet.google.com/abc-defg-hij") : nil)
-            }
-            let hour = Date.now.timeIntervalSince(today) / 3600
-            return [
-                event(-9, 10, "Budget", .orange), event(-2, 10, "Dentist", .blue),
-                event(0, hour - 0.4, "Design review", .green, true), event(0, hour + 2, "Team sync", .red),
-                event(1, 11, "Lunch with Ada", .orange), event(1, 15, "Release check", .purple, true),
-                event(6, 11, "Planning", .green),
-            ].filter { $0.end > start && $0.start < end }
-        }
+    /// An event that is in the calendar of this Mac and also in an online account counts once.
+    private func find(in range: DateInterval) -> [Event] {
+        let online = pages.filter { $0.range == range && connected.contains($0.account) }.flatMap(\.events)
+            .filter { settings.showsAllDay || !$0.isAllDay }
+            .filter { !settings.showsOnlyMeetings || $0.meeting != nil }
+        let local = findOnMac(from: range.start, to: range.end)
+        return online.isEmpty ? local : Self.merged(local, online)
+    }
+
+    static func merged(_ first: [Event], _ second: [Event]) -> [Event] {
+        nonisolated struct Key: Hashable { let title: String, start: Date }
+        let known = Set(first.map { Key(title: $0.title, start: $0.start) })
+        return (first + second.filter { !known.contains(Key(title: $0.title, start: $0.start)) })
+            .sorted { $0.start < $1.start }
+    }
+
+    private func findOnMac(from start: Date, to end: Date) -> [Event] {
+        guard let store else { return [] }
         let calendars = store.calendars(for: .event).filter {
             !settings.hiddenCalendars.contains($0.calendarIdentifier)
         }
@@ -265,6 +324,50 @@ public final class CalendarDroplet: Droplet {
                     meeting: MeetingLink.find(in: event.url, event.location, event.notes))
             }
             .filter { !settings.showsOnlyMeetings || $0.meeting != nil }
+    }
+
+    // MARK: Google and Microsoft
+
+    private func accountsChanged() {
+        guard isOn else { return }
+        problems = [:]
+        pages.removeAll { !online.connected.contains($0.account) }
+        run()
+        load()
+    }
+
+    /// Paging quickly through months asks only for the last one.
+    private func refreshOnline() {
+        onlineTask?.cancel()
+        guard isOn, !connected.isEmpty else { return }
+        onlineTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            await self?.loadOnline()
+        }
+    }
+
+    private func loadOnline() async {
+        let ranges = [comingDays] + (shownDays.map { [$0] } ?? [])
+        for account in connected {
+            for range in ranges {
+                let old = pages.first { $0.account == account && $0.range == range }
+                if let old, -old.checkedAt.timeIntervalSinceNow < 240 { continue }
+                guard !Task.isCancelled else { return }
+                do {
+                    let found = try await online.ask(account) { try await $0.events($1, in: range) }
+                    guard !Task.isCancelled else { return }
+                    pages.removeAll { $0.account == account && $0.range == range }
+                    pages.append(Page(account: account, range: range, events: found.map { Event($0, of: account) }))
+                    problems[account.id] = nil
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    problems[account.id] = error as? OnlineError ?? .offline
+                    break
+                }
+            }
+        }
+        pages.removeAll { !ranges.contains($0.range) || !connected.contains($0.account) }
+        update()
     }
 
     private func remind() {
@@ -292,4 +395,16 @@ public final class CalendarDroplet: Droplet {
             default: .denied
             }
     }
+}
+
+extension CalendarDroplet.Event {
+    init(_ event: OnlineEvent, of account: OnlineAccount) {
+        self.init(
+            id: "\(account.id) \(event.id)", title: event.title, start: event.start, end: event.end,
+            isAllDay: event.isAllDay, color: account.provider.tint, meeting: event.meeting)
+    }
+}
+
+extension OnlineProvider {
+    var tint: Color { self == .gmail ? .blue : .cyan }
 }
