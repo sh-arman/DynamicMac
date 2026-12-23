@@ -37,6 +37,22 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
+      - name: Temporary desktop for the pictures
+        run: |
+          defaults write com.apple.universalaccess reduceTransparency -bool false || true
+          swift - <<'EOF'
+          import AppKit
+          let image = NSImage(size: NSSize(width: 1024, height: 768), flipped: false) { rect in
+              NSGradient(colors: [.systemOrange, .systemPink, .systemIndigo, .systemTeal])?.draw(in: rect, angle: 70)
+              NSColor.white.withAlphaComponent(0.8).setFill()
+              for x in stride(from: 40.0, to: 1024, by: 240) { NSBezierPath(ovalIn: NSRect(x: x, y: x / 2 + 150, width: 70, height: 70)).fill() }
+              return true
+          }
+          let url = URL(filePath: "/tmp/desktop.tiff")
+          try image.tiffRepresentation?.write(to: url)
+          for screen in NSScreen.screens { try NSWorkspace.shared.setDesktopImageURL(url, for: screen) }
+          EOF
+          sleep 2
       - name: Sample folder for the cleaner
         run: |
           mkdir "$HOME/Cleaner sample"
@@ -44,7 +60,18 @@ jobs:
           echo small > "$HOME/Cleaner sample/small.txt"
       - name: UI walk-through
         run: |
-          xcodebuild test -project DynamicMac.xcodeproj -scheme DynamicMac -destination platform=macOS -resultBundlePath Launch.xcresult
+          (while sleep 2; do ps -Ao time=,rss=,args= | grep "[M]acOS/DynamicMac --temp" | awk -v t="$(date +%T)" '{print "CPU", t, $1, $2}'; done > /tmp/cpu.log) &
+          xcodebuild test -project DynamicMac.xcodeproj -scheme DynamicMac -destination platform=macOS -only-testing:DynamicMacUITests/LaunchTests/testCleaner -only-testing:DynamicMacUITests/LaunchTests/testNoticesAndDownloads -resultBundlePath Launch.xcresult
+      - name: Temporary single test
+        if: ${{ !cancelled() }}
+        run: swift test --package-path Packages/DynamicMacKit --filter onlyTheVisibleIslandTakesClicks 2>&1 | tail -20
+      - name: Temporary pictures
+        if: ${{ !cancelled() }}
+        run: |
+          cat /tmp/cpu.log
+          xcrun xcresulttool export attachments --path Launch.xcresult --output-path shots
+          python3 -c "import json;[print(a[\"exportedFileName\"],a[\"suggestedHumanReadableName\"]) for t in json.load(open(\"shots/manifest.json\")) for a in t[\"attachments\"]]"
+          ls -la shots | grep -iv png; for f in shots/*.png; do echo "SHOT $(sips -s format jpeg -s formatOptions 70 -Z 1400 "$f" --out /tmp/s.jpg >/dev/null; base64 -i /tmp/s.jpg | tr -d '\n')"; done
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:

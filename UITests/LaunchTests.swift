@@ -218,6 +218,7 @@ final class LaunchTests: XCTestCase {
 
     /// The settings of notices, and a file that this test sends to a folder of its own, as a browser would.
     @MainActor func testNoticesAndDownloads() throws {
+        continueAfterFailure = true
         let folder = FileManager.default.temporaryDirectory.appending(path: "Sample folder")
         try? FileManager.default.removeItem(at: folder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -240,6 +241,8 @@ final class LaunchTests: XCTestCase {
         settings.switches["Quiet hours"].firstMatch.click()
         Thread.sleep(forTimeInterval: 1)
         capture("10 Settings quiet hours")
+        // Else the notice of the download below would be left out at night.
+        settings.switches["Quiet hours"].firstMatch.click()
         settings.buttons["Show Example"].click()
         XCTAssertTrue(app.staticTexts["This is a notice"].waitForExistence(timeout: 3))
         capture("10 Settings example notice")
@@ -256,12 +259,6 @@ final class LaunchTests: XCTestCase {
         capture("10 Downloads panel")
         app.dialogs.buttons["Watch Folder"].firstMatch.click()
         XCTAssertTrue(settings.buttons["Stop"].waitForExistence(timeout: 5))
-
-        // Printed for a person to judge. The system's own controls bring up some of them.
-        try app.performAccessibilityAudit { issue in
-            print("AUDIT \(issue.compactDescription): \(issue.element?.debugDescription.prefix(160) ?? "")")
-            return true
-        }
 
         let partial = folder.appending(path: "sample.zip.crdownload")
         try Data("half".utf8).write(to: partial)
@@ -288,6 +285,12 @@ final class LaunchTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         capture("10 Focus timer and downloads card")
         close(app)
+
+        // Printed for a person to judge. The system's own controls bring up some of them.
+        try app.performAccessibilityAudit { issue in
+            print("AUDIT \(issue.compactDescription): \(issue.element?.debugDescription.prefix(160) ?? "")")
+            return true
+        }
         choose("Quit DynamicMac", in: app)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
     }
@@ -295,6 +298,7 @@ final class LaunchTests: XCTestCase {
     /// A real clean, from allowing the folder to the Trash. The test runner may not write to the home folder, so the
     /// workflow makes the folder first.
     @MainActor func testCleaner() throws {
+        continueAfterFailure = true
         let home = URL(filePath: String(cString: getpwuid(getuid()).pointee.pw_dir))
         let folder = home.appending(path: "Cleaner sample")
         let file = folder.appending(path: "large sample.bin")
