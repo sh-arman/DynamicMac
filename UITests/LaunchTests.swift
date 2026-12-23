@@ -289,16 +289,13 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
     }
 
-    /// A real clean of a test folder in the home folder, from allowing the folder to the Trash.
+    /// A real clean, from allowing the folder to the Trash. The test runner may not write to the home folder, so the
+    /// workflow makes the folder first.
     @MainActor func testCleaner() throws {
         let home = URL(filePath: String(cString: getpwuid(getuid()).pointee.pw_dir))
         let folder = home.appending(path: "Cleaner sample")
-        let file = folder.appending(path: "large sample \(UUID().uuidString.prefix(6)).bin")
-        try? FileManager.default.removeItem(at: folder)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try Data(repeating: 1, count: 510_000_000).write(to: file)
-        try Data("small".utf8).write(to: folder.appending(path: "small.txt"))
+        let file = folder.appending(path: "large sample.bin")
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: file.path(percentEncoded: false)))
         let app = XCUIApplication()
         app.launchArguments = ["--temporary-data"]
         app.launch()
