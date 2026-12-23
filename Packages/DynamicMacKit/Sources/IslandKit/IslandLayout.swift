@@ -12,7 +12,9 @@ nonisolated struct Display: Equatable, Sendable {
 
     /// The notch is the gap between the two areas macOS keeps clear beside it.
     static func notch(in frame: CGRect, safeTop: CGFloat, left: CGRect?, right: CGRect?) -> CGRect? {
-        guard safeTop > 0, let left, let right, right.minX > left.maxX else { return nil }
+        guard safeTop > 0, let left, let right, right.minX > left.maxX else {
+            return CGRect(x: frame.midX - 80, y: frame.maxY - 28, width: 160, height: 28)
+        }
         return CGRect(x: left.maxX, y: frame.maxY - safeTop, width: right.minX - left.maxX, height: safeTop)
     }
 }

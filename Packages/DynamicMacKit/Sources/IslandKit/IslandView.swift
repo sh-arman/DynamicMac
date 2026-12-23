@@ -132,7 +132,7 @@ private struct Emerge: Transition {
         content
             .scaleEffect(phase.isIdentity ? 1 : scale, anchor: .top)
             .animation(
-                (phase.isIdentity ? Animation.easeOut(duration: 0.22).delay(0.08) : .easeOut(duration: 0.14))
+                (phase.isIdentity ? Animation.easeOut(duration: 2.2).delay(0.8) : .easeOut(duration: 1.4))
                     .speed(speed)
             ) {
                 $0.opacity(phase.isIdentity ? 1 : 0).blur(radius: phase.isIdentity ? 0 : 4)
