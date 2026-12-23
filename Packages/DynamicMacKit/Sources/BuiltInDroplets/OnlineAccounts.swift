@@ -42,7 +42,9 @@ public final class OnlineAccounts {
         (isSigningIn, problem) = (true, nil)
         defer { isSigningIn = false }
         do {
-            let new = try await OnlineSignIn().run(OnlineClient(provider: provider, load: load))
+            // macOS holds this only weakly while the window is open.
+            let signIn = OnlineSignIn()
+            let new = try await signIn.run(OnlineClient(provider: provider, load: load))
             try await add(new, from: provider)
         } catch {
             let error = error as? OnlineError ?? .offline

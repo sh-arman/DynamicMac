@@ -55,7 +55,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         var site: MediaSite?
         /// `false` when the browser shows only the title of the page.
         var isControllable = true
-        /// Whether the user sees this tab in its window.
+        /// Whether this tab is the one its window shows, and the window is not minimized.
         var isInFront = false
     }
 
@@ -100,10 +100,9 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
 
     /// Whether the user looks at this tab already.
     func isInView(_ track: Track) -> Bool {
-        track.isInFront && track.tab?.window == 1 && isFrontmost
+        track.isInFront && track.tab?.window == 1
+            && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID
     }
-
-    var isFrontmost: Bool { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID }
 
     /// Brings what plays to the front. This works without the browser setting the controls need.
     func show(_ track: Track) async {
@@ -119,7 +118,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
             try
                 if (URL of tab \(tab.index) of window \(tab.window)) contains ".youtube.com/" then
                     \(select)
-                    set \(self == .chrome ? "minimized" : "miniaturized") of window \(tab.window) to false
+                    set \(minimized) of window \(tab.window) to false
                     set index of window \(tab.window) to 1
                 end if
             end try
@@ -174,6 +173,8 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
 
     // MARK: YouTube in a browser
 
+    private var minimized: String { self == .chrome ? "minimized" : "miniaturized" }
+
     /// Reads the addresses of the open tabs and looks inside YouTube pages only. Private Chrome windows are skipped.
     /// Safari does not say which windows are private.
     private func browserTracks(on sites: [MediaSite]) async -> [Track] {
@@ -190,6 +191,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
                     if not (\(isPrivate)) then
                         set tabAddresses to URL of tabs of window w
                         set frontTab to \(front)
+                        if \(minimized) of window w then set frontTab to 0
                         repeat with t from 1 to count tabAddresses
                             set tabAddress to (item t of tabAddresses) as text
                             if \(isWanted) then

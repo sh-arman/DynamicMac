@@ -122,12 +122,12 @@ public final class MusicDroplet: Droplet {
 
     /// The video was paused, or it is only out of sight. It is a pause if the user still has the tab in front.
     private func videoStopped() async {
-        guard let track, source == .chrome, !track.isControllable, MediaSource.chrome.isFrontmost else { return }
+        guard let track, source == .chrome, !track.isControllable else { return }
         // Between two videos it also stops for a moment.
         try? await Task.sleep(for: .milliseconds(300))
         guard !VideoLock.isHeld(by: MediaSource.chrome.bundleID) else { return }
         let tabs = await MediaSource.chrome.tracks(on: sites, last: [], isWatched: true)
-        guard tabs.contains(where: { $0.title == track.title && $0.isInFront }) else { return }
+        guard tabs.contains(where: { $0.title == track.title && MediaSource.chrome.isInView($0) }) else { return }
         isPausedUntil = .now.addingTimeInterval(12)
     }
 
