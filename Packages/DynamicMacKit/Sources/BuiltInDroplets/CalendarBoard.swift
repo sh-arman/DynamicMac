@@ -98,10 +98,10 @@ public struct CalendarBoard: View {
             Text(title).font(.title3.weight(.semibold)).lineLimit(1).layoutPriority(1)
             Spacer(minLength: 0)
             TextField("Search events", text: $query)
-                .textFieldStyle(.roundedBorder).frame(minWidth: 90, maxWidth: 170)
+                .textFieldStyle(.roundedBorder).frame(minWidth: 90, maxWidth: 220)
             HStack(spacing: 0) {
                 IconButton("Back", symbol: "chevron.left") { day = span.turn(day, by: -1) }
-                Button("Today") { day = .now }.quietButton().controlSize(.small)
+                Button("Today") { day = .now }.quietButton().controlSize(.small).fixedSize()
                 IconButton("Forward", symbol: "chevron.right") { day = span.turn(day, by: 1) }
             }
             Picker("View", selection: Bindable(droplet.settings).boardSpan) {
@@ -117,9 +117,9 @@ public struct CalendarBoard: View {
 
     private var title: String {
         switch span {
-        case .day: day.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        case .day: day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
         case .week, .month: day.formatted(.dateTime.month(.wide).year())
-        case .agenda: "From \(day.formatted(.dateTime.day().month(.wide)))"
+        case .agenda: "From \(day.formatted(.dateTime.day().month(.abbreviated)))"
         }
     }
 

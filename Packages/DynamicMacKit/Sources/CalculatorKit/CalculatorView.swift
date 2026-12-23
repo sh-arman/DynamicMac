@@ -42,7 +42,8 @@ public struct CalculatorView: View {
                 .frame(width: isWindow ? 240 : 200)
                 .cardSurface(radius: Radius.widget)
         }
-        .onAppear { if isWindow { isTyping = true } }
+        // The field has to be in the window first.
+        .onAppear { if isWindow { Task { isTyping = true } } }
     }
 
     private var display: some View {

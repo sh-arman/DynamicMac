@@ -268,7 +268,7 @@ final class LaunchTests: XCTestCase {
         app.buttons["Delete…"].click()
         Thread.sleep(forTimeInterval: 1)
         capture("C delete")
-        app.buttons["Delete Event"].firstMatch.click()
+        app.windows.buttons["Delete Event"].firstMatch.click()
         Thread.sleep(forTimeInterval: 2)
         capture("C deleted")
         XCTAssertFalse(changed.exists)
