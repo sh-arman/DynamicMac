@@ -242,3 +242,29 @@ public struct LevelSlider: View {
         Text(text).font(.caption).foregroundStyle(Color.secondary).frame(width: 44)
     }
 }
+
+/// Puts its views side by side and starts a new line when one is full, so none is cut off.
+public struct FlowRow: Layout {
+    public init() {}
+
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = frames(proposal.width ?? .infinity, subviews)
+        return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, frame) in zip(subviews, frames(bounds.width, subviews)) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: .unspecified)
+        }
+    }
+
+    private func frames(_ width: CGFloat, _ subviews: Subviews) -> [CGRect] {
+        var (x, y, line) = (CGFloat.zero, CGFloat.zero, CGFloat.zero)
+        return subviews.map { view in
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width + 0.5 { (x, y, line) = (0, y + line + Spacing.snug, 0) }
+            defer { (x, line) = (x + size.width + Spacing.snug, max(line, size.height)) }
+            return CGRect(origin: CGPoint(x: x, y: y), size: size)
+        }
+    }
+}

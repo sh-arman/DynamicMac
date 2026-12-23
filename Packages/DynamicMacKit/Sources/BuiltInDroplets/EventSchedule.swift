@@ -93,7 +93,7 @@ nonisolated enum EventAlarm: Hashable {
 extension TimeZone {
     /// "New York (EST)"
     var label: String {
-        let city = identifier.split(separator: "/").last.map { $0.replacing("_", with: " ") } ?? identifier
+        let city = identifier.split(separator: "/").last.map { String($0).replacing("_", with: " ") } ?? identifier
         return "\(city) (\(abbreviation() ?? "GMT"))"
     }
 

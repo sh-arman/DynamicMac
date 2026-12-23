@@ -29,7 +29,7 @@ public struct SystemDashboard: View {
                     rest
                 }
             }
-            .padding(Spacing.large)
+            .padding([.horizontal, .bottom], Spacing.large)
         }
         .scrollIndicators(.never)
         // Read only while someone can see this page.

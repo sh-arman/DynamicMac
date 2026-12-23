@@ -246,12 +246,19 @@ struct FolderRow: View {
 public struct CleanOptions: View {
     private let cleaner: Cleaner
 
-    public init(cleaner: Cleaner) { self.cleaner = cleaner }
+    private let showsFolders: Bool
+
+    public init(cleaner: Cleaner, showsFolders: Bool) {
+        self.cleaner = cleaner
+        self.showsFolders = showsFolders
+    }
 
     public var body: some View {
         @Bindable var settings = cleaner.settings
-        Section("Folders") {
-            ForEach(CleanKind.allCases) { FolderRow(cleaner: cleaner, kind: $0) }
+        if showsFolders {
+            Section("Folders") {
+                ForEach(CleanKind.allCases) { FolderRow(cleaner: cleaner, kind: $0) }
+            }
         }
         Section {
             Picker("Logs older than", selection: $settings.logDays) {

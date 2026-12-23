@@ -180,7 +180,7 @@ public struct NotesView: View {
 
     private var filterName: String {
         switch service.filter {
-        case .all: "Notes"
+        case .all: "All Notes"
         case .folder(let name): name
         case .tag(let tag): "#\(tag)"
         }

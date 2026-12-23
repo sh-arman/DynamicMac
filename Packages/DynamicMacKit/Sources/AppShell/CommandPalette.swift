@@ -284,6 +284,7 @@ extension SettingsView.Page {
         case .general: "login start dock menu bar icon reset"
         case .appearance: "dark light glass color background theme"
         case .shortcuts: "keyboard keys hotkey"
+        case .performance: "low power energy battery heat animations slow"
         case .notices: "notices quiet hours sound silent bell do not disturb"
         case .downloads: "browser files folder progress"
         case .island: "notch hover position size display"

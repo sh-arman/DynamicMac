@@ -576,6 +576,8 @@ struct AppShellTests {
             }
             let text = try await TextRecognizer.text(in: try #require(data), language: nil)
             #expect(text.contains("Sample line"))
+            // Making pictures without a pause fills the memory by itself.
+            try await Task.sleep(for: .milliseconds(400))
             if round % 10 == 0 { readings.append(Self.footprint()) }
         }
         try await Task.sleep(for: .seconds(20))
@@ -596,7 +598,8 @@ struct AppShellTests {
     }
 
     private func draw(_ name: String, _ size: CGSize, _ view: AnyView, _ container: AppContainer) async throws {
-        let host = NSHostingView(rootView: view.styled(by: container.appearance))
+        let host = NSHostingView(rootView: view.background(.background).styled(by: container.appearance))
+        host.sizingOptions = []
         host.frame = CGRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

@@ -382,10 +382,10 @@ nonisolated struct OnlineClient: Sendable {
             let value: [Item]
         }
         func list(_ filter: String) async throws -> [List.Item] {
-            try await get(
-                Self.graph + "/messages?$select=id,subject,from,receivedDateTime,internetMessageId,webLink,isRead,"
-                    + "importance&$orderby=receivedDateTime%20desc" + filter, token, as: List.self
-            ).value
+            let fields = "id,subject,from,receivedDateTime,internetMessageId,webLink,isRead,importance"
+            let address = "\(Self.graph)/messages?$select=\(fields)&$orderby=receivedDateTime%20desc\(filter)"
+            let found: List = try await get(address, token, as: List.self)
+            return found.value
         }
         let folder = try await get(Self.graph + "?$select=unreadItemCount", token, as: Folder.self)
         let latest = try await list("&$top=25")

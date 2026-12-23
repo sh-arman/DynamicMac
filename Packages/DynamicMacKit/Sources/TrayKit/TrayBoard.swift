@@ -13,7 +13,7 @@ public struct TrayBoard: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             HStack(spacing: Spacing.small) {
-                TrayHeader(service: service)
+                TrayHeader(service: service, isPage: true)
                 Button("Add Files…") { isPicking = true }.quietButton()
             }
             HStack(spacing: Spacing.medium) {

@@ -73,7 +73,7 @@ struct MainView: View {
                 PageRouter(container: container).frame(maxWidth: .infinity, maxHeight: .infinity)
                 if navigation.showsOptions, let options {
                     Divider().opacity(0.5)
-                    SettingsForm(container: container, page: options).frame(width: 330)
+                    SettingsForm(container: container, page: options, isBeside: true).frame(width: 330)
                 }
             }
         }
@@ -188,10 +188,17 @@ private struct PageRouter: View {
         if container.droplets.enabledIDs.contains(droplet.info.id) {
             content(droplet)
         } else {
-            Prompt("\(droplet.info.name) is turned off, so nothing is read.", symbol: droplet.info.symbol) {
-                Button("Turn On") { container.droplets.setEnabled(true, droplet.info.id) }
+            VStack(spacing: Spacing.medium) {
+                EmptyMessage(
+                    "\(droplet.info.name) is turned off",
+                    detail: "\(droplet.info.summary) Nothing is read while it is off.",
+                    symbol: droplet.info.symbol
+                )
+                .fixedSize(horizontal: false, vertical: true)
+                Button("Turn On") { container.droplets.setEnabled(true, droplet.info.id) }.prominentButton()
             }
-            .frame(maxWidth: 380)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .cardSurface(radius: Radius.widget)
         }
     }
 

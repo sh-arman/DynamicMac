@@ -59,6 +59,8 @@ private struct TrayView: View {
 
 struct TrayHeader: View {
     let service: TrayService
+    /// The page has its name above already.
+    var isPage = false
 
     var body: some View {
         HStack(spacing: Spacing.hair) {
@@ -89,6 +91,7 @@ struct TrayHeader: View {
 
     private var title: String {
         if !service.selection.isEmpty { return "\(service.selection.count) selected" }
+        if isPage { return service.items.isEmpty ? "No files" : "Files: \(service.items.count)" }
         return service.items.isEmpty ? "Tray" : "Tray · \(service.items.count)"
     }
 }

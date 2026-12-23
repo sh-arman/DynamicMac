@@ -15,7 +15,7 @@ public struct MediaBoard: View {
     public var body: some View {
         HStack(alignment: .top, spacing: Spacing.medium) {
             droplet.makeView()
-                .frame(maxHeight: 440)
+                .frame(maxHeight: droplet.track == nil ? 180 : 440)
                 .padding(Spacing.large)
                 .cardSurface(radius: Radius.widget)
                 .frame(width: 320)

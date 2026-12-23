@@ -57,24 +57,22 @@ public struct HistoryView: View {
     }
 
     private var filters: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: Spacing.snug) {
-                filter("All", "tray.full", .all)
-                filter("Pinned", "pin", .pinned)
-                filter("Favorites", "star", .favorites)
-                filter("Text", ClipKind.text.symbol, .kind(.text))
-                filter("Links", ClipKind.url.symbol, .kind(.url))
-                filter("Images", ClipKind.image.symbol, .kind(.image))
-                filter("Screenshots", "camera.viewfinder", .screenshots)
-                filter("Files", ClipKind.file.symbol, .kind(.file))
-                filter("Code", ClipKind.code.symbol, .kind(.code))
-                filter("Rich text", ClipKind.richText.symbol, .kind(.richText))
-                filter("Colors", ClipKind.color.symbol, .kind(.color))
-                ForEach(service.categories) { filter($0.name, "folder", .category($0.id)) }
-            }
-            .padding(.horizontal, Spacing.large)
+        FlowRow {
+            filter("All", "tray.full", .all)
+            filter("Pinned", "pin", .pinned)
+            filter("Favorites", "star", .favorites)
+            filter("Text", ClipKind.text.symbol, .kind(.text))
+            filter("Links", ClipKind.url.symbol, .kind(.url))
+            filter("Images", ClipKind.image.symbol, .kind(.image))
+            filter("Screenshots", "camera.viewfinder", .screenshots)
+            filter("Files", ClipKind.file.symbol, .kind(.file))
+            filter("Code", ClipKind.code.symbol, .kind(.code))
+            filter("Rich text", ClipKind.richText.symbol, .kind(.richText))
+            filter("Colors", ClipKind.color.symbol, .kind(.color))
+            ForEach(service.categories) { filter($0.name, "folder", .category($0.id)) }
         }
-        .scrollIndicators(.never)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Spacing.large)
         .padding(.bottom, Spacing.medium)
     }
 

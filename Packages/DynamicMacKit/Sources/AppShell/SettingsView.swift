@@ -150,10 +150,7 @@ struct SettingsView: View {
             Divider().opacity(0.5)
             VStack(alignment: .leading, spacing: 0) {
                 if category.pages.count > 1 {
-                    LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 130), spacing: Spacing.snug, alignment: .leading)],
-                        alignment: .leading, spacing: Spacing.snug
-                    ) {
+                    FlowRow {
                         ForEach(category.pages) { item in
                             Chip(item.rawValue, symbol: item.symbol, isSelected: item == page) {
                                 container.openSettings(item)
@@ -162,7 +159,7 @@ struct SettingsView: View {
                         }
                     }
                     .padding(.horizontal, Spacing.large)
-                    .padding(.top, Spacing.small)
+                    .padding(.top, Spacing.large)
                 }
                 SettingsForm(container: container, page: page)
             }
@@ -174,6 +171,8 @@ struct SettingsView: View {
 struct SettingsForm: View {
     let container: AppContainer
     let page: SettingsView.Page
+    /// Beside the feature, what it shows itself is left out.
+    var isBeside = false
 
     var body: some View {
         Form { content }
@@ -231,7 +230,10 @@ struct SettingsForm: View {
                 SystemOptions(droplet: system)
                 notification(.system)
             }
-        case .cleaner: CleanOptions(cleaner: container.tools.cleaner)
+        case .cleaner:
+            CleanOptions(
+                cleaner: container.tools.cleaner,
+                showsFolders: !isBeside || container.tools.cleaner.phase != .start)
         case .capture:
             if let storage = container.storage {
                 CapturePage(settings: storage.captureSettings, screenshots: storage.screenshots)
