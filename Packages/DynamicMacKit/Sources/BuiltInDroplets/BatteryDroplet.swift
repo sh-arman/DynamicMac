@@ -82,7 +82,7 @@ public final class BatteryDroplet: Droplet {
 
     public func start() {
         guard source == nil else { return }
-        battery = BatteryState(percent: 83, isCharging: false, isPluggedIn: false, minutesLeft: 372)
+        battery = BatteryState.current()
         // The app keeps this Droplet until it quits, so the unretained pointer stays valid.
         let context = Unmanaged.passUnretained(self).toOpaque()
         source = IOPSNotificationCreateRunLoopSource(
@@ -128,16 +128,17 @@ private struct BatteryWidget: View {
                     Double(battery.percent) / 100, symbol: battery.isPluggedIn ? "bolt.fill" : "battery.75percent",
                     color: battery.tint
                 )
-                .frame(maxWidth: 58, maxHeight: 58)
-                VStack(alignment: .leading, spacing: 0) {
+                .frame(maxHeight: 58)
+                .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: -2) {
                     Share(battery.percent)
-                    Text(detail(battery)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(detail(battery)).font(.detail).foregroundStyle(.secondary).lineLimit(1)
                 }
             } else {
                 Image(systemName: "powerplug.fill").font(.title3).foregroundStyle(.secondary).frame(width: 34)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Power adapter").font(.cardTitle)
-                    Text("This Mac has no battery").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text("This Mac has no battery").font(.detail).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -163,7 +164,7 @@ struct Share: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 1) {
-            Text(percent.map(String.init) ?? "–").font(.system(size: 20, weight: .semibold)).monospacedDigit()
+            Text(percent.map(String.init) ?? "–").font(.system(size: 18, weight: .semibold)).monospacedDigit()
                 .contentTransition(.numericText())
             Text(verbatim: "%").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
         }

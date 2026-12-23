@@ -61,7 +61,7 @@ struct IslandView: View {
                                 Rectangle().frame(width: mask.width, height: mask.height)
                                     .position(x: mask.midX, y: mask.midY)
                             }
-                            .transition(.opacity)
+                            .transition(.opacity.animation(.easeOut(duration: 0.12)))
                     }
                 }
                 .allowsHitTesting(false)
@@ -78,12 +78,9 @@ struct IslandView: View {
         }
     }
 
-    /// Content grows and shrinks together with the body, so nothing is cut off on the way.
-    private func emerging(from width: CGFloat? = nil) -> AnyTransition {
+    private var emerging: AnyTransition {
         guard controller.appearance.look.motion.reduced(reduceMotion) == .full else { return .opacity }
-        let closed = layout.size(.compact, side: CompactIsland.side(for: controller.activities)).width
-        return AnyTransition(
-            Emerge(scale: width.map { min(closed / max($0, 1), 1) } ?? 0.94, speed: controller.settings.motionSpeed))
+        return AnyTransition(Emerge(speed: controller.settings.motionSpeed))
     }
 
     /// Always all in one place, so that one can turn into the other.
@@ -102,7 +99,7 @@ struct IslandView: View {
                 .accessibilityValue(controller.activities.map(\.status.text).joined(separator: ", "))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { controller.open(page: nil) }
-                .transition(emerging())
+                .transition(emerging)
             case .notice:
                 if let notice = controller.notice {
                     notice.makeView()
@@ -110,33 +107,33 @@ struct IslandView: View {
                         .padding(.horizontal, Spacing.large)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .padding(.top, layout.headerHeight)
-                        .transition(emerging(from: controller.visibleSize.width))
+                        .transition(emerging)
                 }
             case .expanded:
-                // Laid out once at its final size. Only the shape around it grows, which keeps opening cheap.
-                ExpandedIsland(controller: controller)
-                    .frame(width: controller.openSize.width, height: controller.openSize.height)
-                    .animation(nil, value: controller.openSize)
-                    .transition(emerging(from: controller.openSize.width))
+                // Laid out once at its final size, which keeps opening cheap. It is drawn as large as the body is at
+                // each moment, so nothing is cut off on the way.
+                GeometryReader { proxy in
+                    ExpandedIsland(controller: controller)
+                        .frame(width: controller.openSize.width, height: controller.openSize.height)
+                        .animation(nil, value: controller.openSize)
+                        .scaleEffect(proxy.size.width / max(controller.openSize.width, 1), anchor: .topLeading)
+                }
+                .transition(emerging)
             }
         }
     }
 }
 
-/// Comes out of the notch at the pace of the body. It fades in once there is room, and is gone before there is none.
+/// Fades in once there is room, and is gone before there is none.
 private struct Emerge: Transition {
-    let scale: CGFloat
     let speed: Double
 
     func body(content: Content, phase: TransitionPhase) -> some View {
-        content
-            .scaleEffect(phase.isIdentity ? 1 : scale, anchor: .top)
-            .animation(
-                (phase.isIdentity ? Animation.easeOut(duration: 2.2).delay(0.8) : .easeOut(duration: 1.4))
-                    .speed(speed)
-            ) {
-                $0.opacity(phase.isIdentity ? 1 : 0).blur(radius: phase.isIdentity ? 0 : 4)
-            }
+        content.animation(
+            (phase.isIdentity ? Animation.easeOut(duration: 0.22).delay(0.08) : .easeOut(duration: 0.14)).speed(speed)
+        ) {
+            $0.opacity(phase.isIdentity ? 1 : 0).blur(radius: phase.isIdentity ? 0 : 4)
+        }
     }
 }
 

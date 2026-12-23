@@ -62,7 +62,7 @@ public final class MusicDroplet: Droplet {
     }
 
     public func start() {
-        guard task == nil else { return }
+        guard task == nil, !Self.available.isEmpty else { return }
         // Slow while closed. The open widget refreshes faster.
         task = Task { [weak self] in
             while !Task.isCancelled {
@@ -102,18 +102,6 @@ public final class MusicDroplet: Droplet {
 
     func refresh() async {
         guard task != nil, !isRefreshing else { return }
-        if checkedAt == nil {
-            (source, checkedAt) = (.spotify, .now)
-            track = MediaSource.Track(
-                title: "Slow Tide", artist: "The Harbour", duration: 214, position: 61, isPlaying: true)
-            artwork = NSImage(size: NSSize(width: 300, height: 300), flipped: false) { rect in
-                NSGradient(colors: [.systemOrange, .systemPink, .systemPurple])?.draw(in: rect, angle: 60)
-                NSColor.white.withAlphaComponent(0.85).setFill()
-                NSBezierPath(ovalIn: rect.insetBy(dx: 90, dy: 90)).fill()
-                return true
-            }
-        }
-        if checkedAt != nil { return }
         isRefreshing = true
         defer { isRefreshing = false }
         let sites = MediaSite.allCases.filter { !settings.skippedSites.contains($0) }
@@ -261,7 +249,7 @@ private struct MusicWidget: View {
 
     private func tall(_ track: MediaSource.Track, _ source: MediaSource) -> some View {
         VStack(spacing: Spacing.small) {
-            Cover(artwork: droplet.artwork, source: source).frame(maxWidth: .infinity, alignment: .leading)
+            Cover(artwork: droplet.artwork, source: source).frame(maxWidth: .infinity)
             title(track, source)
             if track.isControllable { controls(track) } else { hint(source) }
         }

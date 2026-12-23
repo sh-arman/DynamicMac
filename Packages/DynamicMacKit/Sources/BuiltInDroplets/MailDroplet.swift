@@ -282,10 +282,10 @@ private struct MailWidget: View {
                         Text(message.name).font(.cardTitle).lineLimit(1)
                         Spacer(minLength: 0)
                         Text(message.date, format: .relative(presentation: .numeric, unitsStyle: .narrow))
-                            .font(.caption).foregroundStyle(.tertiary).fixedSize()
+                            .font(.detail).foregroundStyle(.tertiary).fixedSize()
                     }
                     if droplet.settings.showsSubjects {
-                        Text(message.subject).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(message.subject).font(.detail).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
             }

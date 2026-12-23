@@ -100,13 +100,13 @@ private struct ClipCard: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .padding(.horizontal, Spacing.small)
-                .padding(.vertical, Spacing.snug)
+                .padding(.horizontal, Spacing.medium)
+                .padding(.vertical, Spacing.small)
             }
             .frame(width: 148)
             .frame(maxHeight: .infinity)
-            .cardSurface(isHighlighted: isHovered)
-            .rounded(Radius.card)
+            .cardSurface(isHighlighted: isHovered, radius: Radius.widget)
+            .rounded(Radius.widget)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -143,7 +143,7 @@ private struct ClipCard: View {
                 .font(clip.kind == .code ? .codeExcerpt : .excerpt)
                 .foregroundStyle(clip.kind == .url ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                 .multilineTextAlignment(.leading)
-                .padding([.horizontal, .top], Spacing.small)
+                .padding([.horizontal, .top], Spacing.medium)
         }
     }
 }

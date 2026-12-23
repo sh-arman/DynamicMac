@@ -29,7 +29,9 @@ extension Font {
     public static let number = Font.system(size: 28, weight: .semibold, design: .rounded)
     /// The one large number of a card.
     public static let display = Font.system(size: 34, weight: .light)
-    public static let cardTitle = Font.system(size: 13, weight: .semibold)
+    public static let cardTitle = Font.system(size: 14, weight: .semibold)
+    /// The quiet lines of a card.
+    public static let detail = Font.system(size: 12, weight: .medium)
     public static let control = Font.system(size: 13, weight: .medium)
     /// Text that must fit beside the notch.
     public static let compact = Font.system(size: 12, weight: .semibold)
@@ -45,7 +47,7 @@ public nonisolated enum MotionLevel: String, CaseIterable, Codable, Sendable {
     case off, subtle, full
 
     /// The Mac's Reduce Motion setting wins over the user's choice here.
-    public func reduced(_ isReduced: Bool) -> MotionLevel { self }
+    public func reduced(_ isReduced: Bool) -> MotionLevel { isReduced && self == .full ? .subtle : self }
 
     /// Opening has a little bounce. Closing has none, because the island must not get smaller than the notch.
     public func island(opens: Bool, speed: Double = 1) -> Animation? {
@@ -53,7 +55,7 @@ public nonisolated enum MotionLevel: String, CaseIterable, Codable, Sendable {
         case .off: nil
         case .subtle: .easeOut(duration: 0.15)
         case .full:
-            (opens ? Animation.spring(duration: 4.2, bounce: 0.2) : .spring(duration: 3.4, bounce: 0)).speed(speed)
+            (opens ? Animation.spring(duration: 0.42, bounce: 0.2) : .spring(duration: 0.34, bounce: 0)).speed(speed)
         }
     }
 

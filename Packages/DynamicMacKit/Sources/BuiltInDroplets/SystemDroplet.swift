@@ -122,7 +122,6 @@ private struct SystemWidget: View {
         let memory = droplet.memory
         VStack(alignment: .leading, spacing: Spacing.small) {
             WidgetHeader(info: info)
-            Spacer(minLength: 0)
             HStack(spacing: Spacing.small) {
                 gauge(processor, symbol: "cpu", name: "CPU", color: .orange)
                 gauge(memory?.share, symbol: "memorychip", name: "Memory", color: .purple)
@@ -131,17 +130,18 @@ private struct SystemWidget: View {
                 caption("\(ProcessInfo.processInfo.activeProcessorCount) cores")
                 caption(memory.map(Self.describe) ?? "")
             }
-            Sparkline(droplet.processor, capacity: SystemDroplet.capacity, color: .orange)
-                .frame(minHeight: 14, maxHeight: 58)
+            // Until it has two minutes of values, the line starts with what there is.
+            Sparkline(droplet.processor, capacity: max(droplet.processor.count, 8), color: .orange)
+                .frame(maxHeight: .infinity)
         }
     }
 
     private func gauge(_ value: Double?, symbol: String, name: String, color: Color) -> some View {
         HStack(spacing: Spacing.snug) {
             Ring(value ?? 0, symbol: symbol, color: color).frame(width: 34, height: 34)
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: -2) {
                 Share(value.map { Int(($0 * 100).rounded()) })
-                Text(name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(name).font(.detail).foregroundStyle(.secondary).lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -149,7 +149,7 @@ private struct SystemWidget: View {
     }
 
     private func caption(_ text: String) -> some View {
-        Text(text).font(.caption).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+        Text(text).font(.detail).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 

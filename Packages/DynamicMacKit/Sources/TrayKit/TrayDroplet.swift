@@ -30,11 +30,13 @@ private struct TrayView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
-            header
+            if !service.items.isEmpty || service.problem != nil { header }
             if service.items.isEmpty {
                 EmptyMessage(
                     "Drop files here", detail: "They stay here until you drag them where you need them.",
-                    symbol: "arrow.down.doc")
+                    symbol: "arrow.down.doc"
+                )
+                .cardSurface(radius: Radius.widget)
             } else {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: Spacing.small) {

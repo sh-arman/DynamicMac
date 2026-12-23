@@ -81,17 +81,7 @@ public final class CalendarDroplet: Droplet {
     }
 
     public func start() {
-        access = .granted
-        now = .now
-        events = [
-            Event(
-                id: "a", title: "Design review", start: now - 840, end: now + 2760, isAllDay: false, color: .green,
-                meeting: URL(string: "https://meet.google.com/abc-defg-hij")),
-            Event(
-                id: "b", title: "Team sync", start: now + 7200, end: now + 9000, isAllDay: false, color: .red,
-                meeting: nil),
-        ]
-        if access == .granted { return }
+        readAccess()
         guard access == .granted, observer == nil else { return }
         let store = EKEventStore()
         self.store = store
@@ -283,7 +273,7 @@ private struct CalendarWidget: View {
     }
 
     private func list(_ events: ArraySlice<CalendarDroplet.Event>) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.small) {
+        VStack(alignment: .leading, spacing: Spacing.snug) {
             ForEach(events) { EventRow(event: $0, now: droplet.now) }
         }
     }
@@ -316,9 +306,9 @@ private struct EventRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.tiny) {
             HStack(spacing: Spacing.snug) {
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(event.title).font(.cardTitle).lineLimit(1)
-                    Text(time).font(.caption.weight(.medium)).monospacedDigit()
+                    Text(time).font(.detail).monospacedDigit()
                         .foregroundStyle(isNow ? .green : .pink).lineLimit(1)
                 }
                 Spacer(minLength: 0)
