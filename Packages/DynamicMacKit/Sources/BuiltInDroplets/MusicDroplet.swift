@@ -87,6 +87,11 @@ public final class MusicDroplet: Droplet {
     }
 
     public func start() {
+        source = .chrome
+        track = MediaSource.Track(
+            title: "A sample video", artist: "YouTube", duration: 0, position: 0, isPlaying: true, site: .youTube,
+            isControllable: false, isInFront: false)
+        if source != nil { return }
         guard task == nil, !Self.available.isEmpty else { return }
         // The open widget refreshes itself, and faster.
         task = Task { [weak self] in

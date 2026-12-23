@@ -37,9 +37,62 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
+      - name: Temporary desktop for the pictures
+        run: |
+          defaults write com.apple.universalaccess reduceTransparency -bool false || true
+          swift - <<'EOF'
+          import AppKit
+          let image = NSImage(size: NSSize(width: 1024, height: 768), flipped: false) { rect in
+              NSGradient(colors: [.systemOrange, .systemPink, .systemIndigo, .systemTeal])?.draw(in: rect, angle: 70)
+              NSColor.white.withAlphaComponent(0.8).setFill()
+              for x in stride(from: 40.0, to: 1024, by: 240) { NSBezierPath(ovalIn: NSRect(x: x, y: x / 2 + 150, width: 70, height: 70)).fill() }
+              return true
+          }
+          let url = URL(filePath: "/tmp/desktop.tiff")
+          try image.tiffRepresentation?.write(to: url)
+          for screen in NSScreen.screens { try NSWorkspace.shared.setDesktopImageURL(url, for: screen) }
+          EOF
+          sleep 2
       - name: UI walk-through
         run: |
+          (while sleep 2; do ps -Ao time=,rss=,args= | grep "[M]acOS/DynamicMac --temp" | awk -v t="$(date +%T)" '{print "CPU", t, $1, $2}'; done > /tmp/cpu.log) &
           xcodebuild test -project DynamicMac.xcodeproj -scheme DynamicMac -destination platform=macOS -resultBundlePath Launch.xcresult
+      - name: Temporary Keychain check of a sandboxed app without a team
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p K.app/Contents/MacOS; cd K.app/Contents
+          cat > /tmp/k.swift <<'EOF'
+          import Foundation
+          import Security
+          let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "DynamicMac Test", kSecAttrAccount: "sample"]
+          let value = [kSecValueData: Data(CommandLine.arguments[1].utf8)] as [CFString: Any]
+          var status = SecItemUpdate(query as CFDictionary, value as CFDictionary)
+          print("update", status)
+          if status == errSecItemNotFound { status = SecItemAdd(query.merging(value) { $1 } as CFDictionary, nil); print("add", status) }
+          var result: CFTypeRef?
+          status = SecItemCopyMatching(query.merging([kSecReturnData: true]) { $1 } as CFDictionary, &result)
+          print("read", status, (result as? Data).map { String(decoding: $0, as: UTF8.self) } ?? "none")
+          if CommandLine.arguments.count > 2 { print("delete", SecItemDelete(query as CFDictionary)) }
+          print("home", NSHomeDirectory())
+          EOF
+          xcrun swiftc /tmp/k.swift -o MacOS/K
+          /usr/libexec/PlistBuddy -c "Add CFBundleIdentifier string test.sample.K" -c "Add CFBundleExecutable string K" -c "Add CFBundlePackageType string APPL" Info.plist
+          cd ../..
+          /usr/libexec/PlistBuddy -c "Add com.apple.security.app-sandbox bool true" /tmp/k.entitlements
+          codesign -f -s - --entitlements /tmp/k.entitlements K.app
+          for a in "one" "two" "three delete"; do (K.app/Contents/MacOS/K $a & p=$!; sleep 10; kill $p 2>/dev/null && echo "still waiting, so macOS asks") | sed "s/^/KEYCHAIN /"; done
+          # A new version has another signature.
+          K.app/Contents/MacOS/K four | sed "s/^/KEYCHAIN /"
+          echo "// 2" >> /tmp/k.swift; echo 'print("version 2")' >> /tmp/k.swift; xcrun swiftc /tmp/k.swift -o K.app/Contents/MacOS/K
+          codesign -f -s - --entitlements /tmp/k.entitlements K.app
+          (K.app/Contents/MacOS/K five delete & p=$!; sleep 10; kill $p 2>/dev/null && echo "still waiting, so macOS asks") | sed "s/^/KEYCHAIN new /"
+      - name: Temporary pictures
+        if: ${{ !cancelled() }}
+        run: |
+          cat /tmp/cpu.log
+          xcrun xcresulttool export attachments --path Launch.xcresult --output-path shots
+          python3 -c "import json;[print(a[\"exportedFileName\"],a[\"suggestedHumanReadableName\"]) for t in json.load(open(\"shots/manifest.json\")) for a in t[\"attachments\"]]"
+          ls -la shots | grep -iv png; for f in shots/*.png; do echo "SHOT $(sips -s format jpeg -s formatOptions 70 -Z 1400 "$f" --out /tmp/s.jpg >/dev/null; base64 -i /tmp/s.jpg | tr -d '\n')"; done
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:
