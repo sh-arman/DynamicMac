@@ -74,7 +74,7 @@ final class LaunchTests: XCTestCase {
         for page in [
             "General", "Appearance", "Shortcuts", "Island", "Clipboard", "File Tray", "Screenshots",
             "Timer and Battery", "System Monitor", "Calendar", "Mail",
-            "Now Playing", "Apple Music", "Spotify", "YouTube", "YouTube Music", "Safari", "Google Chrome", "Privacy",
+            "Music", "YouTube", "Privacy",
             "Storage",
             "About", "Layout",
         ] {

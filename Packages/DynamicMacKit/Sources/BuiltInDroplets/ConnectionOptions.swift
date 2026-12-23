@@ -86,7 +86,7 @@ private struct Footnote: View {
 
 // MARK: Players
 
-/// What applies to every player, and which players take part.
+/// What applies to every player, and the players that are apps.
 public struct MusicOptions: View {
     private let droplet: MusicDroplet
 
@@ -97,62 +97,72 @@ public struct MusicOptions: View {
     public var body: some View {
         @Bindable var settings = droplet.settings
         Section {
-            if MusicDroplet.available.isEmpty { Footnote("This version cannot control other apps.") }
-            ForEach(MusicDroplet.available) { SourceRow(droplet: droplet, source: $0) }
-        } header: {
-            Text("Look for music in")
-        } footer: {
-            Text("What plays is shown first. When several play, the first one in this list wins.")
-        }
-        .task { await droplet.refresh(isWatched: true) }
-        Section("Show") {
             Toggle("What plays, beside the notch", isOn: $settings.showsBesideNotch)
             Toggle("Each new song for a moment", isOn: $settings.announcesTracks)
             Toggle("The card in the island, also while nothing plays", isOn: $settings.keepsCard)
             Toggle("Covers and video pictures", isOn: $settings.showsArtwork)
+        } header: {
+            Text("Show")
+        } footer: {
+            Text("When several play, Music comes first, then Spotify, Safari and Chrome.")
         }
+        .task { await droplet.watch(isWatched: true) }
+        SourceSection(droplet: droplet, source: .music)
+        SourceSection(droplet: droplet, source: .spotify)
     }
 }
 
-private struct SourceRow: View {
+/// YouTube and YouTube Music, and the browsers they play in.
+public struct YouTubeOptions: View {
+    private let droplet: MusicDroplet
+
+    public init(droplet: MusicDroplet) {
+        self.droplet = droplet
+    }
+
+    public var body: some View {
+        @Bindable var settings = droplet.settings
+        Section {
+            ForEach(MediaSite.allCases) { site in
+                Toggle("Use \(site.name)", isOn: Set.isMissing(site, from: $settings.skippedSites))
+            }
+        } footer: {
+            Text(
+                "YouTube offers no connection for Mac apps, so DynamicMac reads the pages you have open in these browsers. That shows the title. To pause, skip and seek too, turn on Allow JavaScript from Apple Events in the browser. That setting lets every app you allow under Automation run scripts in your pages. Without it, the sound of the browser tells whether something plays, and with several videos open that can be the wrong one."
+            )
+        }
+        .onChange(of: settings.skippedSites) { Task { await droplet.refresh(isWatched: true) } }
+        .task { await droplet.watch(isWatched: true) }
+        SourceSection(droplet: droplet, source: .chrome)
+        SourceSection(droplet: droplet, source: .safari)
+    }
+}
+
+private struct SourceSection: View {
     let droplet: MusicDroplet
     let source: MediaSource
 
     var body: some View {
         @Bindable var settings = droplet.settings
-        AppRow(
-            bundleID: source.bundleID, name: source.name, detail: source.isBrowser ? "YouTube pages" : nil,
-            access: droplet.access[source], isOn: Set.contains(source, in: $settings.sources)
-        ) { await droplet.connect([source]) }
-    }
-}
-
-public struct SourceOptions: View {
-    private let droplet: MusicDroplet
-    private let source: MediaSource
-
-    public init(droplet: MusicDroplet, source: MediaSource) {
-        self.droplet = droplet
-        self.source = source
-    }
-
-    public var body: some View {
-        @Bindable var settings = droplet.settings
-        if !MusicDroplet.available.contains(source) {
-            Section { Footnote("This version cannot control other apps.") }
-        } else if !Automation.isInstalled(source.bundleID) {
-            Section { Footnote("\(source.name) is not installed on this Mac.") }
-        } else {
-            Section {
-                Toggle("Use \(source.name)", isOn: Set.contains(source, in: $settings.sources))
-                    .onChange(of: settings.sources) { Task { await droplet.refresh(isWatched: true) } }
-                if settings.sources.contains(source) { ConnectionStatus(droplet: droplet, source: source) }
+        let (isAvailable, isInstalled) = (
+            MusicDroplet.available.contains(source), Automation.isInstalled(source.bundleID)
+        )
+        Section {
+            Toggle(isOn: Set.contains(source, in: $settings.sources)) {
+                HStack(spacing: Spacing.medium) {
+                    AppIcon(bundleID: source.bundleID).frame(width: 28, height: 28).accessibilityHidden(true)
+                    Text("Use \(source.name)")
+                    if !isInstalled { Text("Not installed").foregroundStyle(.secondary) }
+                }
             }
-            .task { await droplet.watch(isWatched: true) }
-            if settings.sources.contains(source), droplet.access[source] == .granted {
-                Section("Now") { NowPlayingRow(track: droplet.tracks[source]?.first) }
+            .disabled(!isAvailable || !isInstalled)
+            .onChange(of: settings.sources) { Task { await droplet.refresh(isWatched: true) } }
+            if isAvailable, isInstalled, settings.sources.contains(source) {
+                ConnectionStatus(droplet: droplet, source: source)
+                if droplet.access[source] == .granted { NowPlayingRow(track: droplet.tracks[source]?.first) }
             }
-            Section { Footnote(explanation) }
+        } footer: {
+            Text(isAvailable ? explanation : "This version cannot control other apps.")
         }
     }
 
@@ -160,46 +170,11 @@ public struct SourceOptions: View {
         switch source {
         case .music: "Title, artist, cover, position and controls come from the Music app on this Mac."
         case .spotify:
-            "Title, artist, position and controls come from the Spotify app on this Mac. Covers are missing, because Spotify only offers them online and DynamicMac has no internet access."
+            "Covers are missing, because Spotify only offers them online and DynamicMac has no internet access."
         case .safari:
-            "DynamicMac checks the addresses of your tabs to find YouTube, and looks inside no other page. To pause, skip and seek, turn on Settings > Advanced > Show features for web developers in Safari, then Developer > Allow JavaScript from Apple Events. Without it, only the title is shown, and whether something plays is judged by the sound of the browser. With several videos open, that can be the wrong one. That setting lets every app you allow under Automation run scripts in your pages. Safari does not say which windows are private, so YouTube in a private window can show up too."
+            "The setting is in Settings > Advanced > Show features for web developers, then Developer. Safari does not say which windows are private, so YouTube in a private window can show up too."
         case .chrome:
-            "DynamicMac checks the addresses of your tabs to find YouTube, and looks inside no other page. Incognito windows are skipped. To pause, skip and seek, turn on View > Developer > Allow JavaScript from Apple Events in Chrome. Without it, only the title is shown, and whether something plays is judged by the sound of the browser. With several videos open, that can be the wrong one. That setting lets every app you allow under Automation run scripts in your pages."
-        }
-    }
-}
-
-public struct SiteOptions: View {
-    private let droplet: MusicDroplet
-    private let site: MediaSite
-
-    public init(droplet: MusicDroplet, site: MediaSite) {
-        self.droplet = droplet
-        self.site = site
-    }
-
-    public var body: some View {
-        @Bindable var settings = droplet.settings
-        let browsers = MusicDroplet.available.filter(\.isBrowser)
-        Section {
-            Toggle("Use \(site.name)", isOn: Set.isMissing(site, from: $settings.skippedSites))
-                .onChange(of: settings.skippedSites) { Task { await droplet.refresh(isWatched: true) } }
-        }
-        .task { await droplet.watch(isWatched: true) }
-        if browsers.isEmpty {
-            Section { Footnote("This version cannot control other apps.") }
-        } else if !settings.skippedSites.contains(site) {
-            Section("Look for it in") {
-                ForEach(browsers) { SourceRow(droplet: droplet, source: $0) }
-            }
-            Section("Now") {
-                NowPlayingRow(track: browsers.flatMap { droplet.tracks[$0] ?? [] }.first { $0.site == site })
-            }
-        }
-        Section {
-            Footnote(
-                "\(site.name) offers no connection for Mac apps, so DynamicMac reads the page you have open in the browser. Nothing is shown when no page is open."
-            )
+            "The setting is in View > Developer. Incognito windows are skipped, and only YouTube pages are looked into."
         }
     }
 }

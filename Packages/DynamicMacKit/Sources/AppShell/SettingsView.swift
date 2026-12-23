@@ -18,13 +18,8 @@ struct SettingsView: View {
         case system = "System Monitor"
         case calendar = "Calendar"
         case mail = "Mail"
-        case nowPlaying = "Now Playing"
-        case music = "Apple Music"
-        case spotify = "Spotify"
+        case music = "Music"
         case youTube = "YouTube"
-        case youTubeMusic = "YouTube Music"
-        case safari = "Safari"
-        case chrome = "Google Chrome"
         case privacy = "Privacy"
         case storage = "Storage"
         case about = "About"
@@ -35,7 +30,7 @@ struct SettingsView: View {
             ("Content", [.clipboard, .fileTray, .capture, .tools, .system]),
             (
                 "Integrations",
-                [.calendar, .mail, .nowPlaying, .music, .spotify, .youTube, .youTubeMusic, .safari, .chrome]
+                [.calendar, .mail, .music, .youTube]
             ),
             ("Trust", [.privacy, .storage, .about]),
         ]
@@ -56,13 +51,8 @@ struct SettingsView: View {
             case .system: "gauge.with.dots.needle.33percent"
             case .calendar: "calendar"
             case .mail: "envelope.fill"
-            case .nowPlaying: "play.fill"
             case .music: "music.note"
-            case .spotify: "waveform"
             case .youTube: "play.rectangle.fill"
-            case .youTubeMusic: "play.circle.fill"
-            case .safari: "safari.fill"
-            case .chrome: "globe"
             case .privacy: "hand.raised.fill"
             case .storage: "internaldrive.fill"
             case .about: "info"
@@ -72,14 +62,13 @@ struct SettingsView: View {
         var color: Color {
             switch self {
             case .general, .storage, .about: .gray
-            case .appearance, .nowPlaying: .pink
+            case .appearance, .music: .pink
             case .shortcuts: .indigo
             case .island: .black
             case .layout, .tools: .orange
-            case .clipboard, .fileTray, .mail, .safari: .blue
+            case .clipboard, .fileTray, .mail: .blue
             case .capture: .purple
-            case .calendar, .music, .youTube, .youTubeMusic: .red
-            case .spotify, .chrome: .green
+            case .calendar, .youTube: .red
             case .privacy, .system: .teal
             }
         }
@@ -184,13 +173,8 @@ struct SettingsView: View {
             }
         case .calendar: integration(calendar.info) { CalendarOptions(droplet: calendar) }
         case .mail: integration(mail.info) { MailOptions(droplet: mail) }
-        case .nowPlaying: integration(music.info) { MusicOptions(droplet: music) }
-        case .music: integration(music.info) { SourceOptions(droplet: music, source: .music) }
-        case .spotify: integration(music.info) { SourceOptions(droplet: music, source: .spotify) }
-        case .youTube: integration(music.info) { SiteOptions(droplet: music, site: .youTube) }
-        case .youTubeMusic: integration(music.info) { SiteOptions(droplet: music, site: .youTubeMusic) }
-        case .safari: integration(music.info) { SourceOptions(droplet: music, source: .safari) }
-        case .chrome: integration(music.info) { SourceOptions(droplet: music, source: .chrome) }
+        case .music: integration(music.info) { MusicOptions(droplet: music) }
+        case .youTube: integration(music.info) { YouTubeOptions(droplet: music) }
         case .privacy:
             if let storage = container.storage {
                 PrivacyPage(container: container, storage: storage)
