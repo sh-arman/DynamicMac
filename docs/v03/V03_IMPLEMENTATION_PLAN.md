@@ -100,3 +100,15 @@ Built on 23 December 2026, version 0.3.0 (3).
 An idle open island draws nothing. The processor time of the opening animation on a real display is still unknown: the test window is outside every display and draws without a limit, so its numbers say nothing about real use.
 
 **Seen by a person:** nothing yet. **Untested:** smoothness on the notch, real file drags, a real display change, sleep and wake, scripts to real players and Mail from the new queue, reopening the app with a hidden menu bar icon.
+
+## Milestone 2: result
+
+Built on 23 December 2026, version 0.3.0 (4).
+
+**New:** one island shape with curves into the top edge, a morph between closed, notice and open, up to two activities beside the notch, a player with running progress, cards of two heights without gaps, two-finger swipes, and a short notice for each new song.
+
+**Run:** 107 package tests on the MacBook Pro. The UI walk on a cloud Mac. Slowed-down pictures of opening and closing, with a simulated notch and a sample song: the body moves as one piece, and the cover flies between its two places.
+
+**Seen by a person:** nothing yet. **Untested:** smoothness at full speed on the real notch, swipes with real fingers, real players, processor time while the island opens.
+
+**Limits:** the moving bars show that something plays and do not measure sound. A new song appears up to 5 seconds late, because players are asked and do not tell. Where Home or a list scrolls, a swipe scrolls it, so swipe on the top strip there.

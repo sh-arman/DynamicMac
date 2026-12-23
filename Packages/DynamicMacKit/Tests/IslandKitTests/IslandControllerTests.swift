@@ -246,7 +246,7 @@ struct IslandControllerTests {
             id: 9, key: "test", name: "Test", frame: screen.frame, menuBarHeight: 24, notch: nil)
         let layout = IslandLayout(display: display, prefersPill: false)
         let controller = IslandController(
-            layout: layout, registry: DropletRegistry(droplets, defaults: defaults),
+            layout: layout, registry: DropletRegistry([FakeDroplet()], defaults: defaults),
             settings: IslandSettings(defaults: defaults), appearance: appearance, notices: notices, openSettings: {},
             drop: { _ in true })
         controller.show()
