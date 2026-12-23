@@ -1,0 +1,12 @@
+.DS_Store
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcresult
+Config/Local.xcconfig
+.claude/settings.local.json
+*.p12
+*.p8
+*.provisionprofile
+.env*

@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - run: sw_vers && xcodebuild -version && swift --version
+      - name: Check formatting
+        run: xcrun swift-format lint --strict --recursive App Packages/DynamicMacKit/Sources Packages/DynamicMacKit/Tests UITests
+      - name: Unit and integration tests
+        run: swift test --package-path Packages/DynamicMacKit
+      - name: Launch test
+        run: xcodebuild test -project DynamicMac.xcodeproj -scheme DynamicMac -destination platform=macOS -resultBundlePath Launch.xcresult
+      - name: Universal release build
+        run: xcodebuild build -project DynamicMac.xcodeproj -scheme DynamicMac -configuration Release -destination generic/platform=macOS -derivedDataPath DerivedData
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: launch-test
+          path: Launch.xcresult

@@ -1,0 +1,21 @@
+// Ad-hoc signing, so a fresh clone builds without a developer account.
+// For permission grants that survive rebuilds, copy Local.xcconfig.example to Local.xcconfig.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+
+MACOSX_DEPLOYMENT_TARGET = 14.0
+SDKROOT = macosx
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+
+SWIFT_VERSION = 6.0
+SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor
+SWIFT_TREAT_WARNINGS_AS_ERRORS = YES
+GCC_TREAT_WARNINGS_AS_ERRORS = YES
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+ENABLE_HARDENED_RUNTIME = YES
+GENERATE_INFOPLIST_FILE = YES
+COMBINE_HIDPI_IMAGES = YES
+
+#include? "Local.xcconfig"
