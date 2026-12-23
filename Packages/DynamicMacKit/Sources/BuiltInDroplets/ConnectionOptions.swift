@@ -51,7 +51,7 @@ extension ConnectionStatus {
         self.init(
             name: source.name, access: droplet.access[source], checkedAt: droplet.checkedAt,
             connect: { await droplet.connect([source]) }, allow: Automation.openPrivacySettings,
-            open: { Automation.launch(source.bundleID) }, check: { await droplet.refresh() })
+            open: { Automation.launch(source.bundleID) }, check: { await droplet.refresh(isWatched: true) })
     }
 }
 
@@ -104,7 +104,7 @@ public struct MusicOptions: View {
         } footer: {
             Text("What plays is shown first. When several play, the first one in this list wins.")
         }
-        .task { await droplet.refresh() }
+        .task { await droplet.refresh(isWatched: true) }
         Section("Show") {
             Toggle("What plays, beside the notch", isOn: $settings.showsBesideNotch)
             Toggle("Each new song for a moment", isOn: $settings.announcesTracks)
@@ -145,10 +145,10 @@ public struct SourceOptions: View {
         } else {
             Section {
                 Toggle("Use \(source.name)", isOn: Set.contains(source, in: $settings.sources))
-                    .onChange(of: settings.sources) { Task { await droplet.refresh() } }
+                    .onChange(of: settings.sources) { Task { await droplet.refresh(isWatched: true) } }
                 if settings.sources.contains(source) { ConnectionStatus(droplet: droplet, source: source) }
             }
-            .task { await droplet.watch() }
+            .task { await droplet.watch(isWatched: true) }
             if settings.sources.contains(source), droplet.access[source] == .granted {
                 Section("Now") { NowPlayingRow(track: droplet.tracks[source]?.first) }
             }
@@ -183,9 +183,9 @@ public struct SiteOptions: View {
         let browsers = MusicDroplet.available.filter(\.isBrowser)
         Section {
             Toggle("Use \(site.name)", isOn: Set.isMissing(site, from: $settings.skippedSites))
-                .onChange(of: settings.skippedSites) { Task { await droplet.refresh() } }
+                .onChange(of: settings.skippedSites) { Task { await droplet.refresh(isWatched: true) } }
         }
-        .task { await droplet.watch() }
+        .task { await droplet.watch(isWatched: true) }
         if browsers.isEmpty {
             Section { Footnote("This version cannot control other apps.") }
         } else if !settings.skippedSites.contains(site) {

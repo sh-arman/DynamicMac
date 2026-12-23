@@ -68,7 +68,7 @@ Record a result for each step. Nothing below is proved by CI.
 **Droplets and system**
 
 1. Connect Calendar, Mail and Now Playing. Each asks once and works after you allow it.
-2. Play a YouTube video in Chrome, then in Safari. The title shows. After allowing JavaScript from Apple Events, pause, skip and seek work.
+2. Play a YouTube video in Chrome, then in Safari, first with Allow JavaScript from Apple Events off. The title shows within a few seconds, and a click on the card opens that tab. Play another video: the card follows. Pause it in the browser: the card leaves the island. Open several YouTube tabs and repeat. With the setting on, pause, skip and seek work, and a video paused from the island stays there for 2 minutes.
 3. Create an event with a Zoom or Meet link that starts in 6 minutes. A reminder with Join appears.
 4. Drag an app from Finder to the island. It joins Apps and opens with a click.
 5. Turn on Open at login, log out and in again.

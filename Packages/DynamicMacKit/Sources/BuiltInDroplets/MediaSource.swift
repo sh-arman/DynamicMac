@@ -71,11 +71,13 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
 }
 
 @MainActor extension MediaSource {
-    /// What is open, and what plays first.
-    func tracks(on sites: [MediaSite], last: [Track]) async -> [Track] {
+    /// What is open, and what plays first. A silent browser is asked for its tabs only when `isWatched`, because
+    /// that is the most work this module does.
+    func tracks(on sites: [MediaSite], last: [Track], isWatched: Bool) async -> [Track] {
         guard isBrowser else { return await playerTrack().map { [$0] } ?? [] }
-        return Self.sorted(
-            await browserTracks(on: sites), last: last, hasSound: SoundOutput.isActive(in: soundProcesses))
+        let hasSound = SoundOutput.isActive(in: soundProcesses)
+        if hasSound == false, !isWatched { return [] }
+        return Self.sorted(await browserTracks(on: sites), last: last, hasSound: hasSound ?? false)
     }
 
     /// A page that only shows its title does not say whether it plays. Then the sound of the browser tells that

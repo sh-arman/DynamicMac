@@ -21,7 +21,7 @@ A module imports only modules below it.
 | `DesignSystem` | Tokens, appearance settings, surfaces, shared controls |
 | `CoreKit` | Logging, the user-facing error contract, the settings store |
 
-A Droplet is either a page with its own tab or a widget on the Home tab. It does no work before `start` or after `stop`. To add one, conform to `Droplet` and register it in `AppContainer`.
+A Droplet is a page with its own tab, a card on the Home tab, or a round button at the top of the island. It does no work before `start` or after `stop`. A card without `hasContent` leaves Home until it has something to show, as the player does while nothing plays. To add one, conform to `Droplet` and register it in `AppContainer`.
 
 ## Rules
 
@@ -81,6 +81,8 @@ Scripts for other apps run in `ScriptRunner`, one after another on a queue of th
 - macOS 27.3 has its own Live Activities in the menu bar. The app's window can sit beside them but cannot join them.
 - There is no public API for Now Playing across apps, the system volume display or the lock screen. Music, Spotify, Safari, Chrome and Mail are reached through their own scripting interfaces, with fixed scripts in `BuiltInDroplets`.
 - YouTube's buttons are found by their class names, which YouTube can change. Play, pause and seek use standard web APIs.
+- Without the browser's JavaScript setting only the titles of YouTube tabs are known. `SoundOutput` asks Core Audio whether the browser puts out sound, and the tab is then a judgement: the one just opened, or the one that played before. A muted video does not count as playing. Safari's sound comes from a WebKit process that other apps use too.
+- The System card uses public Mach calls. There is no public API for the graphics processor or temperatures, so the card does not show them.
 - App Store: Apple rarely approves the `temporary-exception.apple-events` entitlement those interfaces need. `Automation.permittedApps` reads the entitlement at runtime, so a build without it hides now playing and mail, and everything else works.
 - WeatherKit needs a paid developer account, which would stop anyone from building the app from source, so there is no weather Droplet.
 - macOS does not announce new screenshots, so the user picks the folder to watch.

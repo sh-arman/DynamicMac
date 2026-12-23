@@ -336,7 +336,7 @@ struct AppShellTests {
     }
 
     @Test func soundOfUnknownAppsIsSilence() {
-        #expect(!SoundOutput.isActive(in: ["test.app.that.does.not.exist"]))
+        #expect(SoundOutput.isActive(in: ["test.app.that.does.not.exist"]) != true)
     }
 
     @Test func everyAppearanceChoiceIsRememberedAndCanBeReset() {

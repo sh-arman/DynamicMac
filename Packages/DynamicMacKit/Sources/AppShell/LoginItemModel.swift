@@ -1,4 +1,5 @@
 import CoreKit
+import Foundation
 import Observation
 import PlatformKit
 
@@ -24,7 +25,8 @@ public final class LoginItemModel {
             try service.setEnabled(isEnabled)
             didFail = false
         } catch {
-            Log.platform.error("Login item change failed: \(error.localizedDescription)")
+            let error = error as NSError
+            Log.platform.error("Login item change failed: \(error.domain, privacy: .public) \(error.code)")
             didFail = true
         }
         refresh()

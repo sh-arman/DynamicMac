@@ -124,3 +124,21 @@ Built on 23 December 2026, version 0.3.0 (5).
 **Seen by a person:** nothing yet. **Untested:** a floating island at the left and right edge of a real display, VoiceOver actions.
 
 **Not in this milestone:** options for the Timer, Tray, Battery and Stay Awake cards. New modules arrive with their milestones.
+
+## New look and milestone 4: result
+
+Built on 23 December 2026, version 0.3.0 (9). The look came first, after the owner's picture of the wanted Home tab.
+
+**New look:** a wide dark panel, tabs in a capsule, round buttons, and three even columns of cards. New System card with processor and memory. New cards for calendar, timer, battery, player, mail and apps. The content grows together with the island. The Balanced layout now also applies to everyone who has not arranged the island. New app icon.
+
+**Player:** shows only what plays. A click opens the player or the tab. Found by the owner: without the browser's JavaScript setting the first YouTube tab was shown for good, playing or not.
+
+**Milestone 4:** Dock icon on and off with a Dock menu, menus in the menu bar, options for File Tray, Timer, Battery and files, and the pages Storage and Privacy.
+
+**Also fixed:** a preview of the island stayed open when the pointer had been on it.
+
+**Run:** the package tests and a release build on the MacBook Pro. The UI walk on a cloud Mac at `9578386`, with pictures of every page.
+
+**Seen by a person:** see the thread of the project. **Untested:** YouTube with real videos after the fix, smoothness on the real notch, the Dock switch on the owner's Mac.
+
+**Limits:** weather needs internet access or a paid Apple account and is not in the app. A muted video does not count as playing.

@@ -108,7 +108,8 @@ public final class MusicDroplet: Droplet {
         await refresh()
     }
 
-    func refresh() async {
+    /// - Parameter isWatched: Whether the user looks at the settings, which also show what is paused.
+    func refresh(isWatched: Bool = false) async {
         guard task != nil, !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
@@ -122,7 +123,8 @@ public final class MusicDroplet: Droplet {
             let answer = await Automation.access(to: source.bundleID, asking: false)
             if access[source] != answer { access[source] = answer }
             guard answer == .granted, settings.sources.contains(source) else { continue }
-            tracks[source] = await source.tracks(on: sites, last: self.tracks[source] ?? [])
+            tracks[source] = await source.tracks(
+                on: sites, last: self.tracks[source] ?? [], isWatched: isWatched || source == self.source)
         }
         // It may have been turned off while an app was thinking.
         guard task != nil else { return }
@@ -159,12 +161,12 @@ public final class MusicDroplet: Droplet {
 
     /// Keeps an open widget current. A new track would change the layout while the island opens, so the first look
     /// waits. A silent player is asked less often.
-    func watch() async {
+    func watch(isWatched: Bool = false) async {
         watchers += 1
         defer { watchers -= 1 }
         try? await Task.sleep(for: .milliseconds(600))
         while !Task.isCancelled {
-            await refresh()
+            await refresh(isWatched: isWatched)
             try? await Task.sleep(for: .seconds(track?.isPlaying == true ? 2 : 5))
         }
     }
