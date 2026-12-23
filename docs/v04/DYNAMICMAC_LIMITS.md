@@ -1,0 +1,24 @@
+# DynamicMac: what it cannot do, and why
+
+23 December 2026. Each line is a limit of macOS, of a provider, or of this version. The app says the same where the feature is.
+
+| Area | Limit | Why |
+| --- | --- | --- |
+| Media | No list of everything that plays | macOS has no public way to read it. Only Music, Spotify and YouTube pages in Chrome and Safari are asked |
+| Chrome | Three steps by hand before picture and controls work | Chrome lets no app install an extension. In the Chrome Web Store it would be one click |
+| Safari | A setting in its Developer menu before the controls work | An extension needs a paid Apple developer account |
+| YouTube | "Previous" starts a single video over | A single video has no previous one |
+| Spotify | No cover | Spotify offers it only online, and the app goes online only for mail and calendars |
+| Gmail | Search covers the newest messages, not the whole mailbox | The smallest permission, without the text of messages, does not allow a search at Google |
+| Gmail | Google shows a warning page at sign-in, and only test users can sign in at first | The app is not verified by Google |
+| Outlook | Nobody can sign in yet | The app has no registration with Microsoft. The code is there and tested against made-up answers only |
+| Apple Mail | Read only while Mail is open, the 25 newest messages | The scripts of Mail are the only public way, and a longer list takes too long |
+| Apple Mail | "Important" means flagged | Mail has no other mark |
+| Google and Outlook calendars | Events are shown, not changed | Changing them needs a wider permission. Add the account to macOS to change its events here |
+| Google and Outlook calendars | Only the main calendar, without guests and descriptions | The least that is needed is asked for |
+| Calendar on this Mac | Guests are shown, not invited, and events with guests are changed in the Calendar app | EventKit cannot add guests, and a change would write to them |
+| Repeats | Rules with several days, or a number of times, are kept but not offered | They are made in the Calendar app |
+| System monitor | No graphics load, no temperature in degrees | No public way to read them. macOS tells only a heat level |
+| System monitor | Helper processes, such as browser tabs, are not in the list of apps | The sandbox hides them |
+| Cleaner | Only folders you allow, only to the Trash | On purpose |
+| Heat | See the performance audit. No claim is made beyond what was measured there | |

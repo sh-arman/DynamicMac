@@ -9,9 +9,9 @@ A module imports only modules below it.
 | Module | Responsibility |
 | --- | --- |
 | `App` | Entry point only |
-| `AppShell` | Composition root, menu, settings, welcome screen, shortcuts, main window, command search |
+| `AppShell` | Composition root, menu, shortcuts, and the one window with every page: features, settings, welcome screen, command search |
 | `CaptureKit` | Text recognition, screenshot folder, copying text from the screen |
-| `ClipboardKit` | Watching, privacy filter, history window, clipboard tab |
+| `ClipboardKit` | Watching, privacy filter, history page, clipboard tab |
 | `TrayKit` | Drag in and out, previews, tray tab |
 | `NotesKit` | Notes in the tab and the window, Markdown, saving as the user types |
 | `CalculatorKit` | Formula parser, calculator in the tab and the window |
@@ -63,6 +63,12 @@ GRDB 7 on SQLite, in the sandbox container at `Application Support/DynamicMac`, 
 4. `ClipStore` saves it, or moves the clip with the same hash to the top.
 5. The service reloads what the island shows and raises `revision`. Views load again from the store.
 6. After the app writes to the pasteboard itself, it remembers the change count, so it never records its own copy.
+
+## The main window
+
+- **There is only one.** `WindowPresenter` owns it. `Navigation` holds the `Route`: a place, a settings page or the welcome screen. A feature that wants to be seen calls `AppContainer.openMain` or `openSettings`, and never makes a window. Only macOS adds its own: permission questions, open panels and the sign-in page.
+- **A page does no work that nobody sees.** Closing the window drops its content. While it is in the Dock or fully covered, everything started with `whileVisible` stops. Use that instead of `task` for anything that looks again and again.
+- **Low-power mode** reaches every feature through `Droplet.setSaving`, and every surface through `Look`.
 
 ## The island window
 

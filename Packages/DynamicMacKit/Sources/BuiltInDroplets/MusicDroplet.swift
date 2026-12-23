@@ -591,11 +591,15 @@ private struct MusicWidget: View {
                 .help("Sets up pause and skip for \(source.name)")
             if !droplet.isInView { Button("Show in \(source.name)", action: droplet.show) }
         }
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: Spacing.snug) { buttons }
-            VStack(alignment: .leading, spacing: Spacing.snug) { buttons }
+        return VStack(alignment: .leading, spacing: Spacing.snug) {
+            Text("\(source.name) tells only the title so far.").font(.caption).foregroundStyle(.secondary)
+                .lineLimit(1)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.snug) { buttons }
+                VStack(alignment: .leading, spacing: Spacing.snug) { buttons }
+            }
+            .quietButton()
         }
-        .quietButton()
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
