@@ -379,6 +379,6 @@ struct AppShellTests {
         #expect(MotionLevel.full.reduced(true) == .subtle)
         #expect(MotionLevel.off.reduced(true) == .off)
         #expect(MotionLevel.full.reduced(false) == .full)
-        #expect(MotionLevel.off.island == nil)
+        #expect(MotionLevel.off.island(opens: true) == nil)
     }
 }

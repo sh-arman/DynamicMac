@@ -17,10 +17,10 @@ nonisolated struct IslandShape: InsettableShape {
     func path(in rect: CGRect) -> Path {
         let rect = rect.insetBy(dx: inset, dy: inset)
         // A spring can overshoot, and a negative radius would tear the shape.
-        let flare = min(max(flare, 0), rect.width / 2)
+        let flare = min(max(flare, 0), rect.width / 2, rect.height)
         let (left, right) = (rect.minX + flare, rect.maxX - flare)
         // Corners like the ones of the Mac's own windows start a little earlier than a circle.
-        let limit = min((right - left) / 2, rect.height / 2)
+        let limit = min((right - left) / 2, flare > 0 ? rect.height - flare : rect.height / 2)
         let top = flare > 0 ? 0 : min(max(topRadius, 0) * 1.25, limit)
         let bottom = min(max(bottomRadius, 0) * 1.25, limit)
         let pull = 0.36

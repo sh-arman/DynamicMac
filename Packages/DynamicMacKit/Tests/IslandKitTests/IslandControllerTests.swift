@@ -37,7 +37,7 @@ struct IslandControllerTests {
         let defaults = try #require(UserDefaults(suiteName: "IslandControllerTests.\(UUID().uuidString)"))
         let controller = IslandController(
             layout: IslandLayout(display: Self.display(), prefersPill: false),
-            registry: DropletRegistry([FakeDroplet()], defaults: defaults),
+            registry: DropletRegistry(droplets, defaults: defaults),
             settings: IslandSettings(defaults: defaults),
             appearance: AppearanceSettings(defaults: defaults), notices: notices, timing: timing, openSettings: {},
             drop: { _ in true })
@@ -246,7 +246,7 @@ struct IslandControllerTests {
             id: 9, key: "test", name: "Test", frame: screen.frame, menuBarHeight: 24, notch: nil)
         let layout = IslandLayout(display: display, prefersPill: false)
         let controller = IslandController(
-            layout: layout, registry: DropletRegistry([FakeDroplet()], defaults: defaults),
+            layout: layout, registry: DropletRegistry(droplets, defaults: defaults),
             settings: IslandSettings(defaults: defaults), appearance: appearance, notices: notices, openSettings: {},
             drop: { _ in true })
         controller.show()

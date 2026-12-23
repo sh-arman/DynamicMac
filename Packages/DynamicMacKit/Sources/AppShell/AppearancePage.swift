@@ -227,7 +227,7 @@ private struct AppearancePreview: View {
         .frame(height: 156)
         .rounded(Radius.card)
         .environment(\.look, look)
-        .animation(look.motion.island, value: appearance.values)
+        .animation(look.motion.island(opens: true), value: appearance.values)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Preview of a window and the island")
     }

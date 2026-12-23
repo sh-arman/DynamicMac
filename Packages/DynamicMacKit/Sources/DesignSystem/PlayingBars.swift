@@ -35,7 +35,7 @@ public struct PlayingBars: NSViewRepresentable {
         @available(*, unavailable)
         required init?(coder: NSCoder) { fatalError("Not used") }
 
-        override func layout() {
+        public override func layout() {
             super.layout()
             CATransaction.begin()
             CATransaction.setDisableActions(true)
@@ -51,7 +51,7 @@ public struct PlayingBars: NSViewRepresentable {
         }
 
         /// Layers lose their animations when they leave a window.
-        override func viewDidMoveToWindow() {
+        public override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             animate()
         }
