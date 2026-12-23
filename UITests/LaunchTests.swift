@@ -51,7 +51,7 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(app.buttons["Add Battery"].waitForExistence(timeout: 3))
 
         // A click elsewhere closes the island, but not while it is pinned.
-        let elsewhere = app.buttons["Close"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 26))
+        let elsewhere = app.buttons["Close"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 20))
         app.buttons["Keep Open"].click()
         elsewhere.click()
         Thread.sleep(forTimeInterval: 1)
@@ -173,6 +173,8 @@ final class LaunchTests: XCTestCase {
     }
 
     @MainActor private func choose(_ item: String, in app: XCUIApplication) {
+        // On a small display the open island covers the menu bar icon, also while settings show a preview of it.
+        XCTAssertTrue(app.buttons["Keep Open"].waitForNonExistence(timeout: 6))
         let statusItem = app.statusItems.firstMatch
         XCTAssertTrue(statusItem.waitForExistence(timeout: 10))
         statusItem.click()
