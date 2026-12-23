@@ -79,6 +79,8 @@ public protocol Droplet: AnyObject {
     var status: CompactStatus? { get }
     /// A number on the tab.
     var badge: Int? { get }
+    /// Whether its card has something to show now. Without that it leaves the Home tab until it has.
+    var hasContent: Bool { get }
     func start()
     func stop()
     /// Told when the display goes to sleep and wakes up. Checks that nobody can see should pause.
@@ -89,6 +91,7 @@ public protocol Droplet: AnyObject {
 extension Droplet {
     public var status: CompactStatus? { nil }
     public var badge: Int? { nil }
+    public var hasContent: Bool { true }
     public func setAwake(_ isAwake: Bool) {}
 }
 

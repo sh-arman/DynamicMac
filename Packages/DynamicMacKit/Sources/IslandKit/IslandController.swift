@@ -3,7 +3,6 @@ import DesignSystem
 import DropletKit
 import Observation
 import SwiftUI
-import os
 
 /// Runs the island on one display. Every change goes through `change`, which animates at most once.
 @Observable
@@ -72,16 +71,6 @@ final class IslandController {
     }
 
     func show() {
-        // swift-format-ignore
-        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { event in
-            MainActor.assumeIsolated {
-                let hit = event.window?.contentView?.hitTest(event.locationInWindow)
-                let text =
-                    "type \(event.type.rawValue) window \(type(of: event.window)) at \(NSEvent.mouseLocation) in \(event.locationInWindow) hit \(type(of: hit)) state \(self.machine.state) size \(self.visibleSize) active \(NSApp.isActive) key \(self.panel.isKeyWindow)"
-                Logger(subsystem: "DIAG", category: "x").notice("\(text, privacy: .public)")
-            }
-            return event
-        }
         host.show(IslandView(controller: self))
         host.onPointerMoved = { [weak self] in self?.checkPointer() }
         host.onSwipe = { [weak self] in self?.swiped($0) }
@@ -155,6 +144,8 @@ final class IslandController {
     func select(_ page: String?) { change { $0.page = page } }
     func togglePin() { send(.pinToggled) }
     func close() { send(.closed) }
+    /// Lets it close as soon as the pointer is elsewhere.
+    func release() { send(.released) }
 
     /// Down opens, up folds, and sideways goes to the next tab or activity.
     func swiped(_ direction: SwipeDirection) {
@@ -266,15 +257,12 @@ final class IslandController {
         if registry.pages.contains(where: { $0.info.id == content.page }) { return notice + IslandLayout.pageHeight }
         if content.isEditing { return notice + IslandLayout.editorHeight }
         let rows = WidgetGrid.rows(
-            WidgetGrid.places(registry.widgets.map { registry.card(for: $0, rows: layout.metrics.rows) }))
+            WidgetGrid.places(registry.cards.map { registry.card(for: $0, rows: layout.metrics.rows) }))
         return notice + Spacing.medium
             + WidgetGrid.height(rows: min(max(rows, 2), layout.metrics.rows), spacing: settings.cardSpacing)
     }
 
     private func change(_ edit: (inout Content) -> Void = { _ in }) {
-        defer {
-            Logger(subsystem: "DIAG", category: "x").notice("now \(String(describing: self.machine), privacy: .public)")
-        }
         let old = Content(machine: machine, page: page, isEditing: isEditing)
         var next = old
         edit(&next)
@@ -337,6 +325,7 @@ final class IslandController {
             _ = registry.enabledIDs
             _ = registry.columns
             _ = registry.order
+            _ = registry.cards.count
             _ = notices.current
         } onChange: { [weak self] in
             Task { @MainActor in

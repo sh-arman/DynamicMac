@@ -47,6 +47,8 @@ public final class DropletRegistry {
 
     public var pages: [any Droplet] { enabled(.page) }
     public var widgets: [any Droplet] { enabled(.widget) }
+    /// The widgets that have something to show now.
+    public var cards: [any Droplet] { widgets.filter(\.hasContent) }
     public var buttons: [any Droplet] { enabled(.button) }
     public var unused: [any Droplet] { ordered.filter { !enabledIDs.contains($0.info.id) } }
 

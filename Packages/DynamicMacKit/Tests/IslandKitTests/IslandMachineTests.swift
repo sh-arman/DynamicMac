@@ -44,6 +44,15 @@ struct IslandMachineTests {
         #expect(machine.state == .collapsing)
     }
 
+    @Test func openedToShowSomethingClosesOnceThePointerIsElsewhere() {
+        var preview = machine(after: .opened, .settled, .pointerEntered(opens: true), .released)
+        #expect(preview.isOpen)
+        #expect(preview.wait == nil)
+        preview.handle(.pointerLeft)
+        #expect(preview.wait == .toClose)
+        #expect(machine(after: .opened, .settled, .pinToggled, .released).wait == nil)
+    }
+
     @Test func pinnedStaysAfterAClickElsewhere() {
         var machine = machine(after: .opened, .settled, .pinToggled, .clickedElsewhere)
         #expect(machine.state == .pinned)

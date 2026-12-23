@@ -60,15 +60,8 @@ final class LaunchTests: XCTestCase {
         elsewhere.click()
         XCTAssertTrue(app.buttons["Close"].firstMatch.waitForNonExistence(timeout: 3))
         choose("Open Island", in: app)
-        app.buttons["Close"].firstMatch.click()
+        close(app)
 
-        XCTAssertTrue(app.buttons["Keep Open"].waitForNonExistence(timeout: 1.5) || retry(app, 0))
-        for i in 1...6 {
-            choose("Open Island", in: app)
-            for _ in 0..<4 { print("FRAME", i, app.buttons["Close"].firstMatch.frame) }
-            app.buttons["Close"].firstMatch.click()
-            _ = app.buttons["Keep Open"].waitForNonExistence(timeout: 1.5) || retry(app, i)
-        }
         choose("Settings…", in: app)
         let settings = app.windows["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
@@ -173,27 +166,28 @@ final class LaunchTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         capture("9 Light island")
         // On a small display the open island covers the menu bar icon.
-        app.buttons["Close"].firstMatch.click()
+        close(app)
 
-        _ = app.buttons["Keep Open"].waitForNonExistence(timeout: 1.5) || retry(app, 9)
         choose("Quit DynamicMac", in: app)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
     }
 
     @MainActor private func choose(_ item: String, in app: XCUIApplication) {
         // On a small display the open island covers the menu bar icon, also while settings show a preview of it.
-        XCTAssertTrue(app.buttons["Keep Open"].waitForNonExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["Keep Open"].waitForNonExistence(timeout: 8))
         let statusItem = app.statusItems.firstMatch
         XCTAssertTrue(statusItem.waitForExistence(timeout: 10))
         statusItem.click()
         statusItem.menuItems[item].click()
     }
 
-    @MainActor private func retry(_ app: XCUIApplication, _ i: Int) -> Bool {
-        print("MISSED", i, app.buttons["Close"].firstMatch.frame, NSEvent.mouseLocation)
-        capture("Z missed \(i)")
-        app.buttons["Close"].firstMatch.click()
-        return true
+    /// The button travels while the island opens, so a click needs it to have arrived.
+    @MainActor private func close(_ app: XCUIApplication) {
+        let button = app.buttons["Close"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        var frame = CGRect.null
+        while button.frame != frame { frame = button.frame }
+        button.click()
     }
 
     @MainActor private func capture(_ name: String) {

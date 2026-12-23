@@ -308,6 +308,37 @@ struct AppShellTests {
         #expect(MediaSource.pageTrack(reply: "none", pageTitle: "Clip - YouTube", tab: tab) == nil)
     }
 
+    @Test func onlyWhatPlaysCountsWhenTheBrowserShowsNoMoreThanTitles() {
+        func tab(_ title: String, inFront: Bool = false) -> MediaSource.Track {
+            MediaSource.Track(
+                title: title, artist: "", duration: 0, position: 0, isPlaying: false, isControllable: false,
+                isInFront: inFront)
+        }
+        func playing(_ tabs: [MediaSource.Track], _ last: [MediaSource.Track], sound: Bool = true) -> [String] {
+            MediaSource.sorted(tabs, last: last, hasSound: sound).filter(\.isPlaying).map(\.title)
+        }
+        #expect(playing([tab("Old"), tab("New", inFront: true)], [], sound: false) == [])
+        #expect(playing([tab("Old"), tab("New", inFront: true)], []) == ["New"])
+        // Looking at another tab changes nothing, but opening another video does.
+        let before = MediaSource.sorted([tab("Old", inFront: true), tab("Other")], last: [], hasSound: true)
+        #expect(playing([tab("Old"), tab("Other", inFront: true)], before) == ["Old"])
+        #expect(playing([tab("Old"), tab("Next", inFront: true)], before) == ["Next"])
+        // A page that answers knows better than the sound.
+        let page = MediaSource.Track(title: "Page", artist: "", duration: 9, position: 1, isPlaying: true)
+        #expect(playing([tab("Old", inFront: true), page], []) == ["Page"])
+    }
+
+    @Test func theCardLeavesHomeWhileNothingPlays() {
+        let music = MusicDroplet(defaults: defaults)
+        #expect(!music.hasContent)
+        music.settings.keepsCard = true
+        #expect(music.hasContent)
+    }
+
+    @Test func soundOfUnknownAppsIsSilence() {
+        #expect(!SoundOutput.isActive(in: ["test.app.that.does.not.exist"]))
+    }
+
     @Test func everyAppearanceChoiceIsRememberedAndCanBeReset() {
         let settings = AppearanceSettings(defaults: defaults)
         settings.theme = .custom

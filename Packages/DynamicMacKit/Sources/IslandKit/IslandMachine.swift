@@ -23,6 +23,8 @@ nonisolated struct IslandMachine: Equatable, Sendable {
         case pointerLeft
         /// A click on the island, a shortcut or a command.
         case opened
+        /// It was opened only to show something, and that is done.
+        case released
         /// Escape, the close button or a command.
         case closed
         case clickedElsewhere
@@ -79,6 +81,8 @@ nonisolated struct IslandMachine: Equatable, Sendable {
         case .opened:
             isHeld = true
             if !isOpen { state = .expanding }
+        case .released:
+            if !isPinned { isHeld = false }
         case .closed:
             guard isOpen else { return }
             isArmed = !isPointerInside

@@ -7,7 +7,12 @@ public nonisolated enum MediaSite: String, CaseIterable, Codable, Identifiable, 
     public var id: String { rawValue }
     var name: String { self == .youTube ? "YouTube" : "YouTube Music" }
     /// How the address of a page with a player starts.
-    var address: String { self == .youTube ? "https://www.youtube.com/watch" : "https://music.youtube.com/" }
+    var addresses: [String] {
+        switch self {
+        case .youTube: ["watch", "shorts/", "live/"].map { "https://www.youtube.com/\($0)" }
+        case .youTubeMusic: ["https://music.youtube.com/"]
+        }
+    }
 }
 
 /// An app that plays music or video.
@@ -36,6 +41,9 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
 
     var isBrowser: Bool { self == .safari || self == .chrome }
 
+    /// The processes that play the sound of a browser. Safari leaves that to WebKit, which other apps use too.
+    private var soundProcesses: [String] { self == .chrome ? ["com.google.Chrome"] : ["com.apple.WebKit.GPU"] }
+
     struct Track: Equatable {
         var title: String
         var artist: String
@@ -47,6 +55,8 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         var site: MediaSite?
         /// `false` when the browser shows only the title of the page.
         var isControllable = true
+        /// Whether the user sees this tab in its window.
+        var isInFront = false
     }
 
     struct Tab: Equatable {
@@ -61,8 +71,47 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
 }
 
 @MainActor extension MediaSource {
-    func track(on sites: [MediaSite]) async -> Track? {
-        isBrowser ? await browserTrack(on: sites) : await playerTrack()
+    /// What is open, and what plays first.
+    func tracks(on sites: [MediaSite], last: [Track]) async -> [Track] {
+        guard isBrowser else { return await playerTrack().map { [$0] } ?? [] }
+        return Self.sorted(
+            await browserTracks(on: sites), last: last, hasSound: SoundOutput.isActive(in: soundProcesses))
+    }
+
+    /// A page that only shows its title does not say whether it plays. Then the sound of the browser tells that
+    /// something plays, and it is most likely the page the user just opened, or else the one that played before.
+    static func sorted(_ tracks: [Track], last: [Track], hasSound: Bool) -> [Track] {
+        var tracks = tracks
+        if hasSound, !tracks.contains(where: \.isPlaying) {
+            let silent = tracks.indices.filter { !tracks[$0].isControllable }
+            let known = Set(last.map(\.title))
+            let before = last.first { $0.isPlaying && !$0.isControllable }?.title
+            let playing =
+                silent.first { tracks[$0].isInFront && !known.contains(tracks[$0].title) }
+                ?? silent.first { tracks[$0].title == before } ?? silent.first { tracks[$0].isInFront } ?? silent.first
+            if let playing { tracks[playing].isPlaying = true }
+        }
+        return tracks.filter(\.isPlaying) + tracks.filter { !$0.isPlaying && $0.isControllable }
+            + tracks.filter { !$0.isPlaying && !$0.isControllable }
+    }
+
+    /// Brings what plays to the front. This works without the browser setting the controls need.
+    func show(_ track: Track) async {
+        guard let tab = track.tab else { return Automation.launch(bundleID) }
+        let select =
+            self == .chrome
+            ? "set active tab index of window \(tab.window) to \(tab.index)"
+            : "set current tab of window \(tab.window) to tab \(tab.index) of window \(tab.window)"
+        _ = await Automation.run(
+            """
+            try
+                if (URL of tab \(tab.index) of window \(tab.window)) contains ".youtube.com/" then
+                    \(select)
+                    set index of window \(tab.window) to 1
+                end if
+            end try
+            activate
+            """, in: bundleID)
     }
 
     func send(_ command: Command, to track: Track) async {
@@ -115,9 +164,10 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
 
     /// Reads the addresses of the open tabs and looks inside YouTube pages only. Private Chrome windows are skipped.
     /// Safari does not say which windows are private.
-    private func browserTrack(on sites: [MediaSite]) async -> Track? {
-        guard !sites.isEmpty else { return nil }
-        let isWanted = sites.map { "tabAddress starts with \"\($0.address)\"" }.joined(separator: " or ")
+    private func browserTracks(on sites: [MediaSite]) async -> [Track] {
+        guard !sites.isEmpty else { return [] }
+        let isWanted = sites.flatMap(\.addresses).map { "tabAddress starts with \"\($0)\"" }.joined(separator: " or ")
+        let front = self == .chrome ? "active tab index of window w" : "index of current tab of window w"
         let title = self == .chrome ? "title" : "name"
         let isPrivate = self == .chrome ? "mode of window w is \"incognito\"" : "false"
         let result = await Automation.run(
@@ -127,6 +177,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
                 try
                     if not (\(isPrivate)) then
                         set tabAddresses to URL of tabs of window w
+                        set frontTab to \(front)
                         repeat with t from 1 to count tabAddresses
                             set tabAddress to (item t of tabAddresses) as text
                             if \(isWanted) then
@@ -135,7 +186,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
                                     set pageReply to \(scriptCall(Self.readScript, window: "w", tab: "t"))
                                 end try
                                 set end of foundTabs to {w, t, \(title) of tab t of window w, pageReply, ¬
-                                    tabAddress starts with "\(MediaSite.youTubeMusic.address)"}
+                                    tabAddress starts with "https://music.youtube.com/", t is frontTab}
                             end if
                         end repeat
                     end if
@@ -143,16 +194,16 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
             end repeat
             return foundTabs
             """, in: bundleID)
-        let tracks = result?.items.compactMap(Self.browserTrack) ?? []
-        return tracks.first(where: \.isPlaying) ?? tracks.first(where: \.isControllable) ?? tracks.first
+        return result?.items.compactMap(Self.browserTrack) ?? []
     }
 
     private static func browserTrack(_ row: ScriptValue) -> Track? {
         let values = row.items
-        guard values.count == 5 else { return nil }
+        guard values.count == 6 else { return nil }
         let tab = Tab(window: values[0].intValue, index: values[1].intValue)
         var track = pageTrack(reply: values[3].stringValue ?? "", pageTitle: values[2].stringValue ?? "", tab: tab)
         track?.site = values[4].booleanValue ? .youTubeMusic : .youTube
+        track?.isInFront = values[5].booleanValue
         return track
     }
 

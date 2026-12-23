@@ -321,6 +321,8 @@ private struct Tab: View {
 }
 
 private struct HomePage: View {
+    @Environment(\.look) private var look
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let controller: IslandController
 
     private var registry: DropletRegistry { controller.registry }
@@ -328,9 +330,9 @@ private struct HomePage: View {
     var body: some View {
         if controller.isEditing {
             ScrollView { LayoutEditor(registry: registry) }.scrollIndicators(.never)
-        } else if registry.widgets.isEmpty {
+        } else if registry.cards.isEmpty {
             VStack(spacing: Spacing.small) {
-                Text("Home is empty").font(.headline)
+                Text(registry.widgets.isEmpty ? "Home is empty" : "Nothing is playing").font(.headline)
                 Button("Add Features") { controller.edit() }.quietButton()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -348,15 +350,18 @@ private struct HomePage: View {
 
     private var cards: some View {
         WidgetGrid(spacing: controller.settings.cardSpacing) {
-            ForEach(registry.widgets, id: \.info.id) { droplet in
+            ForEach(registry.cards, id: \.info.id) { droplet in
                 droplet.makeView()
                     .padding(Spacing.card)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .cardSurface(radius: Radius.widget)
                     .layoutValue(
                         key: WidgetGrid.Size.self,
-                        value: registry.card(for: droplet, rows: controller.layout.metrics.rows))
+                        value: registry.card(for: droplet, rows: controller.layout.metrics.rows)
+                    )
+                    .transition(.opacity)
             }
         }
+        .animation(look.motion.reduced(reduceMotion).quick, value: registry.cards.map(\.info.id))
     }
 }

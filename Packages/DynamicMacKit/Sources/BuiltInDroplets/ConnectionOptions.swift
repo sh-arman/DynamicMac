@@ -108,6 +108,7 @@ public struct MusicOptions: View {
         Section("Show") {
             Toggle("What plays, beside the notch", isOn: $settings.showsBesideNotch)
             Toggle("Each new song for a moment", isOn: $settings.announcesTracks)
+            Toggle("The card in the island, also while nothing plays", isOn: $settings.keepsCard)
             Toggle("Covers and video pictures", isOn: $settings.showsArtwork)
         }
     }
@@ -149,7 +150,7 @@ public struct SourceOptions: View {
             }
             .task { await droplet.watch() }
             if settings.sources.contains(source), droplet.access[source] == .granted {
-                Section("Now") { NowPlayingRow(track: droplet.tracks[source]) }
+                Section("Now") { NowPlayingRow(track: droplet.tracks[source]?.first) }
             }
             Section { Footnote(explanation) }
         }
@@ -161,9 +162,9 @@ public struct SourceOptions: View {
         case .spotify:
             "Title, artist, position and controls come from the Spotify app on this Mac. Covers are missing, because Spotify only offers them online and DynamicMac has no internet access."
         case .safari:
-            "DynamicMac checks the addresses of your tabs to find YouTube, and looks inside no other page. To pause, skip and seek, turn on Settings > Advanced > Show features for web developers in Safari, then Developer > Allow JavaScript from Apple Events. That setting lets every app you allow under Automation run scripts in your pages. Safari does not say which windows are private, so YouTube in a private window can show up too."
+            "DynamicMac checks the addresses of your tabs to find YouTube, and looks inside no other page. To pause, skip and seek, turn on Settings > Advanced > Show features for web developers in Safari, then Developer > Allow JavaScript from Apple Events. Without it, only the title is shown, and whether something plays is judged by the sound of the browser. With several videos open, that can be the wrong one. That setting lets every app you allow under Automation run scripts in your pages. Safari does not say which windows are private, so YouTube in a private window can show up too."
         case .chrome:
-            "DynamicMac checks the addresses of your tabs to find YouTube, and looks inside no other page. Incognito windows are skipped. To pause, skip and seek, turn on View > Developer > Allow JavaScript from Apple Events in Chrome. That setting lets every app you allow under Automation run scripts in your pages."
+            "DynamicMac checks the addresses of your tabs to find YouTube, and looks inside no other page. Incognito windows are skipped. To pause, skip and seek, turn on View > Developer > Allow JavaScript from Apple Events in Chrome. Without it, only the title is shown, and whether something plays is judged by the sound of the browser. With several videos open, that can be the wrong one. That setting lets every app you allow under Automation run scripts in your pages."
         }
     }
 }
@@ -192,7 +193,7 @@ public struct SiteOptions: View {
                 ForEach(browsers) { SourceRow(droplet: droplet, source: $0) }
             }
             Section("Now") {
-                NowPlayingRow(track: browsers.compactMap { droplet.tracks[$0] }.first { $0.site == site })
+                NowPlayingRow(track: browsers.flatMap { droplet.tracks[$0] ?? [] }.first { $0.site == site })
             }
         }
         Section {
@@ -209,7 +210,7 @@ private struct NowPlayingRow: View {
     var body: some View {
         if let track {
             LabeledContent {
-                Text(!track.isControllable ? "Title only" : track.isPlaying ? "Playing" : "Paused")
+                Text(track.isPlaying ? "Playing" : track.isControllable ? "Paused" : "Not playing")
             } label: {
                 Text(track.title).lineLimit(1)
                 if !track.artist.isEmpty { Text(track.artist).lineLimit(1) }

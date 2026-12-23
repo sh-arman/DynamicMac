@@ -11,6 +11,7 @@ public nonisolated struct MusicPreferences: Preferences {
     var sources = Set(MediaSource.allCases)
     var skippedSites: Set<MediaSite> = []
     var showsBesideNotch = true
+    var keepsCard = false
     var showsArtwork = true
     var announcesTracks = true
 
@@ -20,6 +21,7 @@ public nonisolated struct MusicPreferences: Preferences {
         case sources = "mediaSources"
         case skippedSites = "mediaSkippedSites"
         case showsBesideNotch = "mediaBesideNotch"
+        case keepsCard = "mediaKeepsCard"
         case showsArtwork = "mediaArtwork"
         case announcesTracks = "mediaAnnounces"
     }
@@ -35,12 +37,14 @@ public final class MusicDroplet: Droplet {
     private(set) var source: MediaSource?
     private(set) var track: MediaSource.Track?
     private(set) var artwork: NSImage?
-    /// What each source has open.
-    private(set) var tracks: [MediaSource: MediaSource.Track] = [:]
+    /// What each source has open, what plays first.
+    private(set) var tracks: [MediaSource: [MediaSource.Track]] = [:]
     private(set) var checkedAt: Date?
     private(set) var access: [MediaSource: Automation.Access] = [:]
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var isRefreshing = false
+    /// Paused from the island, so the button to go on stays for a while.
+    @ObservationIgnored private var keepsPausedUntil = Date.distantPast
     /// How many open widgets refresh this themselves.
     @ObservationIgnored private var watchers = 0
 
@@ -61,13 +65,17 @@ public final class MusicDroplet: Droplet {
             importance: 1)
     }
 
+    public var hasContent: Bool {
+        settings.keepsCard || track != nil || (!undecided.isEmpty && !access.values.contains(.granted))
+    }
+
     public func start() {
         guard task == nil, !Self.available.isEmpty else { return }
-        // Slow while closed. The open widget refreshes faster.
+        // The open widget refreshes itself, and faster.
         task = Task { [weak self] in
             while !Task.isCancelled {
-                if let self, watchers == 0, settings.showsBesideNotch { await refresh() }
-                try? await Task.sleep(for: .seconds(5))
+                if let self, watchers == 0 { await refresh() }
+                try? await Task.sleep(for: .seconds(4))
             }
         }
     }
@@ -105,7 +113,7 @@ public final class MusicDroplet: Droplet {
         isRefreshing = true
         defer { isRefreshing = false }
         let sites = MediaSite.allCases.filter { !settings.skippedSites.contains($0) }
-        var found: [(source: MediaSource, track: MediaSource.Track)] = []
+        var tracks: [MediaSource: [MediaSource.Track]] = [:]
         for source in Self.available {
             guard Automation.isRunning(source.bundleID) else {
                 if access[source] != .notRunning { access[source] = .notRunning }
@@ -113,22 +121,23 @@ public final class MusicDroplet: Droplet {
             }
             let answer = await Automation.access(to: source.bundleID, asking: false)
             if access[source] != answer { access[source] = answer }
-            guard answer == .granted, settings.sources.contains(source), let track = await source.track(on: sites)
-            else {
-                continue
-            }
-            found.append((source, track))
+            guard answer == .granted, settings.sources.contains(source) else { continue }
+            tracks[source] = await source.tracks(on: sites, last: self.tracks[source] ?? [])
         }
         // It may have been turned off while an app was thinking.
         guard task != nil else { return }
-        let tracks = Dictionary(uniqueKeysWithValues: found.map { ($0.source, $0.track) })
         if tracks != self.tracks { self.tracks = tracks }
         // What already played when the app started is not news.
         let isFirstLook = checkedAt == nil
         checkedAt = .now
-        // What plays wins, then what was shown before.
-        let current =
-            found.first(where: \.track.isPlaying) ?? found.first { $0.source == source } ?? found.first
+        let playing = Self.available.lazy.compactMap { source in
+            tracks[source]?.first.map { (source: source, track: $0) }
+        }.first(where: \.track.isPlaying)
+        // What is paused is of no interest, unless it was paused here.
+        let paused = source.flatMap { source in
+            tracks[source]?.first { $0.title == track?.title }.map { (source: source, track: $0) }
+        }
+        let current = playing ?? (keepsPausedUntil > .now ? paused : nil)
         let isNew = current?.track.title != track?.title || current?.source != source
         if source != current?.source { source = current?.source }
         if track != current?.track { track = current?.track }
@@ -162,11 +171,23 @@ public final class MusicDroplet: Droplet {
 
     func send(_ command: MediaSource.Command) {
         guard let source, let track else { return }
+        // The next song may take a moment to start.
+        if case .playPause = command, track.isPlaying {
+            keepsPausedUntil = .now.addingTimeInterval(120)
+        } else {
+            keepsPausedUntil = max(keepsPausedUntil, .now.addingTimeInterval(10))
+        }
         Task {
             await source.send(command, to: track)
             try? await Task.sleep(for: .milliseconds(250))
             await refresh()
         }
+    }
+
+    /// Opens the player, or the tab that plays.
+    func show() {
+        guard let source, let track else { return }
+        Task { await source.show(track) }
     }
 }
 
@@ -249,21 +270,34 @@ private struct MusicWidget: View {
 
     private func tall(_ track: MediaSource.Track, _ source: MediaSource) -> some View {
         VStack(spacing: Spacing.small) {
-            Cover(artwork: droplet.artwork, source: source).frame(maxWidth: .infinity)
-            title(track, source)
+            opener(source) {
+                VStack(spacing: Spacing.small) {
+                    Cover(artwork: droplet.artwork, source: source).frame(maxWidth: .infinity)
+                    title(track, source)
+                }
+            }
             if track.isControllable { controls(track) } else { hint(source) }
         }
     }
 
     private func wide(_ track: MediaSource.Track, _ source: MediaSource, cover: CGFloat) -> some View {
         HStack(spacing: Spacing.card) {
-            Cover(artwork: droplet.artwork, source: source).frame(width: cover, height: cover)
+            opener(source) {
+                Cover(artwork: droplet.artwork, source: source).frame(width: cover, height: cover)
+            }
             VStack(alignment: .leading, spacing: 0) {
-                title(track, source)
+                opener(source) { title(track, source) }
                 Spacer(minLength: 0)
                 if track.isControllable { controls(track) } else { hint(source) }
             }
         }
+    }
+
+    private func opener(_ source: MediaSource, @ViewBuilder label: () -> some View) -> some View {
+        Button(action: droplet.show) { label().contentShape(.rect) }
+            .buttonStyle(.plain)
+            .help("Show in \(source.name)")
+            .accessibilityHint("Shows it in \(source.name)")
     }
 
     private func title(_ track: MediaSource.Track, _ source: MediaSource) -> some View {
@@ -324,7 +358,11 @@ private struct MusicWidget: View {
     }
 
     private func hint(_ source: MediaSource) -> some View {
-        Text(source.javaScriptHint).font(.caption2).foregroundStyle(.secondary).lineLimit(3)
+        VStack(alignment: .leading, spacing: Spacing.snug) {
+            Button("Show in \(source.name)", action: droplet.show).quietButton()
+            Text(source.javaScriptHint).font(.caption2).foregroundStyle(.secondary).lineLimit(3)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private func controls(_ track: MediaSource.Track) -> some View {
@@ -437,8 +475,8 @@ extension MediaSource {
 
     var javaScriptHint: String {
         self == .chrome
-            ? "For controls, turn on View > Developer > Allow JavaScript from Apple Events in Chrome."
-            : "For controls, turn on Allow JavaScript from Apple Events in Safari's Developer settings."
+            ? "To pause and skip here, turn on View > Developer > Allow JavaScript from Apple Events in Chrome."
+            : "To pause and skip here, turn on Allow JavaScript from Apple Events in Safari's Developer settings."
     }
 }
 

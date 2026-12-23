@@ -153,16 +153,16 @@ public final class IslandManager: IslandPresenting {
         current?.open(page: id)
     }
 
-    /// Shows a change for a moment. The island stays if it was open already or if the pointer is on it.
+    /// Shows a change for a moment, or as long as the pointer is on it. The island stays if it was open already.
     public func preview() {
         guard let controller = current, !controller.machine.isOpen || previewTask != nil else { return }
         controller.open(page: nil)
         previewTask?.cancel()
         previewTask = Task { [weak self, weak controller] in
-            try? await Task.sleep(for: .seconds(2.5))
+            try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
             self?.previewTask = nil
-            if let controller, !controller.machine.isPointerInside, !controller.machine.isPinned { controller.close() }
+            controller?.release()
         }
     }
 
