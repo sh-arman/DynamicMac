@@ -67,34 +67,36 @@ struct TrayDragSource: NSViewRepresentable {
             let targets = service.targets(for: item)
             let menu = NSMenu()
             if item.url != nil {
-                menu.addItem(ActionItem("Quick Look") { [preview] in preview(item) })
-                menu.addItem(ActionItem("Open") { service.open(item) })
-                menu.addItem(ActionItem("Show in Finder") { service.reveal(targets) })
-                menu.addItem(ActionItem("Copy") { service.copy(targets) })
-                menu.addItem(ActionItem("AirDrop") { service.airDrop(targets) })
+                menu.addAction("Quick Look") { [preview] in preview(item) }
+                menu.addAction("Open") { service.open(item) }
+                menu.addAction("Show in Finder") { service.reveal(targets) }
+                menu.addAction("Copy") { service.copy(targets) }
+                menu.addAction("AirDrop") { service.airDrop(targets) }
                 menu.addItem(.separator())
             }
-            menu.addItem(
-                ActionItem(item.record.isPinned ? "Unpin" : "Pin") {
-                    Task { await service.setPinned(!item.record.isPinned, targets) }
-                })
-            menu.addItem(ActionItem("Remove from Tray") { Task { await service.remove(targets) } })
+            menu.addAction(item.record.isPinned ? "Unpin" : "Pin") {
+                Task { await service.setPinned(!item.record.isPinned, targets) }
+            }
+            menu.addAction("Remove from Tray") { Task { await service.remove(targets) } }
             return menu
         }
     }
 }
 
-private final class ActionItem: NSMenuItem {
+extension NSMenu {
+    fileprivate func addAction(_ title: String, run: @escaping () -> Void) {
+        let action = MenuAction(run)
+        let item = addItem(withTitle: title, action: #selector(MenuAction.fire), keyEquivalent: "")
+        item.target = action
+        // A menu item does not keep its target alive.
+        item.representedObject = action
+    }
+}
+
+private final class MenuAction: NSObject {
     private let run: () -> Void
 
-    init(_ title: String, run: @escaping () -> Void) {
-        self.run = run
-        super.init(title: title, action: #selector(perform), keyEquivalent: "")
-        target = self
-    }
+    init(_ run: @escaping () -> Void) { self.run = run }
 
-    @available(*, unavailable)
-    required init(coder: NSCoder) { fatalError("Not used") }
-
-    @objc private func perform() { run() }
+    @objc func fire() { run() }
 }

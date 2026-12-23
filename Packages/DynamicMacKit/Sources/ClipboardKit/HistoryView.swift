@@ -24,7 +24,6 @@ struct HistoryView: View {
         }
         .clipShape(.rect(cornerRadius: Radius.panel, style: .continuous))
         .floatingSurface(in: .rect(cornerRadius: Radius.panel, style: .continuous))
-        .shadow(color: .black.opacity(0.25), radius: 24, y: 10)
         .task(id: model.request) { await model.load() }
         .onChange(of: model.openCount, initial: true) { isSearching = true }
     }

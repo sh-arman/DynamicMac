@@ -31,13 +31,14 @@ private struct FloatingSurface<S: InsettableShape>: ViewModifier {
     func body(content: Content) -> some View {
         if reduceTransparency {
             content
-                .background(Color(nsColor: .windowBackgroundColor), in: shape)
+                .background { shape.fill(Color(nsColor: .windowBackgroundColor)).shadow(radius: 20, y: 8) }
                 .overlay { shape.strokeBorder(.separator) }
         } else if #available(macOS 26, *) {
             content.glassEffect(.regular, in: shape)
         } else {
             content
                 .background(.regularMaterial, in: shape)
+                .background { shape.fill(.black.opacity(0.1)).shadow(radius: 20, y: 8) }
                 .overlay { shape.strokeBorder(.white.opacity(0.15)) }
         }
     }

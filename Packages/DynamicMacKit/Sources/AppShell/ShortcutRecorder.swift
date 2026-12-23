@@ -28,6 +28,8 @@ struct ShortcutRecorder: View {
                 .disabled(model.shortcuts[command] == nil)
         }
         .onDisappear(perform: stop)
+        // A closed settings window keeps its views, so recording must also end with the window.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stop() }
     }
 
     private func record() {

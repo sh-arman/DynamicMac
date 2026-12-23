@@ -20,6 +20,12 @@ jobs:
       - run: sw_vers && xcodebuild -version && swift --version
       - name: Check formatting
         run: xcrun swift-format lint --strict --recursive App Packages/DynamicMacKit/Sources Packages/DynamicMacKit/Tests UITests
+      - name: Temporary per-module build
+        working-directory: Packages/DynamicMacKit
+        run: |
+          failed=0
+          for module in IslandKit ClipboardKit TrayKit CaptureKit BuiltInDroplets AppShell; do swift build --target $module || failed=1; done
+          exit $failed
       - name: Unit and integration tests
         run: swift test --package-path Packages/DynamicMacKit
       - name: Launch test

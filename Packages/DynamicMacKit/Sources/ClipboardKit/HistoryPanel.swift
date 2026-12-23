@@ -106,6 +106,10 @@ private final class KeyPanel: NSPanel {
     /// Clicking another window closes this one, like Spotlight.
     override func resignKey() {
         super.resignKey()
-        if attachedSheet == nil { orderOut(nil) }
+        // A popover of this window may be the one that took the keyboard.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !isKeyWindow, childWindows?.contains(where: \.isKeyWindow) != true else { return }
+            orderOut(nil)
+        }
     }
 }

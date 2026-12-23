@@ -1,5 +1,4 @@
 import AppKit
-import CoreKit
 import DropletKit
 import Observation
 

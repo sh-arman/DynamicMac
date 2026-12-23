@@ -36,6 +36,7 @@ public final class ClipboardService {
     @ObservationIgnored private var lastPurge = Date.distantPast
     @ObservationIgnored private var previousApp: SourceApp?
     @ObservationIgnored private var isAwake = true
+    @ObservationIgnored private var denialCount = 0
     /// Discards work that was started before the history was erased.
     @ObservationIgnored private var eraseCount = 0
     @ObservationIgnored private let thumbnails = NSCache<NSString, NSImage>()
@@ -62,6 +63,7 @@ public final class ClipboardService {
         }
         // Whatever was copied while this app was not watching stays unsaved.
         lastCount = pasteboard.changeCount
+        denialCount = 0
         previousApp = Self.frontmostApp
         pollTask = Task { [weak self] in
             while !Task.isCancelled, let interval = self?.poll() { try? await Task.sleep(for: interval) }
@@ -126,7 +128,9 @@ public final class ClipboardService {
             content = try PasteboardReader.read(pasteboard, maxBytes: settings.maxItemMegabytes * 1_000_000)
         } catch {
             if error == .denied, !isManual {
-                status = .blocked
+                // One failure can be an app that never delivered. Several in a row are macOS refusing.
+                denialCount += 1
+                if denialCount >= 3 { status = .blocked }
             } else if isManual {
                 onMessage(Self.explanation(error), "exclamationmark.circle")
             } else if error == .tooLarge {
@@ -134,6 +138,7 @@ public final class ClipboardService {
             }
             return
         }
+        denialCount = 0
         let (date, eraseCount, skipsSecrets) = (Date.now, self.eraseCount, settings.skipsSecrets && !isManual)
         Task {
             do {
