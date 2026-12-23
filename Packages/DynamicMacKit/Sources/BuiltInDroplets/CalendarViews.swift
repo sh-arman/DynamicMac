@@ -54,14 +54,17 @@ struct CalendarWidget: View {
                 today("Your next events and meetings") {}
                 HStack(spacing: Spacing.snug) {
                     SignInButtons(online: droplet.online)
-                    if droplet.access == .denied {
-                        Button("Allow Calendars…") { CalendarDroplet.openPrivacySettings() }
-                    } else {
-                        Button(OnlineProvider.available.isEmpty ? "Connect" : "This Mac") {
+                    Button(OnlineProvider.available.isEmpty ? "Connect" : "Mac") {
+                        if droplet.access == .denied {
+                            CalendarDroplet.openPrivacySettings()
+                        } else {
                             Task { await droplet.requestAccess() }
                         }
                     }
+                    .help("The calendars on this Mac")
+                    .accessibilityLabel("Connect the calendars on this Mac")
                 }
+                .fixedSize()
                 .quietButton()
             }
         }

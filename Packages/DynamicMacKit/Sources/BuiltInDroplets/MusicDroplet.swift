@@ -87,11 +87,6 @@ public final class MusicDroplet: Droplet {
     }
 
     public func start() {
-        source = .chrome
-        track = MediaSource.Track(
-            title: "A sample video", artist: "YouTube", duration: 0, position: 0, isPlaying: true, site: .youTube,
-            isControllable: false, isInFront: false)
-        if source != nil { return }
         guard task == nil, !Self.available.isEmpty else { return }
         // The open widget refreshes itself, and faster.
         task = Task { [weak self] in
@@ -342,7 +337,7 @@ private struct ControlsGuide: View {
             AppIcon(bundleID: browser.bundleID).frame(width: 40, height: 40).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 Text(browser.controlsPath).font(.callout.weight(.semibold)).lineLimit(2)
-                Text("It lets apps you allow to control \(browser.name) run code in its pages.")
+                Text(browser.controlsNote)
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             .minimumScaleFactor(0.85)
@@ -608,7 +603,13 @@ extension MediaSource {
     var controlsPath: String {
         self == .chrome
             ? "In the menu bar: View › Developer › Allow JavaScript from Apple Events"
-            : "In Safari › Settings › Advanced, turn on the features for web developers. Then Developer › Allow JavaScript from Apple Events"
+            : "In Safari › Settings › Developer: Allow JavaScript from Apple Events"
+    }
+
+    var controlsNote: String {
+        self == .chrome
+            ? "It lets apps you allow to control Chrome run code in its pages."
+            : "Developer is missing? Turn its features on under Advanced."
     }
 }
 
