@@ -111,7 +111,7 @@ final class LaunchTests: XCTestCase {
             "General", "Appearance", "Shortcuts", "Notifications", "Island", "Clipboard", "File Tray", "Notes",
             "Calculator",
             "Screenshots", "Downloads",
-            "Timer and Battery", "System Monitor", "Calendar", "Mail",
+            "Timer and Battery", "System Monitor", "Cleaner", "Calendar", "Mail",
             "Music", "YouTube", "Privacy",
             "Storage",
             "About", "Layout",
@@ -285,6 +285,61 @@ final class LaunchTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         capture("10 Focus timer and downloads card")
         close(app)
+        choose("Quit DynamicMac", in: app)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+    }
+
+    /// A real clean of a test folder in the home folder, from allowing the folder to the Trash.
+    @MainActor func testCleaner() throws {
+        let home = URL(filePath: String(cString: getpwuid(getuid()).pointee.pw_dir))
+        let folder = home.appending(path: "Cleaner sample")
+        let file = folder.appending(path: "large sample \(UUID().uuidString.prefix(6)).bin")
+        try? FileManager.default.removeItem(at: folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data(repeating: 1, count: 510_000_000).write(to: file)
+        try Data("small".utf8).write(to: folder.appending(path: "small.txt"))
+        let app = XCUIApplication()
+        app.launchArguments = ["--temporary-data"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Get Started"].waitForExistence(timeout: 15))
+        app.buttons["Get Started"].click()
+        choose("Open DynamicMac", in: app)
+        let main = app.windows["DynamicMac"]
+        XCTAssertTrue(main.waitForExistence(timeout: 5))
+        main.buttons["Cleaner"].click()
+        Thread.sleep(forTimeInterval: 1)
+        capture("11 Cleaner")
+        XCTAssertFalse(main.buttons["Scan"].isEnabled)
+        main.buttons.matching(identifier: "Allow…").element(boundBy: 3).click()
+        Thread.sleep(forTimeInterval: 2)
+        app.typeKey("g", modifierFlags: [.command, .shift])
+        Thread.sleep(forTimeInterval: 1)
+        app.typeText(folder.path(percentEncoded: false))
+        Thread.sleep(forTimeInterval: 1)
+        app.typeText("\r")
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["Allow"].click()
+        XCTAssertTrue(main.staticTexts["Looks in Cleaner sample"].waitForExistence(timeout: 5))
+        main.buttons["Scan"].click()
+        let row = main.checkBoxes.firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        XCTAssertEqual(main.checkBoxes.count, 1)
+        capture("11 Cleaner list")
+        XCTAssertFalse(main.buttons["Move to Trash…"].isEnabled)
+        row.click()
+        main.buttons["Move to Trash…"].click()
+        let confirm = app.buttons["Move to Trash"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+        capture("11 Cleaner confirmation")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path(percentEncoded: false)))
+        confirm.click()
+        XCTAssertTrue(main.buttons["Scan Again"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        capture("11 Cleaner result")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path(percentEncoded: false)))
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: folder.appending(path: "small.txt").path(percentEncoded: false)))
         choose("Quit DynamicMac", in: app)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
     }
