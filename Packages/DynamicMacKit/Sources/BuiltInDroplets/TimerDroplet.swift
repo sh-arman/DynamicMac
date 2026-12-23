@@ -1,8 +1,28 @@
 import AppKit
+import CoreKit
 import DesignSystem
 import DropletKit
 import Observation
 import SwiftUI
+
+public typealias TimerSettings = PreferenceStore<TimerPreferences>
+
+public nonisolated struct TimerPreferences: Preferences {
+    static let range = 1...600
+
+    var minutes = [5, 15, 25, 60]
+    var playsSound = true
+
+    public init() {}
+
+    public enum CodingKeys: String, CodingKey, CaseIterable {
+        case minutes = "timerMinutes"
+        case playsSound = "timerSound"
+    }
+
+    /// Each length once, the shortest first.
+    var choices: [Int] { Set(minutes.filter(Self.range.contains)).sorted() }
+}
 
 @Observable
 public final class TimerDroplet: Droplet {
@@ -15,12 +35,14 @@ public final class TimerDroplet: Droplet {
         case paused(remaining: TimeInterval)
     }
 
+    public let settings: TimerSettings
     private(set) var state = State.idle
     private(set) var remaining: TimeInterval = 0
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private let onFinish: () -> Void
 
-    public init(onFinish: @escaping () -> Void) {
+    public init(defaults: UserDefaults, onFinish: @escaping () -> Void) {
+        settings = TimerSettings(defaults: defaults)
         self.onFinish = onFinish
     }
 
@@ -70,7 +92,7 @@ public final class TimerDroplet: Droplet {
             }
             guard !Task.isCancelled, let self else { return }
             cancel()
-            NSSound(named: "Glass")?.play()
+            if settings.playsSound { NSSound(named: "Glass")?.play() }
             onFinish()
         }
     }
@@ -95,7 +117,7 @@ private struct TimerWidget: View {
             if timer.state == .idle {
                 Spacer(minLength: 0)
                 HStack(spacing: Spacing.snug) {
-                    ForEach([5, 15, 25, 60], id: \.self) { minutes in
+                    ForEach(timer.settings.values.choices, id: \.self) { minutes in
                         Button("\(minutes)") { timer.begin(Double(minutes) * 60) }
                             .buttonStyle(.bordered)
                             .buttonBorderShape(.capsule)

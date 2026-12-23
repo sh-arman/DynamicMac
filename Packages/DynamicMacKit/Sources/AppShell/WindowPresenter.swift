@@ -15,6 +15,17 @@ final class WindowPresenter {
         window.orderFrontRegardless()
     }
 
+    /// macOS can hide or send back the windows of an app that enters or leaves the Dock.
+    func setPolicy(_ policy: NSApplication.ActivationPolicy) {
+        let open = windows.values.filter(\.isVisible)
+        NSApp.setActivationPolicy(policy)
+        guard !open.isEmpty else { return }
+        Task {
+            NSApp.activate(ignoringOtherApps: true)
+            for window in open { window.makeKeyAndOrderFront(nil) }
+        }
+    }
+
     func close(_ title: String) {
         windows[title]?.close()
         windows[title] = nil

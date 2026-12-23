@@ -7,10 +7,12 @@ typealias GeneralSettings = PreferenceStore<GeneralPreferences>
 
 nonisolated struct GeneralPreferences: Preferences {
     var showsMenuBarIcon = true
+    var showsDockIcon = true
     /// Otherwise the app starts with only the island and the menu bar icon.
     var opensSettingsAtLaunch = false
 
     enum CodingKeys: String, CodingKey, CaseIterable {
+        case showsDockIcon = "generalDockIcon"
         case showsMenuBarIcon = "generalMenuBarIcon"
         case opensSettingsAtLaunch = "generalOpensSettings"
     }
@@ -43,11 +45,15 @@ struct GeneralPage: View {
             login.refresh()
         }
         Section {
-            Toggle("Show the icon in the menu bar", isOn: $general.showsMenuBarIcon)
+            Toggle("Show DynamicMac in the menu bar", isOn: $general.showsMenuBarIcon)
+            Toggle("Show DynamicMac in the Dock", isOn: $general.showsDockIcon)
+                .onChange(of: general.showsDockIcon) { container.applyDockIcon() }
         } header: {
-            Text("Menu bar")
+            Text("Menu bar and Dock")
         } footer: {
-            Text("Without the icon, open DynamicMac again from Applications to get back to this window.")
+            Text(
+                "Without both, use the gear in the island, or open DynamicMac again from Applications to get back to this window."
+            )
         }
         if let problem = container.problem {
             Section("Storage") {

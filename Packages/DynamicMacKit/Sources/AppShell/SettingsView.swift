@@ -12,7 +12,9 @@ struct SettingsView: View {
         case island = "Island"
         case layout = "Layout"
         case clipboard = "Clipboard"
+        case fileTray = "File Tray"
         case capture = "Screenshots"
+        case tools = "Timer and Battery"
         case calendar = "Calendar"
         case mail = "Mail"
         case nowPlaying = "Now Playing"
@@ -23,17 +25,18 @@ struct SettingsView: View {
         case safari = "Safari"
         case chrome = "Google Chrome"
         case privacy = "Privacy"
+        case storage = "Storage"
         case about = "About"
 
         static let groups: [(title: String, pages: [Page])] = [
             ("App", [.general, .appearance, .shortcuts]),
             ("Island", [.island, .layout]),
-            ("Content", [.clipboard, .capture]),
+            ("Content", [.clipboard, .fileTray, .capture, .tools]),
             (
                 "Integrations",
                 [.calendar, .mail, .nowPlaying, .music, .spotify, .youTube, .youTubeMusic, .safari, .chrome]
             ),
-            ("Trust", [.privacy, .about]),
+            ("Trust", [.privacy, .storage, .about]),
         ]
 
         var id: String { rawValue }
@@ -46,7 +49,9 @@ struct SettingsView: View {
             case .island: "capsule.tophalf.filled"
             case .layout: "square.grid.2x2.fill"
             case .clipboard: "doc.on.clipboard.fill"
+            case .fileTray: "tray.full.fill"
             case .capture: "text.viewfinder"
+            case .tools: "timer"
             case .calendar: "calendar"
             case .mail: "envelope.fill"
             case .nowPlaying: "play.fill"
@@ -57,18 +62,19 @@ struct SettingsView: View {
             case .safari: "safari.fill"
             case .chrome: "globe"
             case .privacy: "hand.raised.fill"
+            case .storage: "internaldrive.fill"
             case .about: "info"
             }
         }
 
         var color: Color {
             switch self {
-            case .general, .about: .gray
+            case .general, .storage, .about: .gray
             case .appearance, .nowPlaying: .pink
             case .shortcuts: .indigo
             case .island: .black
-            case .layout: .orange
-            case .clipboard, .mail, .safari: .blue
+            case .layout, .tools: .orange
+            case .clipboard, .fileTray, .mail, .safari: .blue
             case .capture: .purple
             case .calendar, .music, .youTube, .youTubeMusic: .red
             case .spotify, .chrome: .green
@@ -142,6 +148,19 @@ struct SettingsView: View {
         case .layout: LayoutPage(container: container)
         case .clipboard:
             if let storage = container.storage { ClipboardPage(clipboard: storage.clipboard) } else { unavailable }
+        case .fileTray:
+            if let storage = container.storage {
+                TrayPage(container: container, tray: storage.tray)
+            } else {
+                unavailable
+            }
+        case .tools:
+            integration(container.tools.timer.info) {
+                Section { TimerOptions(droplet: container.tools.timer) }
+            }
+            integration(container.tools.battery.info) {
+                Section { BatteryOptions(droplet: container.tools.battery) }
+            }
         case .capture:
             if let storage = container.storage {
                 CapturePage(settings: storage.captureSettings, screenshots: storage.screenshots)
@@ -160,6 +179,12 @@ struct SettingsView: View {
         case .privacy:
             if let storage = container.storage {
                 PrivacyPage(container: container, storage: storage)
+            } else {
+                unavailable
+            }
+        case .storage:
+            if let storage = container.storage {
+                StoragePage(container: container, storage: storage)
             } else {
                 unavailable
             }

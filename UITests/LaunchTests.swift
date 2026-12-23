@@ -66,8 +66,10 @@ final class LaunchTests: XCTestCase {
         let settings = app.windows["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         for page in [
-            "General", "Appearance", "Shortcuts", "Island", "Clipboard", "Screenshots", "Calendar", "Mail",
+            "General", "Appearance", "Shortcuts", "Island", "Clipboard", "File Tray", "Screenshots",
+            "Timer and Battery", "Calendar", "Mail",
             "Now Playing", "Apple Music", "Spotify", "YouTube", "YouTube Music", "Safari", "Google Chrome", "Privacy",
+            "Storage",
             "About", "Layout",
         ] {
             let row = settings.buttons[page].firstMatch
@@ -113,6 +115,14 @@ final class LaunchTests: XCTestCase {
         capture("8 Settings without menu bar icon")
         icon.click()
         XCTAssertTrue(app.statusItems.firstMatch.waitForExistence(timeout: 5))
+        // Leaving the Dock and coming back keeps the window.
+        let dock = settings.switches.element(boundBy: 3)
+        for _ in 0..<2 {
+            dock.click()
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertTrue(settings.isHittable)
+            capture("8 Settings Dock")
+        }
 
         settings.buttons["Appearance"].firstMatch.click()
         for (mode, backdrop) in [("Light", "Clear glass"), ("Dark", "Aurora")] {

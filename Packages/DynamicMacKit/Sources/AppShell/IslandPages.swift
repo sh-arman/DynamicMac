@@ -128,5 +128,6 @@ struct LayoutPage: View {
 
     private static let pages: [String: SettingsView.Page] = [
         "clipboard": .clipboard, "calendar": .calendar, "mail": .mail, "music": .nowPlaying,
+        "tray": .fileTray, "timer": .tools, "battery": .tools,
     ]
 }

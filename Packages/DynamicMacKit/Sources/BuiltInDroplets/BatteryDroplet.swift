@@ -1,3 +1,4 @@
+import CoreKit
 import DesignSystem
 import DropletKit
 import IOKit.ps
@@ -47,17 +48,35 @@ struct BatteryState: Equatable {
     }
 }
 
+public typealias BatterySettings = PreferenceStore<BatteryPreferences>
+
+public nonisolated struct BatteryPreferences: Preferences {
+    var announcesPower = true
+    var warnsWhenLow = true
+
+    public init() {}
+
+    public enum CodingKeys: String, CodingKey, CaseIterable {
+        case announcesPower = "batteryAnnouncesPower"
+        case warnsWhenLow = "batteryWarnsWhenLow"
+    }
+}
+
 @Observable
 public final class BatteryDroplet: Droplet {
     public let info = DropletInfo(
         id: "battery", name: "Battery", symbol: "battery.75percent", summary: "Charge, time left and charging notices.",
         placement: .widget, isShort: true)
 
+    public let settings: BatterySettings
     private(set) var battery: BatteryState?
     @ObservationIgnored private var source: CFRunLoopSource?
     @ObservationIgnored private let onNotice: (_ title: String, _ symbol: String, _ tint: Color) -> Void
 
-    public init(onNotice: @escaping (_ title: String, _ symbol: String, _ tint: Color) -> Void) {
+    public init(
+        defaults: UserDefaults, onNotice: @escaping (_ title: String, _ symbol: String, _ tint: Color) -> Void
+    ) {
+        settings = BatterySettings(defaults: defaults)
         self.onNotice = onNotice
     }
 
@@ -87,9 +106,12 @@ public final class BatteryDroplet: Droplet {
         battery = new
         guard let old, let new else { return }
         if new.isPluggedIn != old.isPluggedIn {
+            guard settings.announcesPower else { return }
             onNotice(
                 new.isPluggedIn ? "Charging, \(new.percent)%" : "On battery, \(new.percent)%", new.symbol, new.tint)
-        } else if !new.isPluggedIn, [20, 10, 5].contains(where: { old.percent > $0 && new.percent <= $0 }) {
+        } else if settings.warnsWhenLow, !new.isPluggedIn,
+            [20, 10, 5].contains(where: { old.percent > $0 && new.percent <= $0 })
+        {
             onNotice("Battery low, \(new.percent)%", new.symbol, .red)
         }
     }

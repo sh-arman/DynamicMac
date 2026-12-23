@@ -15,6 +15,17 @@ public struct TrayItem: Identifiable {
     var url: URL? { file?.url }
 }
 
+public typealias TraySettings = PreferenceStore<TrayPreferences>
+
+public nonisolated struct TrayPreferences: Preferences {
+    /// Days until an item leaves the tray on its own. 0 keeps it.
+    public var keepDays = 0
+
+    public init() {}
+
+    public enum CodingKeys: String, CodingKey, CaseIterable { case keepDays = "trayKeepDays" }
+}
+
 /// Holds files for later. It keeps references, so the user's own files never move and are never deleted.
 @Observable
 public final class TrayService {
@@ -23,13 +34,15 @@ public final class TrayService {
     public private(set) var items: [TrayItem] = []
     public private(set) var problem: String?
     var selection: Set<Int64> = []
+    public let settings: TraySettings
 
     @ObservationIgnored private let store: TrayStore
     @ObservationIgnored private let pasteboard: NSPasteboard
     @ObservationIgnored private let thumbnails = NSCache<NSNumber, NSImage>()
     @ObservationIgnored private let promiseQueue = OperationQueue()
 
-    public init(store: TrayStore, pasteboard: NSPasteboard) {
+    public init(store: TrayStore, pasteboard: NSPasteboard, settings: TraySettings) {
+        self.settings = settings
         self.store = store
         self.pasteboard = pasteboard
         thumbnails.countLimit = 200
@@ -47,7 +60,15 @@ public final class TrayService {
     public func reload() async {
         do {
             let known = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
-            items = try await store.items().map { record in
+            var records = try await store.items()
+            if settings.keepDays > 0 {
+                let limit = Date.now.addingTimeInterval(-86_400 * Double(settings.keepDays))
+                for record in records where !record.isPinned && record.addedAt < limit {
+                    try await store.remove(record)
+                }
+                records = try await store.items()
+            }
+            items = records.map { record in
                 if let item = known[record.id], let url = item.url, FileManager.default.fileExists(atPath: url.filePath)
                 {
                     return TrayItem(record: record, file: item.file)

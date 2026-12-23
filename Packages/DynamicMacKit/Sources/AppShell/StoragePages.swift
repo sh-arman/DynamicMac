@@ -1,0 +1,106 @@
+import AppKit
+import DesignSystem
+import IslandKit
+import SwiftUI
+import TrayKit
+
+struct TrayPage: View {
+    let container: AppContainer
+    let tray: TrayService
+
+    var body: some View {
+        @Bindable var settings = tray.settings
+        @Bindable var island = container.island.settings
+        let isUsed = container.droplets.enabledIDs.contains("tray")
+        Section {
+            Toggle(
+                "Show the tray in the island",
+                isOn: Binding {
+                    isUsed
+                } set: {
+                    container.droplets.setEnabled($0, "tray")
+                })
+            if isUsed { Toggle("Open it when a file comes near", isOn: $island.opensForFiles) }
+        } footer: {
+            Text("You can always drop files on the island itself.")
+        }
+        Section {
+            Picker("Remove items after", selection: $settings.keepDays) {
+                Text("Never").tag(0)
+                Text("1 day").tag(1)
+                Text("7 days").tag(7)
+                Text("30 days").tag(30)
+            }
+            ClearTrayButton(tray: tray)
+        } footer: {
+            Text(
+                "Old items leave the next time the tray opens. Pinned items stay. Your own files are never deleted. Text and pictures you dropped exist only in the tray, so they are deleted with their item."
+            )
+        }
+    }
+}
+
+struct StoragePage: View {
+    let container: AppContainer
+    let storage: AppContainer.Storage
+    @State private var usage: (clips: Int, bytes: Int)?
+    @State private var total: Int?
+
+    var body: some View {
+        let clipboard = storage.clipboard
+        Section {
+            LabeledContent("Clipboard history") { if let usage { Text(usage.clips, usage.bytes) } }
+            LabeledContent("File tray") { Text("\(storage.tray.items.count) items") }
+            LabeledContent("All data") { if let total { Text(total, format: .byteCount(style: .file)) } }
+            LabeledContent("Data folder") {
+                Button("Show in Finder") { NSWorkspace.shared.open(container.dataDirectory) }
+            }
+        } header: {
+            Text("On this Mac")
+        } footer: {
+            Text(
+                "The data is not encrypted by DynamicMac, like most apps' data. Turn on FileVault to protect it when the Mac is off."
+            )
+        }
+        .task(id: clipboard.revision) {
+            usage = try? await clipboard.store.usage()
+            total = await Self.size(of: container.dataDirectory)
+        }
+        Section {
+            EraseHistoryButton(clipboard: clipboard)
+            ClearTrayButton(tray: storage.tray)
+        } header: {
+            Text("Delete")
+        } footer: {
+            Text("How long clips stay, and how much space they may use, is under Clipboard.")
+        }
+    }
+
+    @concurrent private nonisolated static func size(of folder: URL) async -> Int {
+        let keys: Set<URLResourceKey> = [.totalFileAllocatedSizeKey]
+        let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: Array(keys))
+        var total = 0
+        while let file = files?.nextObject() as? URL {
+            total += (try? file.resourceValues(forKeys: keys))?.totalFileAllocatedSize ?? 0
+        }
+        return total
+    }
+}
+
+private struct ClearTrayButton: View {
+    let tray: TrayService
+    @State private var isConfirming = false
+
+    var body: some View {
+        Button("Clear File Tray…", role: .destructive) { isConfirming = true }
+            .disabled(tray.items.isEmpty)
+            .task { await tray.reload() }
+            .confirmationDialog("Clear the file tray?", isPresented: $isConfirming) {
+                Button("Clear Tray", role: .destructive) { Task { await tray.clear() } }
+            } message: {
+                Text(
+                    "Pinned items stay. Your own files stay where they are. Text and pictures you dropped exist only in the tray, so they are deleted."
+                )
+            }
+    }
+}

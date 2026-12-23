@@ -27,6 +27,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? { container.makeDockMenu() }
+
     /// Two copies would write to the same history. The sandbox does not let this one close the other.
     private static func quitIfAlreadyRunning() {
         guard !ProcessInfo.processInfo.arguments.contains(AppContainer.temporaryDataArgument),

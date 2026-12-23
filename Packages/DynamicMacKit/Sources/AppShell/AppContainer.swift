@@ -27,6 +27,7 @@ public final class AppContainer {
     let shortcuts: ShortcutModel
     let appearance: AppearanceSettings
     let integrations: Integrations
+    let tools: Tools
     /// The page the settings window shows.
     var settingsPage = SettingsView.Page.general
     /// `nil` when the database could not be opened. Everything that does not store data still works.
@@ -37,6 +38,11 @@ public final class AppContainer {
         let calendar: CalendarDroplet
         let mail: MailDroplet
         let music: MusicDroplet
+    }
+
+    struct Tools {
+        let timer: TimerDroplet
+        let battery: BatteryDroplet
     }
 
     struct Storage {
@@ -70,12 +76,18 @@ public final class AppContainer {
             mail: MailDroplet(defaults: defaults) { link.island?.show($0) },
             music: MusicDroplet(defaults: defaults) { link.island?.show($0) })
         self.integrations = integrations
+        let tools = Tools(
+            timer: TimerDroplet(defaults: defaults) {
+                link.notice("Time is up", "bell.fill", .orange, for: .seconds(8), priority: .urgent)
+            },
+            battery: BatteryDroplet(defaults: defaults) { link.notice($0, $1, $2) })
+        self.tools = tools
         let apps = AppsDroplet(defaults: defaults)
         var droplets: [any Droplet] = [
-            TimerDroplet { link.notice("Time is up", "bell.fill", .orange, for: .seconds(8), priority: .urgent) },
+            tools.timer,
             integrations.calendar,
             integrations.music,
-            BatteryDroplet { link.notice($0, $1, $2) },
+            tools.battery,
             AwakeDroplet(),
             apps,
             integrations.mail,
@@ -90,7 +102,9 @@ public final class AppContainer {
             let captureSettings = CaptureSettings(defaults: defaults)
             let opened = Storage(
                 clipboard: clipboard,
-                tray: TrayService(store: try TrayStore(database: database), pasteboard: pasteboard),
+                tray: TrayService(
+                    store: try TrayStore(database: database), pasteboard: pasteboard,
+                    settings: TraySettings(defaults: defaults)),
                 captureSettings: captureSettings,
                 screenshots: ScreenshotFolder(clipboard: clipboard, settings: captureSettings),
                 recognition: RecognitionQueue(clipboard: clipboard, settings: captureSettings),
@@ -165,6 +179,7 @@ public final class AppContainer {
 
     public func start() {
         appearance.apply()
+        applyDockIcon()
         droplets.start()
         island.start()
         if let storage {
@@ -183,7 +198,13 @@ public final class AppContainer {
             self?.island.setAwake(isAwake)
         }
         shortcuts.start { [weak self] in self?.run($0) }
-        if !onboarding.isFinished { showOnboarding() } else if general.opensSettingsAtLaunch { openSettings() }
+        // Someone who turned off every way in still needs one.
+        let isReachable = general.showsMenuBarIcon || general.showsDockIcon || island.isVisible
+        if !onboarding.isFinished {
+            showOnboarding()
+        } else if general.opensSettingsAtLaunch || !isReachable {
+            openSettings()
+        }
     }
 
     /// Everything the user made stays: clips, files, favorite apps and the folder with screenshots.
@@ -193,6 +214,8 @@ public final class AppContainer {
         appearance.apply()
         shortcuts.reset()
         island.reset()
+        tools.timer.settings.reset()
+        tools.battery.settings.reset()
         integrations.calendar.settings.reset()
         integrations.mail.settings.reset()
         integrations.music.settings.reset()
@@ -216,6 +239,17 @@ public final class AppContainer {
         }
     }
 
+    /// Without the Dock icon the app also has no menus of its own.
+    func applyDockIcon() {
+        let policy = general.showsDockIcon ? NSApplication.ActivationPolicy.regular : .accessory
+        if NSApp.activationPolicy() != policy { windows.setPolicy(policy) }
+    }
+
+    func openSettings(_ page: SettingsView.Page) {
+        settingsPage = page
+        openSettings()
+    }
+
     public func openSettings() {
         windows.show("Settings", size: CGSize(width: 880, height: 700)) {
             SettingsView(container: self).styled(by: appearance)
@@ -230,6 +264,15 @@ public final class AppContainer {
             }
             .styled(by: appearance)
         }
+    }
+
+    /// The menu of the Dock icon.
+    public func makeDockMenu() -> NSMenu {
+        let menu = NSMenu()
+        if storage != nil { menu.addItem(ActionItem("Clipboard History") { [weak self] in self?.run(.history) }) }
+        menu.addItem(ActionItem("Open Island") { [weak self] in self?.run(.island) })
+        menu.addItem(ActionItem("Settings…") { [weak self] in self?.openSettings() })
+        return menu
     }
 
     private func captureScreenText() {
@@ -269,6 +312,21 @@ public final class AppContainer {
                 })
         }
     }
+}
+
+private final class ActionItem: NSMenuItem {
+    private let run: () -> Void
+
+    init(_ title: String, run: @escaping () -> Void) {
+        self.run = run
+        super.init(title: title, action: #selector(choose), keyEquivalent: "")
+        target = self
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) { fatalError("Not used") }
+
+    @objc private func choose() { run() }
 }
 
 private struct MessageNotice: View {

@@ -24,7 +24,7 @@ When you use Copy Text from Screen, it reads one picture of the area you select 
 
 ## How to delete it
 
-Clips are deleted on their own after the time you choose. You can erase the history and clear the tray under Settings, Privacy. To remove everything, quit DynamicMac and delete it together with the data folder shown there.
+Clips are deleted on their own after the time you choose. You can erase the history and clear the tray under Settings, Storage. To remove everything, quit DynamicMac and delete it together with the data folder shown there.
 
 ## Permissions
 

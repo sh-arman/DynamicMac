@@ -59,7 +59,9 @@ let package = Package(
         ),
         .testTarget(name: "IslandKitTests", dependencies: ["IslandKit"], swiftSettings: mainActor),
         .testTarget(name: "ClipboardKitTests", dependencies: ["ClipboardKit"], swiftSettings: mainActor),
-        .testTarget(name: "TrayKitTests", dependencies: ["TrayKit"], swiftSettings: mainActor),
+        .testTarget(name: "TrayKitTests",
+            dependencies: ["TrayKit", "PersistenceKit", .product(name: "GRDB", package: "GRDB.swift")],
+            swiftSettings: mainActor),
         .testTarget(
             name: "AppShellTests",
             dependencies: ["AppShell", "BuiltInDroplets", "ClipboardKit", "DesignSystem", "DropletKit", "IslandKit"],

@@ -14,6 +14,21 @@ public struct MenuBarScene: Scene {
         MenuBarExtra(
             "DynamicMac", systemImage: "capsule.tophalf.filled", isInserted: $general.showsMenuBarIcon
         ) { MenuBarContent(container: container) }
+        // The menus at the top of the screen while the app is in the Dock and in front.
+        .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About DynamicMac") { container.openSettings(.about) }
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { container.openSettings() }.keyboardShortcut(",")
+            }
+            CommandGroup(replacing: .newItem) {
+                if container.storage != nil { Button("Clipboard History") { container.run(.history) } }
+                Button("Open Island") { container.run(.island) }
+                Button("Copy Text from Screen") { container.run(.screenText) }
+            }
+            CommandGroup(replacing: .help) {}
+        }
     }
 }
 

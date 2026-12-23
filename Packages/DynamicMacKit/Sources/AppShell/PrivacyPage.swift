@@ -3,20 +3,45 @@ import BuiltInDroplets
 import ClipboardKit
 import CoreGraphics
 import DesignSystem
+import DropletKit
 import SwiftUI
-import TrayKit
 
 struct PrivacyPage: View {
     let container: AppContainer
     let storage: AppContainer.Storage
-    @State private var usage: (clips: Int, bytes: Int)?
-    @State private var isClearingTray = false
     @State private var canPaste = false
     @State private var canReadScreen = false
 
     var body: some View {
         let clipboard = storage.clipboard
         @Bindable var settings = clipboard.settings
+        Section {
+            fact("No internet access", "Nothing you see here leaves this Mac.", "network.slash")
+            fact("No account", "DynamicMac stores no passwords or sign-ins.", "person.crop.circle.badge.xmark")
+        }
+        Section {
+            LabeledContent {
+                switch clipboard.status {
+                case .watching: PauseMenu("Pause", clipboard: clipboard).fixedSize()
+                case .paused: Button("Resume") { clipboard.resume() }
+                case .off, .blocked: Button("Settings") { container.settingsPage = .clipboard }
+                }
+            } label: {
+                Text("Clipboard")
+                Text("Saved on this Mac until you delete it, or for as long as you chose.")
+            }
+            reader(
+                container.integrations.calendar.info,
+                "Coming events are read for the island and its reminders. Never saved.")
+            reader(container.integrations.mail.info, "Senders and subjects are read from the Mail app. Never saved.")
+            reader(
+                container.integrations.music.info,
+                "Titles and covers are read from players and YouTube tabs. Never saved.")
+        } header: {
+            Text("What DynamicMac reads")
+        } footer: {
+            Text("Turning one off stops all reading at once.")
+        }
         Section {
             Toggle("Skip text that looks like a password, key or card number", isOn: $settings.skipsSecrets)
         } header: {
@@ -48,30 +73,6 @@ struct PrivacyPage: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             check()
         }
-        Section {
-            LabeledContent("Clipboard history") { if let usage { Text(usage.clips, usage.bytes) } }
-                .task(id: clipboard.revision) { usage = try? await clipboard.store.usage() }
-            LabeledContent("File tray") { Text("\(storage.tray.items.count) items") }
-            LabeledContent("Data folder") {
-                Button("Show in Finder") { NSWorkspace.shared.open(container.dataDirectory) }
-            }
-            EraseHistoryButton(clipboard: clipboard)
-            Button("Clear File Tray…", role: .destructive) { isClearingTray = true }
-                .disabled(storage.tray.items.isEmpty)
-                .confirmationDialog("Clear the file tray?", isPresented: $isClearingTray) {
-                    Button("Clear Tray", role: .destructive) { Task { await storage.tray.clear() } }
-                } message: {
-                    Text(
-                        "Pinned items stay. Your own files stay where they are. Text and pictures you dropped exist only in the tray, so they are deleted."
-                    )
-                }
-        } header: {
-            Text("Stored on this Mac")
-        } footer: {
-            Text(
-                "Mail, events and what plays are never saved. The history is stored unencrypted in this Mac's user folder, like most apps' data. Turn on FileVault to protect it when the Mac is off. DynamicMac has no network access."
-            )
-        }
         Section("Never save copies from") {
             ForEach(settings.ignoredApps.sorted(by: { name($0) < name($1) }), id: \.self) { id in
                 LabeledContent(name(id)) {
@@ -83,6 +84,28 @@ struct PrivacyPage: View {
             Button("Add App…", action: addApp)
         }
         Section { DocumentButton(.privacy) }
+    }
+
+    private func fact(_ title: String, _ detail: String, _ symbol: String) -> some View {
+        Label {
+            Text(title)
+            Text(detail).font(.callout).foregroundStyle(.secondary)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(.green)
+        }
+    }
+
+    private func reader(_ info: DropletInfo, _ detail: String) -> some View {
+        Toggle(
+            isOn: Binding {
+                container.droplets.enabledIDs.contains(info.id)
+            } set: {
+                container.droplets.setEnabled($0, info.id)
+            }
+        ) {
+            Text(info.name)
+            Text(detail)
+        }
     }
 
     private func check() {

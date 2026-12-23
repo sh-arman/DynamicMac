@@ -105,7 +105,7 @@ struct AppShellTests {
 
     @Test func timerCountsPausesAndFinishes() async throws {
         var didFinish = false
-        let timer = TimerDroplet { didFinish = true }
+        let timer = TimerDroplet(defaults: defaults) { didFinish = true }
         timer.begin(0.3)
         #expect(timer.status != nil)
         timer.toggle()
@@ -121,13 +121,18 @@ struct AppShellTests {
 
     @Test func batteryAnnouncesOnlyChangesThatMatter() {
         var notices: [String] = []
-        let droplet = BatteryDroplet { title, _, _ in notices.append(title) }
+        let droplet = BatteryDroplet(defaults: defaults) { title, _, _ in notices.append(title) }
         droplet.update(BatteryState(percent: 22, isCharging: false, isPluggedIn: false))
         droplet.update(BatteryState(percent: 21, isCharging: false, isPluggedIn: false))
         #expect(notices.isEmpty)
         droplet.update(BatteryState(percent: 20, isCharging: false, isPluggedIn: false))
         droplet.update(BatteryState(percent: 20, isCharging: true, isPluggedIn: true))
         #expect(notices == ["Battery low, 20%", "Charging, 20%"])
+        droplet.settings.warnsWhenLow = false
+        droplet.settings.announcesPower = false
+        droplet.update(BatteryState(percent: 11, isCharging: false, isPluggedIn: false))
+        droplet.update(BatteryState(percent: 10, isCharging: false, isPluggedIn: false))
+        #expect(notices.count == 2)
     }
 
     @Test func stayAwakeTurnsItselfOff() async throws {
@@ -314,6 +319,9 @@ struct AppShellTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let container = makeContainer()
         container.general.showsMenuBarIcon = false
+        container.tools.timer.settings.minutes = [1, 1, 900, 45]
+        #expect(container.tools.timer.settings.values.choices == [1, 45])
+        container.tools.battery.settings.warnsWhenLow = false
         container.appearance.theme = .dark
         container.shortcuts.set(nil, for: .history)
         container.island.settings.opensOnHover = false
@@ -332,6 +340,8 @@ struct AppShellTests {
         let again = makeContainer()
         for container in [container, again] {
             #expect(container.general.values == GeneralPreferences())
+            #expect(container.tools.timer.settings.values == TimerPreferences())
+            #expect(container.tools.battery.settings.values == BatteryPreferences())
             #expect(container.appearance.values == AppearancePreferences())
             #expect(container.shortcuts.shortcuts[.history] == AppCommand.history.defaultShortcut)
             #expect(container.island.settings.values == IslandPreferences())

@@ -20,6 +20,8 @@ public nonisolated struct IslandPreferences: Preferences {
     public var closeDelay = 0.4
     public var showsInFullScreen = false
     public var usesSwipes = true
+    /// Whether a file near the island opens the tray.
+    public var opensForFiles = true
     /// How fast it opens and closes, compared to the original.
     public var speed = 1.0
     /// How many activities the closed island shows.
@@ -54,6 +56,7 @@ public nonisolated struct IslandPreferences: Preferences {
         case savedPresets = "islandPresets"
         case ownPreset = "islandOwnPreset"
         case showsInFullScreen = "islandShowsInFullScreen"
+        case opensForFiles = "islandOpensForFiles"
         case usesSwipes = "islandUsesSwipes"
         case styles = "islandStyles"
     }
@@ -78,6 +81,8 @@ public final class IslandManager: IslandPresenting {
         public let hasNotch: Bool
     }
 
+    /// Whether any display has an island.
+    public var isVisible: Bool { !controllers.isEmpty }
     public private(set) var displays: [DisplayInfo] = []
     public let settings: IslandSettings
 
@@ -269,7 +274,9 @@ public final class IslandManager: IslandPresenting {
                 controller.dragMoved(to: mouse)
                 continue
             }
-            guard controller.layout.dragZone.contains(mouse), pasteboard.types?.contains(.fileURL) == true else {
+            guard settings.opensForFiles, controller.layout.dragZone.contains(mouse),
+                pasteboard.types?.contains(.fileURL) == true
+            else {
                 continue
             }
             controller.dragApproached()

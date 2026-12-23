@@ -1,7 +1,9 @@
 import AppKit
-import PersistenceKit
+import CoreKit
+import GRDB
 import Testing
 
+@testable import PersistenceKit
 @testable import TrayKit
 
 final class TrayServiceTests {
@@ -10,7 +12,9 @@ final class TrayServiceTests {
     private let tray: TrayService
 
     init() throws {
-        tray = TrayService(store: try TrayStore(database: AppDatabase.open(in: directory)), pasteboard: pasteboard)
+        tray = TrayService(
+            store: try TrayStore(database: AppDatabase.open(in: directory)), pasteboard: pasteboard,
+            settings: TraySettings(defaults: try #require(UserDefaults(suiteName: "TrayTests.\(UUID().uuidString)"))))
     }
 
     isolated deinit {
@@ -60,6 +64,23 @@ final class TrayServiceTests {
         try await drop(["some text" as NSString], expecting: 1)
         let url = try #require(tray.items.first?.url)
         #expect(try String(contentsOf: url, encoding: .utf8) == "some text")
+    }
+
+    @Test func oldItemsLeaveOnlyWhenAsked() async throws {
+        try await drop(try [makeFile("a.txt"), makeFile("b.txt")].map { $0 as NSURL }, expecting: 2)
+        await tray.setPinned(true, [tray.items[0]])
+        try await AppDatabase.open(in: directory).pool.write {
+            try $0.execute(sql: "UPDATE tray_item SET added_at = added_at - 200000")
+        }
+        await tray.reload()
+        #expect(tray.items.count == 2)
+        tray.settings.keepDays = 7
+        await tray.reload()
+        #expect(tray.items.count == 2)
+        tray.settings.keepDays = 1
+        await tray.reload()
+        #expect(tray.items.map(\.record.name) == ["a.txt"])
+        #expect(FileManager.default.fileExists(atPath: directory.appending(path: "b.txt").path()))
     }
 
     @Test func clearKeepsPinnedItems() async throws {

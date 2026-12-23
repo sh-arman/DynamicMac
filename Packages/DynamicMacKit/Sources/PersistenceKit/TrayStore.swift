@@ -14,6 +14,7 @@ public struct TrayRecord: Sendable, Identifiable, Hashable {
     public let type: String
     public let location: Location
     public let isPinned: Bool
+    public let addedAt: Date
 }
 
 public struct TrayStore: Sendable {
@@ -37,7 +38,7 @@ public struct TrayStore: Sendable {
                     }
                 return TrayRecord(
                     id: row["id"], name: row["display_name"], type: row["uti"], location: location,
-                    isPinned: row["is_pinned"])
+                    isPinned: row["is_pinned"], addedAt: Date(timeIntervalSince1970: row["added_at"]))
             }
         }
     }

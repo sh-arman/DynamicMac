@@ -55,7 +55,7 @@ git clone https://github.com/sh-arman/DynamicMac.git
 open DynamicMac/DynamicMac.xcodeproj
 ```
 
-Press Run. No developer account is needed. The app appears in the menu bar, not the Dock.
+Press Run. No developer account is needed. The app appears in the menu bar and in the Dock. Each can be turned off in Settings, General.
 
 macOS may forget granted permissions after each ad-hoc signed build. To avoid that, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and enter your team ID. Git ignores that file.
 
