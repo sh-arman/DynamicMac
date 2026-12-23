@@ -91,6 +91,8 @@ final class IslandController {
     func tearDown() {
         for task in [waitTask, statusTask] { task?.cancel() }
         stopWatchingClicks()
+        // The view holds this controller, so the two would keep each other alive.
+        for view in host.subviews { view.removeFromSuperview() }
         panel.contentView = nil
         panel.close()
     }
