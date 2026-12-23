@@ -234,6 +234,9 @@ final class LaunchTests: XCTestCase {
         settings.buttons["Notifications"].firstMatch.click()
         Thread.sleep(forTimeInterval: 1)
         capture("10 Settings notifications")
+        // A list only makes the rows in view, and these are at its end.
+        settings.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.6)).scroll(byDeltaX: 0, deltaY: -2000)
+        Thread.sleep(forTimeInterval: 1)
         settings.switches["Quiet hours"].firstMatch.click()
         Thread.sleep(forTimeInterval: 1)
         capture("10 Settings quiet hours")
@@ -251,7 +254,7 @@ final class LaunchTests: XCTestCase {
         app.typeText("\r")
         Thread.sleep(forTimeInterval: 1)
         capture("10 Downloads panel")
-        app.buttons["Watch Folder"].click()
+        app.dialogs.buttons["Watch Folder"].firstMatch.click()
         XCTAssertTrue(settings.buttons["Stop"].waitForExistence(timeout: 5))
 
         // Printed for a person to judge. The system's own controls bring up some of them.
@@ -316,7 +319,7 @@ final class LaunchTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         app.typeText("\r")
         Thread.sleep(forTimeInterval: 1)
-        app.buttons["Allow"].click()
+        app.dialogs.buttons["Allow"].firstMatch.click()
         XCTAssertTrue(main.staticTexts["Looks in Cleaner sample"].waitForExistence(timeout: 5))
         main.buttons["Scan"].click()
         let row = main.checkBoxes.firstMatch

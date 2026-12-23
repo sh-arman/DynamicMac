@@ -130,7 +130,7 @@ struct PrivacyPage: View {
             Text(title)
             Text(detail).font(.callout).foregroundStyle(.secondary)
         } icon: {
-            Image(systemName: symbol).foregroundStyle(.green)
+            Image(systemName: symbol).foregroundStyle(.green).frame(width: 20)
         }
     }
 
