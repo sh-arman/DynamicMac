@@ -88,6 +88,7 @@ public final class IslandManager: IslandPresenting {
     @ObservationIgnored private let notices = NoticeCenter()
     @ObservationIgnored private var controllers: [UInt32: IslandController] = [:]
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var previewTask: Task<Void, Never>?
     @ObservationIgnored private var dragMonitor: Any?
     @ObservationIgnored private var lastDragCount = 0
     @ObservationIgnored private var isRunning = false
@@ -125,7 +126,8 @@ public final class IslandManager: IslandPresenting {
     public func stop() {
         isRunning = false
         NotificationCenter.default.removeObserver(self)
-        refreshTask?.cancel()
+        for task in [refreshTask, previewTask] { task?.cancel() }
+        previewTask = nil
         if let dragMonitor { NSEvent.removeMonitor(dragMonitor) }
         dragMonitor = nil
         for controller in controllers.values { controller.tearDown() }
@@ -144,6 +146,19 @@ public final class IslandManager: IslandPresenting {
     /// Opens on the display the user is looking at.
     public func open(page id: String?) {
         current?.open(page: id)
+    }
+
+    /// Shows a change for a moment. The island stays if it was open already or if the pointer is on it.
+    public func preview() {
+        guard let controller = current, !controller.machine.isOpen || previewTask != nil else { return }
+        controller.open(page: nil)
+        previewTask?.cancel()
+        previewTask = Task { [weak self, weak controller] in
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            self?.previewTask = nil
+            if let controller, !controller.machine.isPointerInside, !controller.machine.isPinned { controller.close() }
+        }
     }
 
     public func close() {

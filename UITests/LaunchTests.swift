@@ -77,6 +77,16 @@ final class LaunchTests: XCTestCase {
             capture("8 Settings \(page)")
         }
 
+        // A preset replaces the features, and Custom brings the own arrangement back.
+        settings.buttons["Preset Compact"].click()
+        XCTAssertTrue(settings.buttons["Add Stay Awake"].waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 1)
+        capture("8 Settings preset")
+        Thread.sleep(forTimeInterval: 3)
+        settings.buttons["Preset Custom"].click()
+        XCTAssertTrue(settings.buttons["Remove Stay Awake"].waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 4)
+
         // Battery was removed above. Dragging it onto another feature brings it back.
         let battery = settings.staticTexts["Battery"].firstMatch
         battery.click(
@@ -85,6 +95,7 @@ final class LaunchTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         capture("8 Settings after drag")
         XCTAssertTrue(settings.buttons["Remove Battery"].waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 3)
 
         settings.buttons["About"].firstMatch.click()
         settings.buttons["Privacy Policy…"].click()

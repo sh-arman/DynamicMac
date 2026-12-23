@@ -86,7 +86,7 @@ struct LayoutPage: View {
         } footer: {
             Text("A preset sets the size and the features. Your own arrangement is kept as Custom.")
         }
-        .onChange(of: island.arrangement) { if showsChanges { island.open(page: nil) } }
+        .onChange(of: island.arrangement) { if showsChanges { island.preview() } }
         Section {
             LayoutEditor(registry: container.droplets) { id in
                 Self.pages[id].map { page in { container.settingsPage = page } }
@@ -112,12 +112,11 @@ struct LayoutPage: View {
             LevelSlider("Corners", value: $settings.corners, in: 0.3...1.4, low: "Sharp", high: "Round")
         }
         Section {
-            Toggle("Show changes in the island", isOn: $showsChanges)
+            Toggle("Show each change in the island for a moment", isOn: $showsChanges)
             LabeledContent("You can also arrange it in the island itself.") {
                 Button("Edit in Island") { island.edit() }
             }
         }
-        .onDisappear { island.close() }
     }
 
     private static let pages: [String: SettingsView.Page] = [
