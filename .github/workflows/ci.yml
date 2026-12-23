@@ -69,11 +69,11 @@ jobs:
       - name: Check architectures and entitlements
         run: |
           app=DerivedData/Build/Products/Release/DynamicMac.app
-          lipo "$app/Contents/MacOS/DynamicMac" -verify_arch arm64 x86_64
+          lipo "$app/Contents/MacOS/DynamicMac" -archs | tee /dev/stderr | grep arm64 | grep -q x86_64
           codesign -d --entitlements - "$app" | tee entitlements.txt
           grep -q com.apple.security.app-sandbox entitlements.txt
           # A shipped app must not be open to debuggers, and this one promises to stay offline.
-          ! grep -E "get-task-allow|com.apple.security.network" entitlements.txt
+          if grep -E "get-task-allow|com.apple.security.network" entitlements.txt; then exit 1; fi
           ditto -c -k --keepParent "$app" DynamicMac.zip
       - uses: actions/upload-artifact@v6
         with:

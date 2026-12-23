@@ -174,7 +174,11 @@ public final class IslandManager: IslandPresenting {
         }
         guard pasteboard.changeCount != lastDragCount else { return }
         let mouse = NSEvent.mouseLocation
-        for controller in controllers.values where !controller.machine.isDragging {
+        for controller in controllers.values {
+            if controller.machine.isDragging {
+                controller.dragMoved(to: mouse)
+                continue
+            }
             guard controller.layout.dragZone.contains(mouse), pasteboard.types?.contains(.fileURL) == true else {
                 continue
             }

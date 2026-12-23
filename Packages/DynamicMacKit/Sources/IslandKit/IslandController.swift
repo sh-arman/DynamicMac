@@ -101,6 +101,11 @@ final class IslandController {
         change { $0.dragEntered() }
     }
 
+    /// A drag that only came near and moved on never reaches the window, so AppKit does not report its end.
+    func dragMoved(to point: CGPoint) {
+        if !layout.frame(for: visibleSize).insetBy(dx: -40, dy: -40).contains(point) { dragEnded(dropped: false) }
+    }
+
     func dragEnded(dropped: Bool) {
         change { $0.dragEnded(dropped: dropped) }
     }
