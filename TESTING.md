@@ -86,6 +86,14 @@ Record a result for each step. Nothing below is proved by CI.
 14. Move through settings and the history with VoiceOver.
 15. Leave the app running for 8 hours. Compare its memory and CPU with the targets.
 
+**Cleaner**
+
+1. Make a test folder in your home folder with a file of 600 MB and a few small ones. Allow it for Large files and press Scan. Only the large file shows, not selected.
+2. Select it, press Move to Trash and then Cancel: nothing happens. Confirm: it is in the Trash. Put it back from there.
+3. Allow the caches and the logs. The panel opens at the right folder, and another folder is refused. Caches of open apps are missing in the list.
+4. Scan, change one of the found files, then clean: that file is left in place with a reason.
+5. Quit and open the app: the folders are still allowed.
+
 ## Versions
 
 | macOS | Checked |

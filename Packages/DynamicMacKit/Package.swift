@@ -44,6 +44,9 @@ let package = Package(
         .target(
             name: "CalculatorKit", dependencies: ["CoreKit", "DesignSystem", "DropletKit"], swiftSettings: mainActor),
         .target(
+            name: "CleanKit", dependencies: ["CoreKit", "DesignSystem", "DropletKit", "PlatformKit"],
+            swiftSettings: mainActor),
+        .target(
             name: "CaptureKit",
             dependencies: ["ClipboardKit", "CoreKit", "PersistenceKit", "PlatformKit"],
             swiftSettings: mainActor
@@ -55,8 +58,8 @@ let package = Package(
         .target(
             name: "AppShell",
             dependencies: [
-                "BuiltInDroplets", "CalculatorKit", "CaptureKit", "ClipboardKit", "CoreKit", "DesignSystem", "DropletKit",
-                "IslandKit", "NotesKit", "PersistenceKit", "PlatformKit", "TrayKit",
+                "BuiltInDroplets", "CalculatorKit", "CaptureKit", "CleanKit", "ClipboardKit", "CoreKit", "DesignSystem",
+                "DropletKit", "IslandKit", "NotesKit", "PersistenceKit", "PlatformKit", "TrayKit",
             ],
             resources: [.process("Resources")],
             swiftSettings: mainActor
@@ -74,9 +77,11 @@ let package = Package(
         .testTarget(
             name: "NotesKitTests", dependencies: ["CoreKit", "NotesKit", "PersistenceKit"], swiftSettings: mainActor),
         .testTarget(name: "CalculatorKitTests", dependencies: ["CalculatorKit", "CoreKit"], swiftSettings: mainActor),
+        .testTarget(name: "CleanKitTests", dependencies: ["CleanKit"], swiftSettings: mainActor),
         .testTarget(
             name: "AppShellTests",
-            dependencies: ["AppShell", "BuiltInDroplets", "ClipboardKit", "DesignSystem", "DropletKit", "IslandKit", "PlatformKit"],
+            dependencies: [
+                "AppShell", "BuiltInDroplets", "CleanKit", "ClipboardKit", "DesignSystem", "DropletKit", "IslandKit", "PlatformKit"],
             swiftSettings: mainActor),
     ]
 )

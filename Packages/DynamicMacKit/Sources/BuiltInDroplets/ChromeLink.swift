@@ -194,8 +194,7 @@ enum ChromeHelper {
     static func allow() throws -> String? {
         // macOS runs an app that was never moved from a place that changes each time.
         guard !path.contains("/AppTranslocation/") else { throw Problem.notInstalled }
-        guard let home = getpwuid(getuid())?.pointee.pw_dir else { throw Problem.otherPlace }
-        let chrome = URL(filePath: String(cString: home), directoryHint: .isDirectory)
+        let chrome = URL.realHome
             .appending(path: "Library/Application Support/Google/Chrome", directoryHint: .isDirectory)
         let folder = chrome.appending(path: "NativeMessagingHosts", directoryHint: .isDirectory)
         let file = folder.appending(path: "\(ChromeLink.host).json", directoryHint: .notDirectory)

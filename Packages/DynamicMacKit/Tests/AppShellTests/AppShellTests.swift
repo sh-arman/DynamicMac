@@ -13,6 +13,7 @@ import Testing
 
 @testable import AppShell
 @testable import BuiltInDroplets
+@testable import CleanKit
 @testable import PlatformKit
 
 private nonisolated final class FakeLoginItem: LoginItem {
@@ -384,8 +385,9 @@ struct AppShellTests {
         timer.beginFocus()
         defer { timer.cancel() }
         downloads.add(["Sample report.pdf", "Holiday pictures.zip"].map { URL(filePath: "/tmp/\($0)") })
+        container.place = .cleaner
         // The other pages would ask players, mail or calendars of this Mac.
-        for page in [SettingsView.Page.notices, .downloads, .tools, .system, .capture, .clipboard, .island] {
+        for page in [SettingsView.Page.notices, .downloads, .tools, .system, .capture, .clipboard, .island, .cleaner] {
             container.settingsPage = page
             let view = AnyView(SettingsView(container: container))
             try await draw(page.rawValue, CGSize(width: 880, height: 1300), view, container)
@@ -394,6 +396,23 @@ struct AppShellTests {
             let card = AnyView(view.padding().background(.black).colorScheme(.dark))
             try await draw(name, CGSize(width: 230, height: 130), card, container)
         }
+        try await draw("Cleaner", CGSize(width: 900, height: 640), AnyView(MainView(container: container)), container)
+        let home = directory.appending(path: "home").resolvingSymlinksInPath()
+        let logs = home.appending(path: "Library/Logs")
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        for name in ["Sample.log", "A sample with a rather long name that needs room.log"] {
+            let file = logs.appending(path: name)
+            try Data(count: 300_000).write(to: file)
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date.now.addingTimeInterval(-2_000_000)],
+                ofItemAtPath: file.path(percentEncoded: false))
+        }
+        let cleaner = Cleaner(defaults: defaults, home: home, trash: { _ in })
+        #expect(cleaner.allow(logs, for: .logs) == nil)
+        cleaner.scan()
+        for _ in 0..<200 where cleaner.isBusy { try await Task.sleep(for: .milliseconds(10)) }
+        let list = AnyView(CleanView(cleaner: cleaner).padding())
+        try await draw("Cleaner list", CGSize(width: 680, height: 480), list, container)
         let music = container.integrations.music
         let setup = AnyView(Form { ChromeSetup(droplet: music) }.formStyle(.grouped))
         try await draw("Chrome setup", CGSize(width: 640, height: 480), setup, container)

@@ -68,6 +68,12 @@ struct PrivacyPage: View {
                 Text("New pictures in the folder you pick go to the clipboard history. Without a folder, nothing.")
             }
             LabeledContent {
+                Button("Settings") { container.settingsPage = .cleaner }
+            } label: {
+                Text("Cleaner")
+                Text("Looks only in the folders you allow, and only when you press Scan. Names are never saved.")
+            }
+            LabeledContent {
                 Button("Settings") { container.settingsPage = .notes }
             } label: {
                 Text("Notes")

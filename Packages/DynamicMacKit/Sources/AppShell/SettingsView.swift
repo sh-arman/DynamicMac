@@ -1,5 +1,6 @@
 import AppKit
 import BuiltInDroplets
+import CleanKit
 import DesignSystem
 import DropletKit
 import SwiftUI
@@ -20,6 +21,7 @@ struct SettingsView: View {
         case downloads = "Downloads"
         case tools = "Timer and Battery"
         case system = "System Monitor"
+        case cleaner = "Cleaner"
         case calendar = "Calendar"
         case mail = "Mail"
         case music = "Music"
@@ -31,7 +33,7 @@ struct SettingsView: View {
         static let groups: [(title: String, pages: [Page])] = [
             ("App", [.general, .appearance, .shortcuts, .notices]),
             ("Island", [.island, .layout]),
-            ("Content", [.clipboard, .fileTray, .notes, .calculator, .capture, .downloads, .tools, .system]),
+            ("Content", [.clipboard, .fileTray, .notes, .calculator, .capture, .downloads, .tools, .system, .cleaner]),
             ("Integrations", [.calendar, .mail, .music, .youTube]),
             ("Trust", [.privacy, .storage, .about]),
         ]
@@ -54,6 +56,7 @@ struct SettingsView: View {
             case .downloads: "arrow.down.circle.fill"
             case .tools: "timer"
             case .system: "gauge.with.dots.needle.33percent"
+            case .cleaner: "sparkles"
             case .calendar: "calendar"
             case .mail: "envelope.fill"
             case .music: "music.note"
@@ -76,6 +79,7 @@ struct SettingsView: View {
             case .capture: .purple
             case .calendar, .youTube, .notices: .red
             case .privacy, .system: .teal
+            case .cleaner: .green
             }
         }
     }
@@ -189,6 +193,13 @@ struct SettingsView: View {
                 SystemOptions(droplet: system)
                 notification(.system)
             }
+        case .cleaner:
+            Section {
+                LabeledContent("Scan, look through the list and confirm") {
+                    Button("Open Cleaner") { container.openMain(.cleaner) }
+                }
+            }
+            CleanOptions(cleaner: container.tools.cleaner)
         case .capture:
             if let storage = container.storage {
                 CapturePage(settings: storage.captureSettings, screenshots: storage.screenshots)

@@ -32,6 +32,8 @@ Only what you connect. From Mail: the sender, subject and date of the newest mes
 
 When you use Copy Text from Screen, it reads one picture of the area you select and does not keep it.
 
+The cleaner looks only in the folders you allow for it, and only when you press Scan. It reads names, sizes and dates, never the content. Files go to the Trash after you confirm. It keeps a list of dates, counts and sizes, without names.
+
 ## How to delete it
 
 Clips are deleted on their own after the time you choose. You can erase the history, clear the tray and delete your notes under Settings, Storage. Sign out of your accounts under Settings, Mail or Calendar. To remove everything, quit DynamicMac and delete it together with the data folder shown there.

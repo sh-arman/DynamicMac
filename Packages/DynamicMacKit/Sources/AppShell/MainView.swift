@@ -1,5 +1,6 @@
 import BuiltInDroplets
 import CalculatorKit
+import CleanKit
 import DesignSystem
 import NotesKit
 import SwiftUI
@@ -11,6 +12,7 @@ struct MainView: View {
         case notes = "Notes"
         case calculator = "Calculator"
         case system = "System Monitor"
+        case cleaner = "Cleaner"
 
         var id: Self { self }
 
@@ -21,6 +23,7 @@ struct MainView: View {
             case .notes: .notes
             case .calculator: .calculator
             case .system: .system
+            case .cleaner: .cleaner
             }
         }
     }
@@ -91,6 +94,7 @@ struct MainView: View {
                 Text(container.problem?.message ?? "Storage is not available.").foregroundStyle(.secondary)
             }
         case .calculator: CalculatorView(calculator: container.tools.calculator, isWindow: true)
+        case .cleaner: CleanView(cleaner: container.tools.cleaner)
         case .system:
             let system = container.tools.system
             if isUsed(system.info.id) { SystemDashboard(droplet: system) } else { unused("System", system.info.id) }

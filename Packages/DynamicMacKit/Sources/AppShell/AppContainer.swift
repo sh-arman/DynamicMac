@@ -2,6 +2,7 @@ import AppKit
 import BuiltInDroplets
 import CalculatorKit
 import CaptureKit
+import CleanKit
 import ClipboardKit
 import CoreKit
 import DesignSystem
@@ -52,6 +53,7 @@ public final class AppContainer {
         let downloads: DownloadsDroplet
         let system: SystemDroplet
         let calculator: Calculator
+        let cleaner: Cleaner
     }
 
     struct Storage {
@@ -108,7 +110,8 @@ public final class AppContainer {
                 link.notice(.system, $0, $1, $2, for: .seconds(5))
             } open: {
                 link.openMain(.system)
-            }, calculator: Calculator(defaults: defaults, pasteboard: pasteboard))
+            }, calculator: Calculator(defaults: defaults, pasteboard: pasteboard),
+            cleaner: Cleaner(defaults: defaults) { link.island?.show($0) })
         self.tools = tools
         let apps = AppsDroplet(defaults: defaults)
         var droplets: [any Droplet] = [
@@ -268,6 +271,7 @@ public final class AppContainer {
         tools.system.settings.reset()
         tools.downloads.settings.values = tools.downloads.settings.values.restored
         tools.calculator.resetSettings()
+        tools.cleaner.settings.values = tools.cleaner.settings.values.restored
         integrations.calendar.settings.reset()
         integrations.mail.settings.reset()
         integrations.music.settings.values = integrations.music.settings.values.restored

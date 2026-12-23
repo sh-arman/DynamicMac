@@ -327,6 +327,7 @@ extension SettingsView.Page {
         case .capture: "text recognition ocr folder"
         case .tools: "timer battery sound"
         case .system: "processor memory disk network"
+        case .cleaner: "clean caches logs trash space junk large files"
         case .calendar: "events google outlook reminders meetings"
         case .mail: "gmail outlook unread"
         case .music: "spotify player songs"

@@ -15,6 +15,7 @@ A module imports only modules below it.
 | `TrayKit` | Drag in and out, previews, tray tab |
 | `NotesKit` | Notes in the tab and the window, Markdown, saving as the user types |
 | `CalculatorKit` | Formula parser, calculator in the tab and the window |
+| `CleanKit` | Finding old and large files in allowed folders, the preview, moving to the Trash |
 | `BuiltInDroplets` | Timer, downloads, calendar and meetings, mail, now playing, apps, battery, stay awake |
 | `IslandKit` | Panel, notch geometry, states, displays |
 | `DropletKit` | Contract between a module and the island |
@@ -51,7 +52,7 @@ GRDB 7 on SQLite, in the sandbox container at `Application Support/DynamicMac`, 
 - Search uses FTS5 with the trigram tokenizer, kept in step by triggers.
 - Content up to 64 KB is stored in the row. Larger content is a private file named by its SHA-256, written before its row.
 - Deleting overwrites the old bytes (`secure_delete`), empties the write-ahead log, which could still hold them, and removes the backup. Erasing everything also compacts the file.
-- Copied and dropped files are stored as read-only bookmarks. The app never copies, moves or changes them.
+- Copied and dropped files are stored as read-only bookmarks. The app never copies, moves or changes them. Only the cleaner has bookmarks that allow writing, one for each folder the user allowed.
 - The file is not encrypted by the app. It relies on the sandbox, FileVault and the privacy filter.
 
 ## A copy, step by step
@@ -84,6 +85,14 @@ Scripts for other apps run in `ScriptRunner`, one after another on a queue of th
 - Chrome learns about the helper from a file in its own folder. The sandbox allows writing it only through the save panel, which is why the app has the entitlement to write to files the user selects. The file names the place of the app, so Settings asks again after the app was moved.
 - The key in `manifest.json` is public and gives the extension the same ID on every Mac. Nothing is signed with it.
 - While the extension is connected, Chrome gets no Apple events.
+
+## The cleaner
+
+- `CleanScan` looks only inside the folder the user allowed for a kind. Caches and logs have one fixed place. For the other kinds, `isAllowed` refuses the Library, hidden folders and everything outside the home folder and other disks.
+- It never follows a link and leaves out iCloud files, packages, the caches of macOS and those of open apps.
+- Nothing moves without the user's selection and a confirmation. Right before each move it checks that the item is still inside the folder with links resolved, that it is the same file with the same date, and that its app is still closed.
+- `FileManager.trashItem` is the only call that changes anything. There is no code that deletes a user's file.
+- The log keeps dates, counts and sizes, no names. There is no Mole, no administrator access and no system optimization, because the sandbox rightly allows none of it.
 
 ## Mail and online accounts
 
