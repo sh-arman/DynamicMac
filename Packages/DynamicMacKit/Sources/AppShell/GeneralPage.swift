@@ -74,7 +74,7 @@ struct GeneralPage: View {
                     Button("Reset Settings", role: .destructive) { container.resetSettings() }
                 } message: {
                     Text(
-                        "This resets appearance, shortcuts, the island and every integration. Your clips, files and apps stay, and so does what is saved, for how long and from which apps."
+                        "Resets how the app looks and works. Your clips, files, notes and accounts stay."
                     )
                 }
             Button("Show Welcome Screen") { container.showOnboarding() }
@@ -96,7 +96,7 @@ struct PerformancePage: View {
             }
         } footer: {
             Text(
-                "Players, mail, the clipboard and the system monitor are looked at about half as often. Backgrounds are solid instead of glass, and nothing moves by itself."
+                "Looks for changes about half as often, with solid backgrounds and no movement."
             )
         }
         .onChange(of: general.values) { container.applyPower() }

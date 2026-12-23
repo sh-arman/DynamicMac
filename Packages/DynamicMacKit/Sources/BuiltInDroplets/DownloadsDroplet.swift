@@ -281,7 +281,7 @@ public struct DownloadsOptions: View {
             Toggle("Progress beside the notch", isOn: $settings.showsBesideNotch)
         } footer: {
             Text(
-                "Only the names in this folder are read, and only on this Mac. Progress appears for apps that report it to macOS. The card shows while there is something on it."
+                "Only file names are read. Progress shows for apps that report it to macOS."
             )
         }
     }

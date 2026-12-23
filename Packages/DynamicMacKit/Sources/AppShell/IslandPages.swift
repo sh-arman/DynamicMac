@@ -97,7 +97,7 @@ struct LayoutPage: View {
             Text("2. Choose what goes where")
         } footer: {
             Text(
-                "The dark picture is your open island. Drag a feature from the list above onto a place to put it there, or to the edge of a place to add it beside. The arrows on each place do the same with a click. A feature that is not in the island does no work."
+                "Drag a feature onto a place in the picture, or use the arrows. What is not in the island does no work."
             )
         }
         Section("3. Adjust the size") {

@@ -36,7 +36,7 @@ struct TrayPage: View {
             ClearTrayButton(tray: tray)
         } footer: {
             Text(
-                "Old items leave the next time the tray opens. Pinned items stay. Your own files are never deleted. Text and pictures you dropped exist only in the tray, so they are deleted with their item."
+                "Your own files are never deleted. Dropped text and pictures exist only here and go with their item. Pinned items stay."
             )
         }
     }

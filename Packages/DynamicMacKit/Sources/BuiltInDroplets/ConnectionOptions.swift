@@ -158,7 +158,7 @@ public struct MailOptions: View {
             } footer: {
                 if droplet.sources.count > 1 {
                     Text(
-                        "The default is what the card shows and what its arrow opens. An account that is also in the Mail app is counted twice under All, so hide it in one of them."
+                        "If an account is also in the Mail app, hide it in one of them, or it counts twice."
                     )
                 }
             }

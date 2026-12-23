@@ -58,7 +58,7 @@ struct NoticesPage: View {
             }
         } footer: {
             Text(
-                "Notices in the quiet hours are left out, not shown later. The unread count, the calendar and your history stay up to date. macOS does not tell apps like this one when a Focus is on, so set the times here."
+                "Notices in these hours are left out, not shown later. A Focus of macOS does not count."
             )
         }
     }

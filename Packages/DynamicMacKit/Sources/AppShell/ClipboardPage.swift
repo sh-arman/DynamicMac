@@ -29,7 +29,7 @@ struct ClipboardPage: View {
                 LabeledContent("Paused") { Button("Resume") { clipboard.resume() } }
             case .blocked:
                 Text(
-                    "macOS is set to ask or refuse when DynamicMac reads the clipboard. To save copies automatically, allow it under Privacy & Security, Paste from Other Apps, in System Settings. Until then, use Save Current Copy Now in the menu."
+                    "macOS does not let DynamicMac read the clipboard. Allow it under Privacy & Security, Paste from Other Apps, in System Settings."
                 )
                 .foregroundStyle(.secondary)
                 Button("Check Again") { clipboard.refresh() }

@@ -53,7 +53,7 @@ struct PrivacyPage: View {
             }
             reader(
                 container.integrations.calendar.info,
-                "Events are read from this Mac and the accounts you connect, for the island, the calendar page and reminders. An event changes only when you press Save or Delete."
+                "Events of the calendars you connect. One changes only when you press Save or Delete."
             )
             reader(
                 container.integrations.mail.info,

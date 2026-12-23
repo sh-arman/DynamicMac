@@ -85,7 +85,7 @@ public struct MediaPermissions: View {
             Text("Music and video")
         } footer: {
             Text(
-                "Controls in a browser are one item in its own menu. While it is on, every app you allow under Automation can use the pages in that browser, so turn it off when you no longer need it."
+                "Controls are one item in the browser's menu. While it is on, every app you allow under Automation can use the pages there."
             )
         }
         .whileVisible { await droplet.watch(isWatched: true) }

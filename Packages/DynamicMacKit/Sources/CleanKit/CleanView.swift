@@ -276,7 +276,7 @@ public struct CleanOptions: View {
             Text("What to look for")
         } footer: {
             Text(
-                "Nothing is ever deleted here. What you confirm goes to the Trash. Links, files in iCloud Drive, the caches of macOS and those of open apps are left alone."
+                "What you confirm goes to the Trash. iCloud Drive, macOS and open apps are left alone."
             )
         }
         Section {
