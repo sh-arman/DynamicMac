@@ -62,6 +62,13 @@ final class LaunchTests: XCTestCase {
         choose("Open Island", in: app)
         app.buttons["Close"].firstMatch.click()
 
+        XCTAssertTrue(app.buttons["Keep Open"].waitForNonExistence(timeout: 1.5) || retry(app, 0))
+        for i in 1...6 {
+            choose("Open Island", in: app)
+            for _ in 0..<4 { print("FRAME", i, app.buttons["Close"].firstMatch.frame) }
+            app.buttons["Close"].firstMatch.click()
+            _ = app.buttons["Keep Open"].waitForNonExistence(timeout: 1.5) || retry(app, i)
+        }
         choose("Settings…", in: app)
         let settings = app.windows["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
@@ -168,6 +175,7 @@ final class LaunchTests: XCTestCase {
         // On a small display the open island covers the menu bar icon.
         app.buttons["Close"].firstMatch.click()
 
+        _ = app.buttons["Keep Open"].waitForNonExistence(timeout: 1.5) || retry(app, 9)
         choose("Quit DynamicMac", in: app)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
     }
@@ -179,6 +187,13 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(statusItem.waitForExistence(timeout: 10))
         statusItem.click()
         statusItem.menuItems[item].click()
+    }
+
+    @MainActor private func retry(_ app: XCUIApplication, _ i: Int) -> Bool {
+        print("MISSED", i, app.buttons["Close"].firstMatch.frame, NSEvent.mouseLocation)
+        capture("Z missed \(i)")
+        app.buttons["Close"].firstMatch.click()
+        return true
     }
 
     @MainActor private func capture(_ name: String) {

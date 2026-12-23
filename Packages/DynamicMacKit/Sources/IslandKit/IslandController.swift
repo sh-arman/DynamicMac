@@ -3,6 +3,7 @@ import DesignSystem
 import DropletKit
 import Observation
 import SwiftUI
+import os
 
 /// Runs the island on one display. Every change goes through `change`, which animates at most once.
 @Observable
@@ -71,6 +72,16 @@ final class IslandController {
     }
 
     func show() {
+        // swift-format-ignore
+        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { event in
+            MainActor.assumeIsolated {
+                let hit = event.window?.contentView?.hitTest(event.locationInWindow)
+                let text =
+                    "type \(event.type.rawValue) window \(type(of: event.window)) at \(NSEvent.mouseLocation) in \(event.locationInWindow) hit \(type(of: hit)) state \(self.machine.state) size \(self.visibleSize) active \(NSApp.isActive) key \(self.panel.isKeyWindow)"
+                Logger(subsystem: "DIAG", category: "x").notice("\(text, privacy: .public)")
+            }
+            return event
+        }
         host.show(IslandView(controller: self))
         host.onPointerMoved = { [weak self] in self?.checkPointer() }
         host.onSwipe = { [weak self] in self?.swiped($0) }
@@ -261,6 +272,9 @@ final class IslandController {
     }
 
     private func change(_ edit: (inout Content) -> Void = { _ in }) {
+        defer {
+            Logger(subsystem: "DIAG", category: "x").notice("now \(String(describing: self.machine), privacy: .public)")
+        }
         let old = Content(machine: machine, page: page, isEditing: isEditing)
         var next = old
         edit(&next)
