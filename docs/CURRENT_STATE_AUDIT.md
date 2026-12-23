@@ -44,8 +44,8 @@ Difficulty: S is hours, M is about a milestone step, L needs its own milestone.
 | Calendars from this Mac, including Google and Outlook | Built, not proven | No current event or end time | Show both, add per-calendar notices | M | Time zones, current event | Reminder test |
 | Meeting links and Join | Built, not proven | Provider shown only in a tooltip | Show provider and time left | S | Exists | Link safety test |
 | Reminders before meetings | Built, not proven | One rule for all calendars, no quiet hours | Per-calendar rules, quiet hours | M | Rule tests | Rule test |
-| App icon | Works | None known | Keep, compare at 16 points | S | – | In the app target, seen in Finder and About views |
-| About page | Partial | No build number, licenses, acknowledgements or privacy policy | Add them | S | Page opens | Built today |
+| App icon | Works | None known | Keep, compare at 16 points | S | – | In the app target, built with every release |
+| About page | Partial | No build number, licenses, acknowledgements, privacy policy or email address | Add them | S | Page opens | Builds and runs on the MacBook Pro. The page itself was not viewed there |
 | Updates | Missing | No network access, and the repository is private | See feasibility | M | Version comparison | – |
 
 ## Architecture findings
@@ -54,7 +54,7 @@ Good and worth keeping: one direction of module dependencies, one owner for stor
 
 | # | Finding | Priority | Proposed fix |
 | --- | --- | --- | --- |
-| A1 | Seven settings classes each repeat the same load and save code (74 lines touch `UserDefaults`), and none can reset | High | One small property wrapper or helper with a default value, so reset and tests come free |
+| A1 | A dozen files repeat the same load and save code for settings (77 calls to `UserDefaults`), and none can reset | High | One small property wrapper or helper with a default value, so reset and tests come free |
 | A2 | AppleScript runs on the main thread. A slow app gets a 60-second rest after one slow call, but that call can still freeze the interface for up to 2 seconds | High | Replace with extensions and accounts. Where scripts stay, keep the rest rule |
 | A3 | A Droplet has no declared settings view or sync state, so Settings knows three of them by name | High | Extend the `Droplet` contract with an optional settings view and connection state |
 | A4 | Style values are written inside views | Medium | Tokens first, then move one screen at a time |
@@ -69,3 +69,4 @@ Good and worth keeping: one direction of module dependencies, one owner for stor
 - The UI walk passes on a macOS 27.0.1 virtual machine, including a real drag in Settings.
 - The release build starts on macOS 15.8.3 and 26.7.3. macOS 14 and Intel are untested.
 - Nobody has yet connected a real calendar, mailbox, browser or music app in version 0.2.
+- Open question: after the last start on the MacBook Pro, processor use reached about 50% for roughly 10 seconds, then settled at 0.1 to 0.3%. Memory peaked at 167 MB and settled near 139 MB, compared with 86 to 94 MB before. Whether someone was using the app then is unknown. Measure it again in milestone 1.

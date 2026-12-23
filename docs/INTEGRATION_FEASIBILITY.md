@@ -31,7 +31,7 @@ Accounts and online covers need network access. Today the sandbox gives the app 
 
 ## Outlook
 
-- The new Outlook app cannot be scripted. [Microsoft, cancelled August 2026](https://mc.merill.net/message/RM88537)
+- The new Outlook app cannot be scripted. [Marked cancelled, in a public copy of the Microsoft roadmap](https://mc.merill.net/message/RM88537)
 - Sign-in without a client secret is supported for desktop apps. [Microsoft](https://learn.microsoft.com/en-us/graph/auth/auth-concepts)
 - `Mail.ReadBasic` covers sender, subject and date without the text, and one registration covers personal and work accounts, according to a [third-party guide](https://www.unipile.com/microsoft-graph-oauth-email/). To prove with a real account. I could not read Microsoft's own permission table.
 - An organization can require an administrator's approval. The app must say so and not blame the user.
