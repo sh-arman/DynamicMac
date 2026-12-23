@@ -215,66 +215,6 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
     }
 
-    @MainActor func testCalendar() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["--temporary-data", "DynamicMac.UITests.Calendar"]
-        app.launch()
-        app.buttons["Get Started"].click()
-        choose("Open DynamicMac", in: app)
-        let main = app.windows["DynamicMac"]
-        main.buttons["Connect the calendars on this Mac"].click()
-        let alert = XCUIApplication(bundleIdentifier: "com.apple.UserNotificationCenter")
-        Thread.sleep(forTimeInterval: 3)
-        capture("C permission")
-        for name in ["Allow Full Access", "Allow", "OK"] where alert.buttons[name].firstMatch.exists {
-            alert.buttons[name].firstMatch.click()
-            break
-        }
-        Thread.sleep(forTimeInterval: 3)
-        capture("C week")
-        let new = main.buttons["New Event"]
-        XCTAssertTrue(new.waitForExistence(timeout: 5))
-        XCTAssertTrue(new.isEnabled)
-        new.click()
-        XCTAssertTrue(app.buttons["Add Event"].waitForExistence(timeout: 5))
-        app.typeText("Design review")
-        capture("C editor")
-        app.buttons["Add Event"].click()
-        let event = main.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Design review'")).firstMatch
-        XCTAssertTrue(event.waitForExistence(timeout: 5))
-        capture("C week with event")
-        event.click()
-        XCTAssertTrue(app.buttons["Edit…"].waitForExistence(timeout: 5))
-        capture("C details")
-        app.buttons["Edit…"].click()
-        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 5))
-        app.typeKey("a", modifierFlags: .command)
-        app.typeText("Planning")
-        app.buttons["Save"].click()
-        let changed = main.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Planning'")).firstMatch
-        XCTAssertTrue(changed.waitForExistence(timeout: 5))
-        for view in ["Day", "Month", "Agenda"] {
-            main.radioButtons[view].click()
-            Thread.sleep(forTimeInterval: 1)
-            capture("C \(view)")
-        }
-        let search = main.textFields.firstMatch
-        search.click()
-        app.typeText("plan")
-        Thread.sleep(forTimeInterval: 1)
-        capture("C search")
-        main.buttons.matching(NSPredicate(format: "label CONTAINS 'Planning'")).firstMatch.click()
-        XCTAssertTrue(app.buttons["Delete…"].waitForExistence(timeout: 5))
-        app.buttons["Delete…"].click()
-        Thread.sleep(forTimeInterval: 1)
-        capture("C delete")
-        app.windows.buttons["Delete Event"].firstMatch.click()
-        Thread.sleep(forTimeInterval: 2)
-        capture("C deleted")
-        XCTAssertFalse(changed.exists)
-        app.terminate()
-    }
-
     @MainActor private func choose(_ item: String, in app: XCUIApplication) {
         // On a small display the open island covers the menu bar icon, also while settings show a preview of it.
         XCTAssertTrue(app.buttons["Keep Open"].waitForNonExistence(timeout: 8))

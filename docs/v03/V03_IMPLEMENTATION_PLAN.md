@@ -158,3 +158,23 @@ Built on 23 December 2026, version 0.3.0 (11). The owner put the system monitor 
 **Seen by a person:** nothing yet in this version. **Untested:** signing in to Google and Microsoft, because the app is not registered with them yet, so the Connect buttons for them stay hidden. The pause and Allow Controls with a real YouTube page. Safari's delay after a pause.
 
 **Limits:** only the main calendar of an online account. With Chrome's setting off, a pause made while Chrome is not in front shows after 10 seconds. No app can open Chrome's menu item without the Accessibility permission.
+
+## Milestone 8: result
+
+Built on 23 December 2026, version 0.3.0 (12).
+
+**Calculator:** its own parser with precedence, functions, percent and degrees or radians. No text is ever run as code, and long or deeply nested text is refused. History, undo, copy, keyboard, in the island and in the window.
+
+**Main window:** Calendar, Notes, Calculator and System Monitor with a sidebar. It can be resized. Opening the app again now leads here.
+
+**Calendar:** day, week, month and agenda, search, choice of calendars, the next meeting with Join. Events in the calendars of this Mac can be added, changed and deleted, each after Save or a confirmation. A repeating event asks whether later ones change too.
+
+**Notes:** folders, tags, search, Markdown with check boxes, and inserting the copied text. Text that an app marks as private is not inserted.
+
+**Command search:** ⌃⌥K finds every page and action and the notes, and works out formulas.
+
+**Run:** 156 package tests and a release build on the MacBook Pro. Two UI walks on a cloud Mac. One of them allowed the calendar and added, changed, found and deleted a real event in the empty calendar of that machine. It is not in the repository, because on a personal Mac it would write to a real calendar.
+
+**Seen by a person:** nothing yet. **Untested:** repeating events in a real calendar, calendars of iCloud, Google or Exchange accounts, VoiceOver, macOS before 27.
+
+**Limits:** Google and Outlook events from a direct sign-in are read only. Events with guests are changed in the Calendar app, because macOS would write to the guests. The search covers one year back and one ahead. No new permission, entitlement or dependency.
