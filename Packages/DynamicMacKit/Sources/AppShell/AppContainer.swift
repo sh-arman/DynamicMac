@@ -125,7 +125,7 @@ public final class AppContainer {
                 return tray?.accept(pasteboard) ?? false
             })
         link.island = island
-        if !onboarding.isFinished, !droplets.isArranged { island.reset() }
+        if !onboarding.isFinished, !registry.isArranged { island.reset() }
         link.openSettings = { [weak self] in self?.openSettings() }
         connectNotices()
     }
