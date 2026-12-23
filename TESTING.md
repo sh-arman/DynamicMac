@@ -44,7 +44,7 @@ Record a result for each step. Nothing below is proved by CI.
 1. Turn the Dock icon off under Settings, General. The icon goes and the window stays. Turn it on again. One icon appears, and the menus at the top of the screen work.
 2. Right-click the Dock icon. Clipboard History, Open Island and Settings each work.
 3. Turn both icons off and quit from General. Open the app from Applications while it runs: settings appear.
-4. Change a timer button and turn off its sound. The card and the end of the timer follow.
+4. Change a timer button and turn off its sound. The card and the end of the timer follow. Press Focus on the timer card: the break starts by itself.
 5. Set the tray to remove items after 1 day. After a day, unpinned items are gone and the original files are still there.
 6. Pause and resume the clipboard under Privacy.
 
@@ -63,7 +63,10 @@ Record a result for each step. Nothing below is proved by CI.
 2. Drag a photo from Photos and a message from Mail.
 3. Quit, open the app and drag a file out again.
 4. Choose the screenshot folder, take a screenshot and search for a word in it.
-5. Copy text from the screen. macOS asks for Screen Recording the first time.
+5. Under Settings, Downloads, choose the Downloads folder. Download a large file in Safari and one in Chrome. The percentage shows beside the notch, and a notice with Show comes at the end.
+6. Under Settings, Notifications, set New mail to Beside the notch and Copies to Off. Send yourself a mail and copy something.
+7. Turn on quiet hours around the current time. No mail notice comes. A timer still ends with a notice.
+8. Copy text from the screen. macOS asks for Screen Recording the first time.
 
 **Droplets and system**
 

@@ -180,3 +180,15 @@ Built on 23 December 2026, version 0.3.0 (13).
 **Seen by a person:** nothing yet. **Untested:** repeating events in a real calendar, calendars of iCloud, Google or Exchange accounts, VoiceOver, macOS before 27.
 
 **Limits:** Google and Outlook events from a direct sign-in are read only. Events with guests are changed in the Calendar app, because macOS would write to the guests. The search covers one year back and one ahead. No new permission, entitlement or dependency.
+
+## Milestone 10: result
+
+Built on 23 December 2026, version 0.3.0 (14).
+
+**Notifications page:** for each of nine kinds: open the island, stay beside the notch, or off, and with or without a sound. How long notices stay, whether they show names and titles, and quiet hours with an exception for meetings and timers. The switches that mail, music and the clipboard had before keep their value.
+
+**No flood:** one notice at a time, important ones first. Several of one kind that nobody has seen yet become one, such as "9 new messages".
+
+**New:** a focus timer with breaks (Pomodoro). Downloads from a folder the user picks, with progress for apps that report it to macOS. A notice of its own for screenshots, with Copy. Announcements of new mail by account.
+
+**Limits:** updates of DynamicMac are not announced, because the app does not look for them on the internet. Cleanup progress comes with milestone 7. macOS does not tell the app when a Focus is on. Whether a meeting is in progress is known only from the calendar. No new permission, entitlement or dependency.

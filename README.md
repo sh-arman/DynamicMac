@@ -10,6 +10,8 @@ A native macOS app that turns the top of your screen into a small workspace. Eve
 - **Calendar and mail:** your next events with a Join button and reminders, and unread mail, from the calendars and the Mail app of this Mac or straight from Gmail and Outlook.
 - **Main window:** the whole calendar by day, week, month or as a list, where you can add, change and delete events of this Mac. Notes with folders, tags, search and Markdown. A calculator that reads whole formulas. A system monitor.
 - **Command search:** finds every page, action and note from the keyboard, and works out formulas.
+- **Notifications:** new mail, meetings, downloads, timers and warnings, each open, beside the notch or off, with quiet hours.
+- **Focus timer and downloads:** focus and breaks in turn, and the progress of files on their way to a folder you pick.
 - **Your layout:** drag features in, out and around the island, and add the apps you use most.
 - **Your look:** light, dark or Custom: glass, colors, cards, edges, shadows, corners and motion, with a live preview.
 

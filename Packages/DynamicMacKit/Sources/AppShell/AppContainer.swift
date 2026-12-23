@@ -49,8 +49,8 @@ public final class AppContainer {
     struct Tools {
         let timer: TimerDroplet
         let battery: BatteryDroplet
-        let system: SystemDroplet
         let downloads: DownloadsDroplet
+        let system: SystemDroplet
         let calculator: Calculator
     }
 

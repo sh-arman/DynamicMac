@@ -3,6 +3,7 @@ import CoreKit
 import DesignSystem
 import DropletKit
 import Observation
+import SwiftUI
 
 public nonisolated enum IslandStyle: String, CaseIterable, Sendable {
     /// From the notch where there is one, floating elsewhere.

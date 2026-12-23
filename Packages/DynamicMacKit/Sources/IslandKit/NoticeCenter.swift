@@ -1,6 +1,7 @@
 import AppKit
 import DropletKit
 import Observation
+import SwiftUI
 
 /// Shows one notice at a time, the way the user set its kind, and keeps the others until it is their turn.
 @Observable

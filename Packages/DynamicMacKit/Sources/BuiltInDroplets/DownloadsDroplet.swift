@@ -138,8 +138,9 @@ public final class DownloadsDroplet: Droplet {
 
     private func read() {
         let new = progress.filter { !$0.value.isFinished }.map { id, progress in
+            // `fileURL` is still empty for a moment at the start, but `userInfo` has it already.
             Transfer(
-                id: id, name: Self.name(progress.fileURL),
+                id: id, name: Self.name(progress.userInfo[.fileURLKey] as? URL),
                 fraction: progress.isIndeterminate ? nil : (progress.fractionCompleted * 100).rounded() / 100)
         }
         .sorted { ($0.name, $0.id.uuidString) < ($1.name, $1.id.uuidString) }

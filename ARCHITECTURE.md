@@ -15,7 +15,7 @@ A module imports only modules below it.
 | `TrayKit` | Drag in and out, previews, tray tab |
 | `NotesKit` | Notes in the tab and the window, Markdown, saving as the user types |
 | `CalculatorKit` | Formula parser, calculator in the tab and the window |
-| `BuiltInDroplets` | Timer, calendar and meetings, mail, now playing, apps, battery, stay awake |
+| `BuiltInDroplets` | Timer, downloads, calendar and meetings, mail, now playing, apps, battery, stay awake |
 | `IslandKit` | Panel, notch geometry, states, displays |
 | `DropletKit` | Contract between a module and the island |
 | `PersistenceKit` | SQLite, migrations, search, content files |
@@ -67,7 +67,7 @@ GRDB 7 on SQLite, in the sandbox container at `Application Support/DynamicMac`, 
 
 - **One window for each display, and it never changes size.** It has room for the largest island. macOS sends a click to whatever is below where nothing is drawn, so the empty part does not block the menu bar. Never set `ignoresMouseEvents` on it: that turns this off for good. A display change moves the window and keeps the island open.
 - **`IslandMachine` decides.** Its states are idle, active, hovering, expanding, expanded, pinned, dragging and collapsing. Events go in, and size, page and timers follow. `IslandController.change` is the only place that applies a result, with at most one animation.
-- **`NoticeCenter` shows one notice at a time.** More important ones go first, the others wait until they were shown or have expired. Urgent notices, such as a finished timer or a meeting, also appear in an open island. Nothing is shown while the display sleeps.
+- **`NoticeCenter` shows one notice at a time.** More important ones go first, the others wait until they were shown or have expired. Urgent notices, such as a finished timer or a meeting, also appear in an open island. Nothing is shown while the display sleeps. `NoticeSettings` decides for each `NoticeKind` whether it opens the island, stays beside the notch or is off, and whether it has a sound. Several waiting notices of one kind become one. A notice without a kind answers something the user just did and always appears.
 - **One body, three contents.** `IslandShape` draws the island, and its size, corners and top curves animate together. The closed, notice and open contents share one place and fade inside it. The cover of what plays moves between them.
 - **The layout is data.** `IslandPreset` holds the size, the spacing and the features. The settings and `DropletRegistry` hold what is in use, and a preset only writes to them. `IslandMetrics` limits every saved number before it reaches the window.
 - **Activities.** Each Droplet may have a `CompactStatus` with an importance. The closed island shows the first two, and a sideways swipe changes which one is in front.
@@ -98,3 +98,5 @@ Scripts for other apps run in `ScriptRunner`, one after another on a queue of th
 - App Store: Apple rarely approves the `temporary-exception.apple-events` entitlement those interfaces need. `Automation.permittedApps` reads the entitlement at runtime, so a build without it hides now playing and mail, and everything else works.
 - WeatherKit needs a paid developer account, which would stop anyone from building the app from source, so there is no weather Droplet.
 - macOS does not announce new screenshots, so the user picks the folder to watch.
+- The progress of a download comes from `Progress.addSubscriber(forFileURL:)`, for apps that publish it. Files that only appear are found by `FolderWatch`.
+- An app without a special entitlement cannot ask whether a Focus is on, so quiet hours are times in the settings.
