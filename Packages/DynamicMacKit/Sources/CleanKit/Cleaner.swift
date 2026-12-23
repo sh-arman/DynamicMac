@@ -78,11 +78,10 @@ public final class Cleaner {
 
     /// - Parameter trash: Replaced in tests, which never use the real Trash.
     public init(
-        defaults: UserDefaults, home: URL = .realHome,
+        defaults: UserDefaults, present: @escaping (IslandNotice) -> Void = { _ in }, home: URL = .realHome,
         trash: @escaping @Sendable (URL) throws -> Void = {
             try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
-        },
-        present: @escaping (IslandNotice) -> Void = { _ in }
+        }
     ) {
         settings = CleanSettings(defaults: defaults)
         self.home = home
@@ -231,10 +230,11 @@ public final class Cleaner {
         let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
         let home = home
         // Off the main thread, because macOS first works out what it could clear.
-        let values = await Task.detached { try? home.resourceValues(forKeys: keys) }.value
-        guard let total = values?.volumeTotalCapacity, total > 0,
-            let available = values?.volumeAvailableCapacityForImportantUsage
-        else { return }
+        let (total, available) = await Task.detached {
+            let values = try? home.resourceValues(forKeys: keys)
+            return (values?.volumeTotalCapacity, values?.volumeAvailableCapacityForImportantUsage)
+        }.value
+        guard let total, total > 0, let available else { return }
         space = Space(available: min(max(available, 0), Int64(total)), total: Int64(total))
     }
 

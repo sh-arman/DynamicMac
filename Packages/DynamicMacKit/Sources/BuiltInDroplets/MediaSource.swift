@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 
 /// A website the browsers are searched for.
 public nonisolated enum MediaSite: String, CaseIterable, Codable, Identifiable, Sendable {
@@ -153,7 +154,18 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         }
         guard self == .music else { return nil }
         return await Automation.run("return raw data of artwork 1 of current track", in: bundleID)?
-            .data.flatMap { NSImage(data: $0) }
+            .data.flatMap(Self.smallImage)
+    }
+
+    /// Covers can have thousands of pixels, and at full size one of them takes more memory than the whole island.
+    private static func smallImage(_ data: Data) -> NSImage? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 600,
+        ]
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+            let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        else { return nil }
+        return NSImage(cgImage: image, size: .zero)
     }
 
     // MARK: Music and Spotify

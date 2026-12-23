@@ -111,7 +111,7 @@ public final class AppContainer {
             } open: {
                 link.openMain(.system)
             }, calculator: Calculator(defaults: defaults, pasteboard: pasteboard),
-            cleaner: Cleaner(defaults: defaults) { link.island?.show($0) })
+            cleaner: Cleaner(defaults: defaults, present: { link.island?.show($0) }))
         self.tools = tools
         let apps = AppsDroplet(defaults: defaults)
         var droplets: [any Droplet] = [

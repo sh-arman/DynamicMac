@@ -396,7 +396,8 @@ struct AppShellTests {
             let card = AnyView(view.padding().background(.black).colorScheme(.dark))
             try await draw(name, CGSize(width: 230, height: 130), card, container)
         }
-        try await draw("Cleaner", CGSize(width: 900, height: 640), AnyView(MainView(container: container)), container)
+        try await draw(
+            "Cleaner window", CGSize(width: 900, height: 640), AnyView(MainView(container: container)), container)
         let home = directory.appending(path: "home").resolvingSymlinksInPath()
         let logs = home.appending(path: "Library/Logs")
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
@@ -411,7 +412,7 @@ struct AppShellTests {
         #expect(cleaner.allow(logs, for: .logs) == nil)
         cleaner.scan()
         for _ in 0..<200 where cleaner.isBusy { try await Task.sleep(for: .milliseconds(10)) }
-        let list = AnyView(CleanView(cleaner: cleaner).padding())
+        let list = AnyView(CleanView(cleaner: cleaner).padding().background(.black).colorScheme(.dark))
         try await draw("Cleaner list", CGSize(width: 680, height: 480), list, container)
         let music = container.integrations.music
         let setup = AnyView(Form { ChromeSetup(droplet: music) }.formStyle(.grouped))

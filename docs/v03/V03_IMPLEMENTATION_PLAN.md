@@ -212,3 +212,25 @@ Built on 23 December 2026, version 0.3.0 (15).
 **Run:** 169 package tests and a release build on the MacBook Pro. Opening and closing the island 120 times showed no steady growth in memory. At rest the app took about 0.35% of one core and 79 MB over 2 minutes.
 
 **Seen by a person:** nothing yet. **Untested:** the new pages by hand, light mode, VoiceOver, hours of use.
+
+## Milestone 5: result
+
+Built on 23 December 2026, version 0.3.0 (16). An extension for Chrome in place of the setting for Apple events. Safari waits for a paid developer account.
+
+**Works:** title, artist, position, play, pause, skip, seek, a picture and Show, on YouTube and YouTube Music. News arrives at once instead of every few seconds. Settings has three steps, because no app may install an extension by itself.
+
+**Run:** the extension in Chromium on Linux with stand-in pages. The package tests. On the MacBook Pro, the helper of the installed app: it takes about 3 MB, shows no window and ends with Chrome or the app.
+
+**Seen by a person:** nothing yet. **Untested:** the real extension in the owner's Chrome, the real YouTube pages and the save panel. Those need the owner's clicks.
+
+## Milestone 7: result
+
+Built on 23 December 2026, version 0.3.0 (18). The owner chose a cleaner of our own that only moves files to the Trash.
+
+**Works:** app caches, old logs, old downloads and large files, each in a folder the user allows. A scan, a list with every item, selection, a confirmation, the move, a result with what was left in place, and a log without names. A scan and a clean can be cancelled.
+
+**Left out:** Mole, an uninstaller, leftovers of removed apps and system optimization. They need access that the sandbox does not give, or guesses about which files belong to an app.
+
+**Run:** package tests in a temporary folder with a stand-in for the Trash: links, changed files, open apps, forbidden places, cancelling. On the MacBook Pro, a sandboxed test app moved a file and a folder to the real Trash.
+
+**Seen by a person:** nothing yet. **Untested:** a real clean with folders allowed in the open panel, and access to them after a restart.

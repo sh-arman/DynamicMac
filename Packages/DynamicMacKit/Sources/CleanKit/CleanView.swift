@@ -64,7 +64,8 @@ public struct CleanView: View {
                 Text("Choose where DynamicMac may look. You see every file before anything moves to the Trash.")
                     .foregroundStyle(.secondary)
                 ForEach(CleanKind.allCases) { kind in
-                    FolderRow(cleaner: cleaner, kind: kind).padding(Spacing.card).cardSurface()
+                    FolderRow(cleaner: cleaner, kind: kind)
+                        .padding(Spacing.card).cardSurface()
                 }
             }
         }
@@ -221,29 +222,23 @@ struct FolderRow: View {
 
     var body: some View {
         let isAllowed = cleaner.settings.folders[kind.rawValue] != nil
-        LabeledContent {
-            HStack {
+        HStack(spacing: Spacing.medium) {
+            SymbolTile(kind.symbol, color: kind.color)
+            VStack(alignment: .leading, spacing: Spacing.hair) {
+                Text(kind.title)
+                Text(problem ?? kind.explanation).font(.caption)
+                    .foregroundStyle(problem == nil ? Color.secondary : .orange)
+                if isAllowed {
+                    Text(cleaner.folderName(of: kind).map { "Looks in \($0)" } ?? "The folder is gone. Allow it again.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: Spacing.small)
+            Group {
                 if isAllowed { Button("Stop") { cleaner.disallow(kind) } }
                 Button(isAllowed ? "Change…" : "Allow…") { problem = cleaner.choose(kind) }
             }
             .disabled(cleaner.isBusy)
-        } label: {
-            Label {
-                VStack(alignment: .leading, spacing: Spacing.hair) {
-                    Text(kind.title)
-                    Text(problem ?? kind.explanation).font(.caption).foregroundStyle(
-                        problem == nil ? Color.secondary : .orange)
-                    if isAllowed {
-                        Text(
-                            cleaner.folderName(of: kind).map { "Looks in \($0)" }
-                                ?? "The folder is gone. Allow it again."
-                        )
-                        .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            } icon: {
-                SymbolTile(kind.symbol, color: kind.color)
-            }
         }
     }
 }
