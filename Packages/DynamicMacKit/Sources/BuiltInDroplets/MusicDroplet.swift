@@ -390,30 +390,30 @@ struct ControlsGuide: View {
     let droplet: MusicDroplet
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.small) {
-            HStack(spacing: Spacing.small) {
+        VStack(alignment: .leading, spacing: Spacing.snug) {
+            HStack(spacing: Spacing.snug) {
                 AppIcon(bundleID: browser.bundleID).frame(width: 18, height: 18).accessibilityHidden(true)
-                Text(browser.controlsPlace).font(.callout.weight(.semibold)).lineLimit(1)
+                Text(browser.controlsPlace).font(.callout).foregroundStyle(.secondary)
+                step(1, browser == .chrome ? "View" : "Settings")
+                step(2, "Developer")
                 Spacer(minLength: 0)
                 IconButton("Close", symbol: "xmark") { droplet.stopGuide() }
             }
-            HStack(spacing: Spacing.tiny) {
-                ForEach(Array(browser.controlsSteps.enumerated()), id: \.offset) { index, step in
-                    if index > 0 {
-                        Image(systemName: "chevron.compact.right").foregroundStyle(.secondary).accessibilityHidden(true)
-                    }
-                    Label(step, systemImage: "\(index + 1).circle.fill")
-                        .labelStyle(.titleAndIcon)
-                        .font(.callout.weight(.medium))
-                        .lineLimit(1)
-                        .padding(.horizontal, Spacing.small)
-                        .padding(.vertical, Spacing.tiny)
-                        .background(.primary.opacity(0.14), in: .capsule)
-                }
-            }
-            .minimumScaleFactor(0.75)
+            step(3, "Allow JavaScript from Apple Events")
         }
+        .fixedSize(horizontal: false, vertical: true)
         .task { await droplet.watch(isWatched: true) }
+    }
+
+    /// The words are those of the menu, so they must never be shortened.
+    private func step(_ number: Int, _ name: String) -> some View {
+        Label(name, systemImage: "\(number).circle.fill")
+            .labelStyle(.titleAndIcon)
+            .font(.callout.weight(.semibold))
+            .fixedSize()
+            .padding(.horizontal, Spacing.small)
+            .padding(.vertical, 3)
+            .background(.primary.opacity(0.14), in: .capsule)
     }
 }
 
@@ -669,13 +669,7 @@ extension MediaSource {
     }
 
     /// Where the setting is that lets other apps use the player of a page.
-    var controlsPlace: String {
-        self == .chrome ? "Click these three in Chrome's menu bar" : "Turn this on in Safari's settings"
-    }
-
-    var controlsSteps: [String] {
-        [self == .chrome ? "View" : "Settings", "Developer", "Allow JavaScript from Apple Events"]
-    }
+    var controlsPlace: String { self == .chrome ? "Menu bar:" : "Safari menu:" }
 }
 
 extension MediaSource.Track {

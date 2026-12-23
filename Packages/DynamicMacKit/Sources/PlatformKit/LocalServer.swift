@@ -20,7 +20,7 @@ import os
     private let clients = OSAllocatedUnfairLock(initialState: [Int: Int32]())
 
     private nonisolated static let largestMessage = 512 * 1024
-    private static let mostClients = 8
+    private nonisolated static let mostClients = 8
 
     public init?(at url: URL) {
         path = url.path(percentEncoded: false)

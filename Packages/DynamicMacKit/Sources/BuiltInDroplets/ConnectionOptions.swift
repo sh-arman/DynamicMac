@@ -243,14 +243,14 @@ struct ChromeSetup: View {
                 }
             }
         } label: {
-            title("Let Chrome reach DynamicMac", 1, isDone: isAllowed)
-            Text(problem ?? "Press Save in the window that opens. It adds one small file to Chrome's folder.")
+            step(
+                isAllowed ? "checkmark.circle.fill" : "1.circle", "Let Chrome reach DynamicMac",
+                problem ?? "Press Save in the window that opens. It adds one small file to Chrome's folder.")
         }
         LabeledContent {
             Button("Open") { Task { await ChromeHelper.openExtensions() } }
         } label: {
-            title("Open Chrome's extensions page", 2)
-            Text("Turn on Developer mode there, at the top right.")
+            step("2.circle", "Open Chrome's extensions page", "Turn on Developer mode there, at the top right.")
         }
         if let folder = ChromeLink.folder {
             LabeledContent {
@@ -265,8 +265,7 @@ struct ChromeSetup: View {
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
                 }
             } label: {
-                title("Drag this folder onto that page", 3)
-                Text("Open YouTube pages connect at once.")
+                step("3.circle", "Drag this folder onto that page", "Open YouTube pages connect at once.")
             }
         }
         LabeledContent {
@@ -279,12 +278,14 @@ struct ChromeSetup: View {
         }
     }
 
-    private func title(_ text: String, _ number: Int, isDone: Bool = false) -> some View {
+    private func step(_ symbol: String, _ title: String, _ detail: String) -> some View {
         Label {
-            Text(text)
+            VStack(alignment: .leading, spacing: Spacing.hair) {
+                Text(title)
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+            }
         } icon: {
-            Image(systemName: isDone ? "checkmark.circle.fill" : "\(number).circle")
-                .foregroundStyle(isDone ? .green : .secondary)
+            Image(systemName: symbol).foregroundStyle(symbol.hasPrefix("checkmark") ? .green : .secondary)
         }
     }
 }
