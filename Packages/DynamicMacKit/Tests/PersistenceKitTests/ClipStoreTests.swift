@@ -161,13 +161,13 @@ struct ClipStoreTests {
 
     @Test func deletingOneClipOrNoteLeavesNoTraceOnDisk() async throws {
         let secret = "correct-horse-battery-staple"
-        let clip = try await store.save(clip(secret, app: "app.one"))
-        _ = try await store.save(self.clip("kept"))
+        let deleted = try await store.save(clip(secret, app: "app.one"))
+        _ = try await store.save(clip("kept"))
         let notes = NoteStore(database: database)
         let note = Note(body: secret)
         try await notes.save(note)
         try Data(secret.utf8).write(to: directory.appending(path: AppDatabase.backupFileName))
-        try await store.delete(clip.id)
+        try await store.delete(deleted.id)
         try await notes.remove(note.id)
         for file in try FileManager.default.subpathsOfDirectory(atPath: directory.path()) {
             guard let data = try? Data(contentsOf: directory.appending(path: file)) else { continue }
