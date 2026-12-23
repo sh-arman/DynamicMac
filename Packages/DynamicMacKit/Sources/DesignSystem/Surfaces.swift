@@ -68,8 +68,9 @@ private struct CardSurface: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: look.radius(radius), style: .continuous)
         content
             .background {
-                // White lifts a card off the glass in both modes. Black would only make it look dirty.
+                // White lifts a card off the glass in both modes. The trace of black is for white backgrounds.
                 shape.fill(.white.opacity(min((scheme == .dark ? 0.08 : 0.42) * look.surface, 1)))
+                if scheme == .light { shape.fill(.black.opacity(0.035 * look.surface)) }
                 if isHighlighted { shape.fill(.tint.opacity(0.24)) }
             }
             .overlay { LitEdge(shape: shape, top: scheme == .dark ? 0.2 : 0.7, bottom: scheme == .dark ? 0.04 : 0.2) }

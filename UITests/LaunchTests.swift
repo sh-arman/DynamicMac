@@ -86,13 +86,17 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(settings.sliders["Opacity"].firstMatch.waitForExistence(timeout: 3))
         Thread.sleep(forTimeInterval: 1)
         capture("9 Custom")
-        settings.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -2000)
-        Thread.sleep(forTimeInterval: 1)
         let corners = settings.sliders["Corners"]
-        XCTAssertTrue(corners.waitForExistence(timeout: 3))
+        let restoreDefaults = settings.buttons["Restore Defaults…"]
+        let page = settings.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.7))
+        for _ in 0..<10 where !(corners.exists && restoreDefaults.exists && restoreDefaults.isHittable) {
+            page.scroll(byDeltaX: 0, deltaY: -200)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(corners.exists)
         corners.adjust(toNormalizedSliderPosition: 0)
         capture("9 Custom details")
-        settings.buttons["Restore Defaults…"].click()
+        restoreDefaults.click()
         let restore = settings.sheets.buttons["Restore Defaults"]
         XCTAssertTrue(restore.waitForExistence(timeout: 3))
         restore.click()
@@ -100,6 +104,10 @@ final class LaunchTests: XCTestCase {
         capture("9 Restored")
         XCTAssertFalse(corners.exists)
 
+        for _ in 0..<10 where !settings.radioButtons["Light"].exists || !settings.radioButtons["Light"].isHittable {
+            page.scroll(byDeltaX: 0, deltaY: 200)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
         settings.switches.firstMatch.click()
         settings.radioButtons["Light"].click()
         choose("Open Island", in: app)

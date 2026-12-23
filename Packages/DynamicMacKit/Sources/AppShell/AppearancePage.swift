@@ -98,14 +98,14 @@ struct AppearancePage: View {
                 }
                 Spacer()
                 ColorPicker(
-                    "Other",
+                    "Other color",
                     selection: Binding {
                         appearance.values.accent
                     } set: {
                         appearance.accentHex = $0.hex
                     }, supportsOpacity: false
                 )
-                .fixedSize()
+                .labelsHidden()
             }
         }
     }
@@ -225,6 +225,7 @@ private struct AppearancePreview: View {
             .padding(.horizontal, Spacing.large)
         }
         .frame(height: 156)
+        .rounded(Radius.card)
         .environment(\.look, look)
         .animation(look.motion.island, value: appearance.values)
         .accessibilityElement(children: .ignore)
