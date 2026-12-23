@@ -37,6 +37,7 @@ struct SettingsView: View {
                 Label(page.rawValue, systemImage: page.symbol).tag(page)
             }
             .navigationSplitViewColumnWidth(210)
+            .toolbar(removing: .sidebarToggle)
         } detail: {
             Form { content }
                 .formStyle(.grouped)

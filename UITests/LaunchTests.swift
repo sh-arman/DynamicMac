@@ -47,7 +47,9 @@ final class LaunchTests: XCTestCase {
         app.buttons["Close"].firstMatch.click()
 
         choose("Settings…", in: app)
-        for page in ["General", "Island", "Clipboard", "Privacy", "Droplets", "Shortcuts", "About"] {
+        for page in [
+            "General", "Island", "Clipboard", "Privacy", "Screenshots & Text", "Droplets", "Shortcuts", "About",
+        ] {
             let row = app.outlines.staticTexts[page].firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 5), page)
             row.click()

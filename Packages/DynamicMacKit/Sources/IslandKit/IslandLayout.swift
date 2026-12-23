@@ -23,6 +23,8 @@ nonisolated enum IslandPhase: Equatable, Sendable {
 
 /// Sizes and positions for one display, in AppKit screen coordinates.
 nonisolated struct IslandLayout: Equatable, Sendable {
+    static let pageHeight: CGFloat = 236
+    static let widgetHeight: CGFloat = 98
     static let sideWidth: CGFloat = 76
     /// Room around the open island for its shadow and the spring's overshoot.
     static let margin: CGFloat = 24
@@ -45,7 +47,7 @@ nonisolated struct IslandLayout: Equatable, Sendable {
     /// The width content must keep clear in the header.
     var notchWidth: CGFloat { usesNotch ? display.notch?.width ?? 0 : 0 }
 
-    func size(_ phase: IslandPhase, hasStatus: Bool) -> CGSize {
+    func size(_ phase: IslandPhase, hasStatus: Bool, contentHeight: CGFloat = pageHeight) -> CGSize {
         let limit = display.frame.width - 2 * Self.margin
         switch phase {
         case .compact:
@@ -54,7 +56,7 @@ nonisolated struct IslandLayout: Equatable, Sendable {
         case .notice:
             return CGSize(width: min(max(notchWidth + 180, 420), limit), height: headerHeight + 84)
         case .expanded:
-            return CGSize(width: min(max(notchWidth + 440, 660), limit), height: headerHeight + 236)
+            return CGSize(width: min(max(notchWidth + 440, 660), limit), height: headerHeight + contentHeight)
         }
     }
 

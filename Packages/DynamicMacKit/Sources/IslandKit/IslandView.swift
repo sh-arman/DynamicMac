@@ -185,7 +185,10 @@ private struct HomePage: View {
                     ForEach(widgets, id: \.info.id) { droplet in
                         droplet.makeView()
                             .padding(Spacing.medium)
-                            .frame(maxWidth: .infinity, minHeight: 98, maxHeight: 98, alignment: .topLeading)
+                            .frame(
+                                maxWidth: .infinity, minHeight: IslandLayout.widgetHeight,
+                                maxHeight: IslandLayout.widgetHeight, alignment: .topLeading
+                            )
                             .cardSurface()
                     }
                 }

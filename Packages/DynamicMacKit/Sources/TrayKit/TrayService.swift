@@ -25,11 +25,13 @@ public final class TrayService {
     var selection: Set<Int64> = []
 
     @ObservationIgnored private let store: TrayStore
+    @ObservationIgnored private let pasteboard: NSPasteboard
     @ObservationIgnored private let thumbnails = NSCache<NSNumber, NSImage>()
     @ObservationIgnored private let promiseQueue = OperationQueue()
 
-    public init(store: TrayStore) {
+    public init(store: TrayStore, pasteboard: NSPasteboard) {
         self.store = store
+        self.pasteboard = pasteboard
         thumbnails.countLimit = 200
     }
 
@@ -181,8 +183,8 @@ public final class TrayService {
     func copy(_ items: [TrayItem]) {
         let urls = items.compactMap { $0.url as NSURL? }
         guard !urls.isEmpty else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.writeObjects(urls)
+        pasteboard.clearContents()
+        pasteboard.writeObjects(urls)
     }
 
     func airDrop(_ items: [TrayItem]) {

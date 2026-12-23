@@ -10,6 +10,7 @@ final class WindowPresenter {
         windows[title] = window
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
     }
 
     func close(_ title: String) {
@@ -25,6 +26,7 @@ final class WindowPresenter {
         window.isReleasedWhenClosed = false
         window.contentViewController = NSHostingController(
             rootView: content.frame(width: size.width, height: size.height))
+        window.setContentSize(size)
         window.center()
         return window
     }

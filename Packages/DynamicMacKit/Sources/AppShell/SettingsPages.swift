@@ -199,7 +199,7 @@ struct PrivacyPage: View {
 
     private func name(_ bundleID: String) -> String {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)?.deletingPathExtension().lastPathComponent
-            ?? bundleID
+            ?? ClipboardSettings.defaultIgnoredApps[bundleID] ?? bundleID
     }
 
     private func addApp() {

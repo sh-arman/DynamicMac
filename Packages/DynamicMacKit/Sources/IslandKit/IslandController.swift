@@ -10,7 +10,7 @@ final class IslandController {
     private(set) var machine = IslandMachine()
     private(set) var visibleSize: CGSize
     private(set) var notice: IslandNotice?
-    var page: String?
+    var page: String? { didSet { if page != oldValue { apply(machine) } } }
 
     let layout: IslandLayout
     let registry: DropletRegistry
@@ -169,8 +169,15 @@ final class IslandController {
         if next.phase != .notice { noticeTask?.cancel() }
     }
 
+    /// One row of widgets needs less room than a page.
+    private var contentHeight: CGFloat {
+        let isPage = registry.pages.contains { $0.info.id == page }
+        return isPage || registry.widgets.count > 3
+            ? IslandLayout.pageHeight : IslandLayout.widgetHeight + 2 * Spacing.medium
+    }
+
     private func apply(_ next: IslandMachine) {
-        let size = layout.size(next.phase, hasStatus: registry.status != nil)
+        let size = layout.size(next.phase, hasStatus: registry.status != nil, contentHeight: contentHeight)
         guard next != machine || size != visibleSize else { return }
         let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
@@ -194,6 +201,7 @@ final class IslandController {
     private func observeStatus() {
         withObservationTracking {
             _ = registry.status
+            _ = registry.enabledIDs
         } onChange: { [weak self] in
             Task { @MainActor in self?.statusChanged() }
         }

@@ -65,7 +65,8 @@ public final class AppContainer {
                 pasteboard: pasteboard, keyPoster: keyPoster)
             let captureSettings = CaptureSettings(defaults: defaults)
             let opened = Storage(
-                clipboard: clipboard, tray: TrayService(store: try TrayStore(database: database)),
+                clipboard: clipboard,
+                tray: TrayService(store: try TrayStore(database: database), pasteboard: pasteboard),
                 captureSettings: captureSettings,
                 screenshots: ScreenshotFolder(clipboard: clipboard, settings: captureSettings),
                 recognition: RecognitionQueue(clipboard: clipboard, settings: captureSettings),

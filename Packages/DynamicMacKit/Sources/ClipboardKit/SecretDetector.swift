@@ -23,7 +23,7 @@ nonisolated enum SecretDetector {
 
     /// Digits in one block, or in the groups printed on cards.
     private static let cardPattern =
-        #"(?<![\d.+-])[2-6]\d{3}(?:[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}(?:\d{3})?|[ -]?\d{6}[ -]?\d{4,5})(?![\d.-])"#
+        #"(?<![\d.+-])[2-6]\d{3}(?:[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}(?:\d{3})?|[ -]?\d{6}[ -]?\d{4,5})(?![.-]?\d)"#
 
     private static func containsCardNumber(_ text: String) -> Bool {
         var start = text.startIndex

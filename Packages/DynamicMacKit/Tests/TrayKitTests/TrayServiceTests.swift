@@ -10,7 +10,7 @@ final class TrayServiceTests {
     private let tray: TrayService
 
     init() throws {
-        tray = TrayService(store: try TrayStore(database: AppDatabase.open(in: directory)))
+        tray = TrayService(store: try TrayStore(database: AppDatabase.open(in: directory)), pasteboard: pasteboard)
     }
 
     isolated deinit {

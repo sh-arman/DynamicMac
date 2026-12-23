@@ -20,10 +20,12 @@ public final class ClipboardSettings {
     @ObservationIgnored private let defaults: UserDefaults
 
     /// Password managers. Most also mark their copies as private; this is a second safeguard.
-    public static let defaultIgnoredApps: Set<String> = [
-        "com.apple.Passwords", "com.apple.keychainaccess", "com.1password.1password", "com.agilebits.onepassword7",
-        "com.bitwarden.desktop", "org.keepassxc.keepassxc", "com.lastpass.LastPass", "com.dashlane.dashlanephonefinal",
-        "in.sinew.Enpass-Desktop",
+    public static let defaultIgnoredApps = [
+        "com.apple.Passwords": "Passwords", "com.apple.keychainaccess": "Keychain Access",
+        "com.1password.1password": "1Password", "com.agilebits.onepassword7": "1Password 7",
+        "com.bitwarden.desktop": "Bitwarden", "org.keepassxc.keepassxc": "KeePassXC",
+        "com.lastpass.LastPass": "LastPass",
+        "com.dashlane.dashlanephonefinal": "Dashlane", "in.sinew.Enpass-Desktop": "Enpass",
     ]
 
     public init(defaults: UserDefaults) {
@@ -35,7 +37,8 @@ public final class ClipboardSettings {
         retentionDays = defaults.object(forKey: "clipboardRetentionDays") as? Int ?? 30
         maxItemMegabytes = defaults.object(forKey: "clipboardMaxItemMegabytes") as? Int ?? 50
         ignoredApps =
-            (defaults.array(forKey: "clipboardIgnoredApps") as? [String]).map(Set.init) ?? Self.defaultIgnoredApps
+            (defaults.array(forKey: "clipboardIgnoredApps") as? [String]).map(Set.init)
+            ?? Set(Self.defaultIgnoredApps.keys)
         pausedUntil = defaults.object(forKey: "clipboardPausedUntil") as? Date
     }
 }

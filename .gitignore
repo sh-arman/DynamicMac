@@ -1,3 +1,5 @@
+# Xcode regenerates this. Package.swift pins the exact version.
+*.xcodeproj/project.xcworkspace/
 .DS_Store
 .build/
 .swiftpm/
