@@ -27,7 +27,8 @@ final class IslandController {
     private(set) var visibleSize: CGSize
     /// The size of the open island, also while it closes.
     private(set) var openSize: CGSize
-    private(set) var status: CompactStatus?
+    /// What the closed island shows, the one in front first. At most two fit.
+    private(set) var activities: [IslandActivity] = []
     /// The last one stays, so that it can fade out.
     private(set) var notice: IslandNotice?
     /// Shown inside the open island. Other notices wait until it closes.
@@ -48,6 +49,8 @@ final class IslandController {
     @ObservationIgnored private var statusTask: Task<Void, Never>?
     @ObservationIgnored private var clickMonitor: Any?
     @ObservationIgnored private var animationCount = 0
+    /// The activity the user swiped to.
+    @ObservationIgnored private var frontID: String?
 
     init(
         layout: IslandLayout, registry: DropletRegistry, settings: IslandSettings, appearance: AppearanceSettings,
@@ -62,14 +65,14 @@ final class IslandController {
         self.timing = timing
         self.openSettings = openSettings
         self.drop = drop
-        status = registry.status
-        visibleSize = layout.size(.compact, hasStatus: registry.status != nil)
-        openSize = layout.size(.expanded, hasStatus: false)
+        visibleSize = layout.size(.compact)
+        openSize = layout.size(.expanded)
     }
 
     func show() {
         host.show(IslandView(controller: self))
         host.onPointerMoved = { [weak self] in self?.checkPointer() }
+        host.onSwipe = { [weak self] in self?.swiped($0) }
         host.onDragEntered = { [weak self] in self?.dragApproached() }
         host.onDragExited = { [weak self] in self?.dragEnded(dropped: false) }
         host.onDrop = { [weak self] pasteboard in
@@ -84,8 +87,7 @@ final class IslandController {
         panel.setFrame(layout.windowFrame, display: true)
         host.islandFrame = hoverFrame
         panel.orderFrontRegardless()
-        observe()
-        change()
+        contentChanged()
     }
 
     func tearDown() {
@@ -135,6 +137,27 @@ final class IslandController {
     func select(_ page: String?) { change { $0.page = page } }
     func togglePin() { send(.pinToggled) }
     func close() { send(.closed) }
+
+    /// Down opens, up folds, and sideways goes to the next tab or activity.
+    func swiped(_ direction: SwipeDirection) {
+        guard settings.usesSwipes else { return }
+        switch direction {
+        case .down: open(page: nil)
+        case .up: if machine.phase == .notice { notices.dismiss() } else if !machine.isPinned { close() }
+        case .left, .right:
+            let step = direction == .left ? 1 : -1
+            if machine.isOpen {
+                let pages = [nil] + registry.pages.map { $0.info.id as String? }
+                let index = (pages.firstIndex(of: page) ?? 0) + step
+                if pages.indices.contains(index) { select(pages[index]) }
+            } else if registry.activities.count > 1 {
+                let ids = registry.activities.map(\.id)
+                let index = (ids.firstIndex { $0 == activities.first?.id } ?? 0) + step + ids.count
+                frontID = ids[index % ids.count]
+                contentChanged()
+            }
+        }
+    }
 
     func dragApproached() {
         guard machine.state != .dragging else { return }
@@ -215,15 +238,14 @@ final class IslandController {
 
     // MARK: Changes
 
-    /// Home is as tall as its widgets, up to two rows. More rows scroll.
+    /// Home is as tall as its cards, up to a limit. More of them scroll.
     private func contentHeight(_ content: Content) -> CGFloat {
         let notice = notices.current?.priority == .urgent ? IslandLayout.noticeHeight : 0
         if registry.pages.contains(where: { $0.info.id == content.page }) { return notice + IslandLayout.pageHeight }
         if content.isEditing { return notice + IslandLayout.editorHeight }
-        let rows = WidgetGrid.rows(registry.widgets.map { registry.span(of: $0) }).count
+        let rows = WidgetGrid.rows(WidgetGrid.places(registry.widgets.map { registry.card(for: $0) }))
         return notice + 2 * Spacing.medium
-            + WidgetGrid.height(
-                rows: min(max(rows, 1), 2), rowHeight: IslandLayout.widgetHeight, spacing: Spacing.small)
+            + WidgetGrid.height(rows: min(max(rows, 2), 4), spacing: Spacing.small)
     }
 
     private func change(_ edit: (inout Content) -> Void = { _ in }) {
@@ -231,11 +253,13 @@ final class IslandController {
         var next = old
         edit(&next)
         let current = notices.current
-        next.machine.handle(.activityChanged(current != nil ? .notice : status != nil ? .status : .none))
+        next.machine.handle(.activityChanged(current != nil ? .notice : activities.isEmpty ? .none : .status))
         // The editor closes together with the island, but not before it has faded out.
         if !next.machine.isOpen, next.machine.state != .collapsing { next.isEditing = false }
-        let size = layout.size(
-            next.machine.phase, hasStatus: status != nil, contentHeight: contentHeight(next))
+        var size = layout.size(
+            next.machine.phase, side: CompactIsland.side(for: activities), contentHeight: contentHeight(next))
+        // A small swell shows that the island has noticed the pointer.
+        if next.machine.state == .hovering { (size.width, size.height) = (size.width + 12, size.height + 4) }
         let urgent = current?.priority == .urgent ? current : nil
         guard next != old || size != visibleSize || urgent != urgentNotice || (current != nil && current != notice)
         else { return }
@@ -253,7 +277,7 @@ final class IslandController {
             let motion = appearance.look.motion.reduced(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
             animationCount += 1
             let count = animationCount
-            withAnimation(motion.island, update) { [weak self] in
+            withAnimation(motion.island(opens: size.height >= visibleSize.height), update) { [weak self] in
                 // An interrupted animation also ends, and only the last one counts.
                 if self?.animationCount == count { self?.settled() }
             }
@@ -282,7 +306,7 @@ final class IslandController {
     /// Follows the Droplets and the notices.
     private func observe() {
         withObservationTracking {
-            _ = registry.status
+            _ = registry.activities
             _ = registry.enabledIDs
             _ = registry.wideIDs
             _ = registry.order
@@ -296,24 +320,31 @@ final class IslandController {
         guard panel.contentView != nil else { return }
         observe()
         statusTask?.cancel()
-        if let new = registry.status {
-            if new != status { status = new }
-        } else if status != nil {
+        let all = registry.activities
+        let front = all.first { $0.id == frontID }
+        let shown = Array(((front.map { [$0] } ?? []) + all.filter { $0.id != front?.id }).prefix(2))
+        if shown.isEmpty, !activities.isEmpty {
             statusTask = Task { [weak self, timing] in
                 try? await Task.sleep(for: timing.status)
-                guard !Task.isCancelled else { return }
-                self?.change(status: nil)
+                if !Task.isCancelled { self?.show([]) }
             }
+        } else {
+            show(shown)
         }
-        change()
     }
 
-    private func change(status: CompactStatus?) {
-        withAnimation(appearance.look.motion.quick) { self.status = status }
+    private func show(_ new: [IslandActivity]) {
+        if new.map(\.id) != activities.map(\.id) {
+            withAnimation(appearance.look.motion.quick) { activities = new }
+        } else if new != activities {
+            activities = new
+        }
         change()
     }
 }
 
 extension DropletRegistry {
-    func span(of droplet: any Droplet) -> Int { wideIDs.contains(droplet.info.id) ? 2 : 1 }
+    func card(for droplet: any Droplet) -> WidgetGrid.Card {
+        WidgetGrid.Card(columns: wideIDs.contains(droplet.info.id) ? 2 : 1, units: droplet.info.isShort ? 1 : 2)
+    }
 }

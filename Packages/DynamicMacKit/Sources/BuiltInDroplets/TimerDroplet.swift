@@ -27,7 +27,8 @@ public final class TimerDroplet: Droplet {
     public var status: CompactStatus? {
         guard state != .idle else { return nil }
         return CompactStatus(
-            symbol: state.isRunning ? "timer" : "pause.fill", text: Self.format(remaining), tint: .orange)
+            symbol: state.isRunning ? "timer" : "pause.fill", text: Self.format(remaining), tint: .orange,
+            importance: 2)
     }
 
     public func start() {}

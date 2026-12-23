@@ -66,6 +66,9 @@ GRDB 7 on SQLite, in the sandbox container at `Application Support/DynamicMac`, 
 - **One window for each display, and it never changes size.** It has room for the largest island. macOS sends a click to whatever is below where nothing is drawn, so the empty part does not block the menu bar. Never set `ignoresMouseEvents` on it: that turns this off for good. A display change moves the window and keeps the island open.
 - **`IslandMachine` decides.** Its states are idle, active, hovering, expanding, expanded, pinned, dragging and collapsing. Events go in, and size, page and timers follow. `IslandController.change` is the only place that applies a result, with at most one animation.
 - **`NoticeCenter` shows one notice at a time.** More important ones go first, the others wait until they were shown or have expired. Urgent notices, such as a finished timer or a meeting, also appear in an open island. Nothing is shown while the display sleeps.
+- **One body, three contents.** `IslandShape` draws the island, and its size, corners and top curves animate together. The closed, notice and open contents share one place and fade inside it. The cover of what plays moves between them.
+- **Activities.** Each Droplet may have a `CompactStatus` with an importance. The closed island shows the first two, and a sideways swipe changes which one is in front.
+- **The moving bars are decoration.** They show that something plays and do not measure sound. Core Animation runs them outside the app.
 - It is a non-activating panel at the status bar level, so it does not take focus.
 
 Scripts for other apps run in `ScriptRunner`, one after another on a queue of their own. `NSAppleScript` may only be used on the main thread, so this uses OSAKit, whose AppleScript component reports that it is thread-safe.

@@ -3,22 +3,33 @@ import DropletKit
 import SwiftUI
 
 struct IslandView: View {
+    @Namespace private var namespace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let controller: IslandController
 
     private var phase: IslandPhase { controller.machine.phase }
     private var layout: IslandLayout { controller.layout }
+
+    /// The closed island without anything to show is exactly the notch.
+    private var flare: CGFloat {
+        guard layout.usesNotch else { return 0 }
+        if phase != .compact { return IslandLayout.flare }
+        return controller.visibleSize.width > layout.notchWidth ? 6 : 0
+    }
 
     private var shape: IslandShape {
         let bottom =
             phase == .compact
             ? (layout.usesNotch ? 10 : layout.headerHeight / 2)
             : controller.appearance.look.radius(Radius.panel)
-        return IslandShape(topRadius: layout.usesNotch ? 0 : bottom, bottomRadius: bottom)
+        return IslandShape(topRadius: layout.usesNotch ? 0 : bottom, bottomRadius: bottom, flare: flare)
     }
 
     var body: some View {
         content
+            .environment(\.islandNamespace, namespace)
             .frame(width: controller.visibleSize.width, height: controller.visibleSize.height, alignment: .top)
+            .padding(.horizontal, flare)
             .background { IslandBackdrop(shape: shape, isOpen: phase != .compact, headerHeight: layout.headerHeight) }
             .clipShape(shape)
             .contentShape(shape)
@@ -31,39 +42,69 @@ struct IslandView: View {
             .styled(by: controller.appearance)
     }
 
-    @ViewBuilder private var content: some View {
-        switch phase {
-        case .compact:
-            CompactIsland(status: controller.status, notchWidth: layout.notchWidth)
+    private var emerging: AnyTransition {
+        .emerging(controller.appearance.look.motion.reduced(reduceMotion))
+    }
+
+    /// Always all in one place, so that one can turn into the other.
+    private var content: some View {
+        ZStack(alignment: .top) {
+            switch phase {
+            case .compact:
+                CompactIsland(
+                    activities: controller.activities, notchWidth: layout.notchWidth,
+                    side: CompactIsland.side(for: controller.activities)
+                )
                 .contentShape(.rect)
                 .onTapGesture { controller.open(page: nil) }
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel("DynamicMac island")
+                .accessibilityValue(controller.activities.map(\.status.text).joined(separator: ", "))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { controller.open(page: nil) }
-                .transition(.opacity)
-        case .notice:
-            if let notice = controller.notice {
-                notice.makeView()
-                    .id(notice.id)
-                    .padding(.horizontal, Spacing.large)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.top, layout.headerHeight)
-                    .transition(.opacity)
+                .transition(emerging)
+            case .notice:
+                if let notice = controller.notice {
+                    notice.makeView()
+                        .id(notice.id)
+                        .padding(.horizontal, Spacing.large)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(.top, layout.headerHeight)
+                        .transition(emerging)
+                }
+            case .expanded:
+                // Laid out once at its final size. Only the shape around it grows, which keeps opening cheap.
+                ExpandedIsland(controller: controller)
+                    .frame(width: controller.openSize.width, height: controller.openSize.height)
+                    .animation(nil, value: controller.openSize)
+                    .transition(emerging)
             }
-        case .expanded:
-            // Laid out once at its final size. Only the shape around it grows, which keeps opening cheap.
-            ExpandedIsland(controller: controller)
-                .frame(width: controller.openSize.width, height: controller.openSize.height)
-                .animation(nil, value: controller.openSize)
-                .transition(.opacity)
         }
+    }
+}
+
+extension AnyTransition {
+    /// New content waits until the body has made room for it. Old content is gone before the body gets small.
+    fileprivate static func emerging(_ motion: MotionLevel) -> AnyTransition {
+        guard motion == .full else { return .opacity }
+        return .asymmetric(
+            insertion: AnyTransition(Emerge()).animation(.easeOut(duration: 0.24).delay(0.07)),
+            removal: AnyTransition(Emerge()).animation(.easeOut(duration: 0.12)))
+    }
+}
+
+/// Comes out of the notch: from slightly smaller and blurred, toward the top.
+private struct Emerge: Transition {
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content
+            .scaleEffect(phase.isIdentity ? 1 : 0.94, anchor: .top)
+            .blur(radius: phase.isIdentity ? 0 : 5)
+            .opacity(phase.isIdentity ? 1 : 0)
     }
 }
 
 /// Solid black where it meets the notch, and the user's glass below.
 private struct IslandBackdrop: View {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var scheme
     @Environment(\.look) private var look
     let shape: IslandShape
@@ -74,10 +115,7 @@ private struct IslandBackdrop: View {
         ZStack {
             if isOpen {
                 Pane(shape: shape, fill: look.island)
-                // White text needs some darkness behind it, however bright the wallpaper is.
-                if scheme == .dark, !reduceTransparency {
-                    shape.fill(.black.opacity(look.island.backdrop == .clear ? 0.3 : 0.08))
-                }
+                if scheme == .dark { shape.fill(.black.opacity(look.islandShade)) }
             }
             GeometryReader { proxy in
                 let solid = min(headerHeight / max(proxy.size.height, 1), 1)
@@ -90,34 +128,6 @@ private struct IslandBackdrop: View {
                         ], startPoint: .top, endPoint: .bottom))
             }
         }
-    }
-}
-
-private struct CompactIsland: View {
-    let status: CompactStatus?
-    let notchWidth: CGFloat
-
-    var body: some View {
-        HStack(spacing: 0) {
-            if let status {
-                Image(systemName: status.symbol)
-                    .foregroundStyle(status.tint)
-                    .frame(width: IslandLayout.sideWidth, alignment: .leading)
-                    .padding(.leading, 14)
-                Spacer(minLength: notchWidth)
-                Text(status.text)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(width: IslandLayout.sideWidth - 14, alignment: .trailing)
-                    .padding(.trailing, 14)
-            } else {
-                Color.clear
-            }
-        }
-        .font(.compact)
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -212,18 +222,24 @@ private struct HomePage: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
-                WidgetGrid(spacing: Spacing.small, rowHeight: IslandLayout.widgetHeight) {
-                    ForEach(registry.widgets, id: \.info.id) { droplet in
-                        droplet.makeView()
-                            .padding(Spacing.medium)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            .cardSurface(radius: Radius.widget)
-                            .layoutValue(key: WidgetGrid.Span.self, value: registry.span(of: droplet))
-                    }
-                }
+            // A list would take the swipes, so there is one only when the cards do not fit.
+            ViewThatFits(in: .vertical) {
+                cards
+                ScrollView { cards }.scrollIndicators(.never)
             }
-            .scrollIndicators(.never)
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    private var cards: some View {
+        WidgetGrid(spacing: Spacing.small) {
+            ForEach(registry.widgets, id: \.info.id) { droplet in
+                droplet.makeView()
+                    .padding(Spacing.medium)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .cardSurface(radius: Radius.widget)
+                    .layoutValue(key: WidgetGrid.Size.self, value: registry.card(for: droplet))
+            }
         }
     }
 }

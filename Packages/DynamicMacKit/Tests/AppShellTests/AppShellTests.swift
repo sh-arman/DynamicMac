@@ -233,6 +233,15 @@ struct AppShellTests {
         #expect(await ScriptRunner.shared.execute("this is not a script") == nil)
     }
 
+    @Test func positionRunsOnBetweenTwoLooks() {
+        var track = MediaSource.Track(title: "Song", artist: "", duration: 100, position: 90, isPlaying: true)
+        let now = Date.now
+        #expect(track.position(at: now.addingTimeInterval(4), checkedAt: now) == 94)
+        #expect(track.position(at: now.addingTimeInterval(40), checkedAt: now) == 100)
+        track.isPlaying = false
+        #expect(track.position(at: now.addingTimeInterval(4), checkedAt: now) == 90)
+    }
+
     @Test func readsWhatAYouTubePageReports() {
         let tab = MediaSource.Tab(window: 1, index: 2)
         let live = #"{"title":"Song","artist":"Band","duration":null,"position":3.5,"playing":true}"#

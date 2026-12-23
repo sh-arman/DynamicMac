@@ -16,7 +16,14 @@ struct IslandControllerTests {
     }
 
     private final class FakeDroplet: Droplet {
-        let info = DropletInfo(id: "fake", name: "Fake", symbol: "star", summary: "", placement: .widget)
+        let info: DropletInfo
+        var status: CompactStatus?
+
+        init(_ id: String = "fake", placement: DropletInfo.Placement = .widget, importance: Int? = nil) {
+            info = DropletInfo(id: id, name: id, symbol: "star", summary: "", placement: placement)
+            status = importance.map { CompactStatus(symbol: "star", text: id, tint: .pink, importance: $0) }
+        }
+
         func start() {}
         func stop() {}
         func makeView() -> AnyView { AnyView(Text("Fake")) }
@@ -24,7 +31,9 @@ struct IslandControllerTests {
 
     private let notices = NoticeCenter()
 
-    private func controller(timing: IslandController.Timing = .init()) throws -> IslandController {
+    private func controller(
+        _ droplets: [FakeDroplet] = [FakeDroplet()], timing: IslandController.Timing = .init()
+    ) throws -> IslandController {
         let defaults = try #require(UserDefaults(suiteName: "IslandControllerTests.\(UUID().uuidString)"))
         let controller = IslandController(
             layout: IslandLayout(display: Self.display(), prefersPill: false),
@@ -75,6 +84,70 @@ struct IslandControllerTests {
             controller.tearDown()
         }
         await wait { released == nil && panel == nil }
+    }
+
+    @Test func twoActivitiesShareTheClosedIsland() throws {
+        let controller = try controller([
+            FakeDroplet("mail", importance: 0), FakeDroplet("music", importance: 1),
+            FakeDroplet("timer", importance: 2),
+        ])
+        controller.show()
+        defer { controller.tearDown() }
+        #expect(controller.machine.state == .active)
+        #expect(controller.activities.map(\.id) == ["timer", "music"])
+        #expect(controller.visibleSize.width == controller.layout.size(.compact).width + 2 * 88)
+        controller.swiped(.left)
+        #expect(controller.activities.map(\.id) == ["music", "timer"])
+        controller.swiped(.left)
+        #expect(controller.activities.map(\.id) == ["mail", "timer"])
+        controller.swiped(.left)
+        #expect(controller.activities.first?.id == "timer")
+    }
+
+    @Test func swipesOpenFoldAndChangeTabs() throws {
+        let controller = try controller([FakeDroplet(), FakeDroplet("tab", placement: .page)])
+        controller.show()
+        defer { controller.tearDown() }
+        controller.swiped(.down)
+        #expect(controller.machine.isOpen && controller.page == nil)
+        controller.swiped(.left)
+        #expect(controller.page == "tab")
+        controller.swiped(.left)
+        #expect(controller.page == "tab")
+        controller.swiped(.right)
+        #expect(controller.page == nil)
+        controller.togglePin()
+        controller.swiped(.up)
+        #expect(controller.machine.isOpen)
+        controller.togglePin()
+        controller.swiped(.up)
+        #expect(!controller.machine.isOpen)
+    }
+
+    /// The events go straight to the window's own view, not through the system.
+    @Test func aTrackpadSwipeReachesTheIsland() throws {
+        let controller = try controller()
+        controller.show()
+        defer { controller.tearDown() }
+        func swipe(_ y: Int32) throws {
+            let content = try #require(controller.panel.contentView)
+            content.layoutSubtreeIfNeeded()
+            let island = controller.panel.convertFromScreen(controller.layout.frame(for: controller.visibleSize))
+            let view = try #require(content.hitTest(CGPoint(x: island.midX, y: island.midY)))
+            for (phase, amount) in [(1, 0), (2, y / 2), (2, y / 2), (2, y / 2), (4, 0)] as [(Int64, Int32)] {
+                let event = try #require(
+                    CGEvent(
+                        scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: amount, wheel2: 0, wheel3: 0
+                    ))
+                event.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
+                view.scrollWheel(with: try #require(NSEvent(cgEvent: event)))
+            }
+        }
+        // These events carry no "natural" flag, so the wheel's direction is the opposite of the fingers'.
+        try swipe(-40)
+        #expect(controller.machine.isOpen)
+        try swipe(40)
+        #expect(!controller.machine.isOpen)
     }
 
     @Test func aDisplayChangeMovesTheOpenIsland() throws {

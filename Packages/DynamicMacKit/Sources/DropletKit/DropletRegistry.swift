@@ -31,8 +31,13 @@ public final class DropletRegistry {
     public var widgets: [any Droplet] { enabled(.widget) }
     public var unused: [any Droplet] { ordered.filter { !enabledIDs.contains($0.info.id) } }
 
-    /// The first Droplet with something to say wins, in registration order.
-    public var status: CompactStatus? { active.lazy.compactMap(\.status).first }
+    /// The Droplets with something to say, the most important one first.
+    public var activities: [IslandActivity] {
+        active.compactMap { droplet in droplet.status.map { IslandActivity(id: droplet.info.id, status: $0) } }
+            .enumerated()
+            .sorted { ($1.element.status.importance, $0.offset) < ($0.element.status.importance, $1.offset) }
+            .map(\.element)
+    }
 
     public func start() {
         guard !isRunning else { return }

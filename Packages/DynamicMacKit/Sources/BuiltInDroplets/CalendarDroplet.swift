@@ -75,7 +75,8 @@ public final class CalendarDroplet: Droplet {
         let minutes = Int((next.start.timeIntervalSince(now) / 60).rounded(.up))
         guard minutes <= 10 else { return nil }
         return CompactStatus(
-            symbol: next.meeting == nil ? "calendar" : "video.fill", text: "in \(minutes) min", tint: .cyan)
+            symbol: next.meeting == nil ? "calendar" : "video.fill", text: "\(minutes) min", tint: .cyan,
+            importance: 3)
     }
 
     public func start() {

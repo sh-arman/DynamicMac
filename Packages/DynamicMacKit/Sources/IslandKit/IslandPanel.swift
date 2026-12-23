@@ -28,15 +28,21 @@ final class IslandPanel: NSPanel {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
+/// Where the fingers move on the trackpad.
+enum SwipeDirection { case up, down, left, right }
+
 /// Hosts the SwiftUI content, and reports the pointer and file drags even while another app is active.
 final class IslandHostView: NSView {
     var onPointerMoved: () -> Void = {}
+    var onSwipe: (SwipeDirection) -> Void = { _ in }
     var onDragEntered: () -> Void = {}
     var onDragExited: () -> Void = {}
     var onDrop: (NSPasteboard) -> Bool = { _ in false }
     /// The visible island in screen coordinates. The rest of the window is empty.
     var islandFrame = CGRect.zero { didSet { if islandFrame != oldValue { track() } } }
     private var trackingArea: NSTrackingArea?
+    private var swiped = CGSize.zero
+    private var hasSwiped = false
 
     init() {
         super.init(frame: .zero)
@@ -71,6 +77,23 @@ final class IslandHostView: NSView {
 
     override func mouseEntered(with event: NSEvent) { onPointerMoved() }
     override func mouseExited(with event: NSEvent) { onPointerMoved() }
+
+    /// Lists inside the island handle their own scrolling, and only the rest arrives here. A mouse wheel has no
+    /// phases and does nothing.
+    override func scrollWheel(with event: NSEvent) {
+        if event.phase.contains(.began) { (swiped, hasSwiped) = (.zero, false) }
+        guard event.phase.contains(.changed), !hasSwiped else { return }
+        let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
+        swiped.width += event.scrollingDeltaX * sign
+        swiped.height += event.scrollingDeltaY * sign
+        guard max(abs(swiped.width), abs(swiped.height)) > 24 else { return }
+        hasSwiped = true
+        if abs(swiped.width) > abs(swiped.height) {
+            onSwipe(swiped.width < 0 ? .left : .right)
+        } else {
+            onSwipe(swiped.height < 0 ? .up : .down)
+        }
+    }
 
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
 

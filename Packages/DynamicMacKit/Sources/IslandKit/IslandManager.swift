@@ -16,6 +16,7 @@ public typealias IslandSettings = PreferenceStore<IslandPreferences>
 public nonisolated struct IslandPreferences: Preferences {
     public var opensOnHover = true
     public var showsInFullScreen = false
+    public var usesSwipes = true
     /// The style of each display, by the key that survives unplugging.
     var styles: [String: String] = [:]
 
@@ -24,6 +25,7 @@ public nonisolated struct IslandPreferences: Preferences {
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case opensOnHover = "islandOpensOnHover"
         case showsInFullScreen = "islandShowsInFullScreen"
+        case usesSwipes = "islandUsesSwipes"
         case styles = "islandStyles"
     }
 

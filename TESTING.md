@@ -32,6 +32,10 @@ Record a result for each step. Nothing below is proved by CI.
 9. Pin the island and click elsewhere. It stays. Unpin it and click elsewhere. It closes.
 10. Start a 5-minute timer and keep the island open. "Time is up" appears inside it.
 11. Drop a file from Finder on the desktop below the closed island. It lands on the desktop.
+12. Play music and start a timer. The timer and the cover with moving bars sit on the two sides of the notch. Swipe sideways with two fingers: they swap.
+13. Swipe down on the island, then sideways, then up. It opens, changes the tab and closes. In the clipboard list, a swipe scrolls the list instead.
+14. Open the island while music plays. The small cover grows into the large one, without a jump or a second cover.
+15. Skip to the next song. Its cover and title appear for a moment. After turning that off in the Now Playing options, they do not.
 
 **Clipboard**
 

@@ -12,6 +12,7 @@ public nonisolated struct MusicPreferences: Preferences {
     var skippedSites: Set<MediaSite> = []
     var showsBesideNotch = true
     var showsArtwork = true
+    var announcesTracks = true
 
     public init() {}
 
@@ -20,6 +21,7 @@ public nonisolated struct MusicPreferences: Preferences {
         case skippedSites = "mediaSkippedSites"
         case showsBesideNotch = "mediaBesideNotch"
         case showsArtwork = "mediaArtwork"
+        case announcesTracks = "mediaAnnounces"
     }
 }
 
@@ -45,13 +47,18 @@ public final class MusicDroplet: Droplet {
     /// The sources this build may control.
     static let available = MediaSource.allCases.filter { Automation.permittedApps.contains($0.bundleID) }
 
-    public init(defaults: UserDefaults) {
+    @ObservationIgnored private let present: (IslandNotice) -> Void
+
+    public init(defaults: UserDefaults, present: @escaping (IslandNotice) -> Void = { _ in }) {
         settings = MusicSettings(defaults: defaults)
+        self.present = present
     }
 
     public var status: CompactStatus? {
         guard settings.showsBesideNotch, let track, track.isPlaying else { return nil }
-        return CompactStatus(symbol: "music.note", text: track.title, tint: .pink)
+        return CompactStatus(
+            symbol: "music.note", text: track.title, tint: source?.tint ?? .pink, artwork: artwork, isPlaying: true,
+            importance: 1)
     }
 
     public func start() {
@@ -116,6 +123,8 @@ public final class MusicDroplet: Droplet {
         guard task != nil else { return }
         let tracks = Dictionary(uniqueKeysWithValues: found.map { ($0.source, $0.track) })
         if tracks != self.tracks { self.tracks = tracks }
+        // What already played when the app started is not news.
+        let isFirstLook = checkedAt == nil
         checkedAt = .now
         // What plays wins, then what was shown before.
         let current =
@@ -125,9 +134,18 @@ public final class MusicDroplet: Droplet {
         if track != current?.track { track = current?.track }
         guard isNew else { return }
         artwork = nil
-        guard settings.showsArtwork, let current else { return }
-        let image = await current.source.artwork(of: current.track)
-        if task != nil { artwork = image }
+        guard let current else { return }
+        if settings.showsArtwork {
+            let image = await current.source.artwork(of: current.track)
+            guard task != nil else { return }
+            artwork = image
+        }
+        guard settings.announcesTracks, !isFirstLook, current.track.isPlaying else { return }
+        let (source, track, artwork) = (current.source, current.track, artwork)
+        present(
+            IslandNotice(duration: .milliseconds(2500), priority: .low) {
+                AnyView(TrackNotice(source: source, track: track, artwork: artwork))
+            })
     }
 
     /// Keeps an open widget current. A new track would change the layout while the island opens, so the first look
@@ -152,6 +170,55 @@ public final class MusicDroplet: Droplet {
     }
 }
 
+private struct Cover: View {
+    let artwork: NSImage?
+    let source: MediaSource
+    let size: CGFloat
+    var isShared = false
+
+    var body: some View {
+        if isShared {
+            cover.sharedArtwork().frame(width: size, height: size)
+        } else {
+            cover.frame(width: size, height: size)
+        }
+    }
+
+    private var cover: some View {
+        Color.clear.overlay {
+            if let artwork {
+                Image(nsImage: artwork).resizable().scaledToFill()
+            } else {
+                AppIcon(bundleID: source.bundleID).padding(Spacing.small)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.primary.opacity(0.08))
+            }
+        }
+        .rounded(Radius.card)
+        .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct TrackNotice: View {
+    let source: MediaSource
+    let track: MediaSource.Track
+    let artwork: NSImage?
+
+    var body: some View {
+        HStack(spacing: Spacing.medium) {
+            Cover(artwork: artwork, source: source, size: 48, isShared: true)
+            VStack(alignment: .leading, spacing: Spacing.hair) {
+                Text(track.title).font(.headline).lineLimit(1)
+                Text(track.artist.isEmpty ? source.name : track.artist)
+                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            PlayingBars(isPlaying: true, color: source.tint).frame(width: 22, height: 18)
+        }
+    }
+}
+
 private struct MusicWidget: View {
     let info: DropletInfo
     let droplet: MusicDroplet
@@ -160,14 +227,18 @@ private struct MusicWidget: View {
         Group {
             if let track = droplet.track, let source = droplet.source {
                 HStack(spacing: Spacing.medium) {
-                    cover(source)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(track.title).font(.callout.weight(.semibold)).lineLimit(1)
+                    Cover(artwork: droplet.artwork, source: source, size: 92, isShared: true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: Spacing.small) {
+                            Text(track.title).font(.headline).lineLimit(1)
+                            Spacer(minLength: 0)
+                            PlayingBars(isPlaying: track.isPlaying, color: source.tint).frame(width: 16, height: 12)
+                        }
                         Text(track.artist.isEmpty ? source.name : "\(track.artist) · \(source.name)")
                             .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Spacer(minLength: 0)
                         if track.isControllable { controls(track) } else { hint(source) }
                     }
-                    Spacer(minLength: 0)
                 }
                 .frame(maxHeight: .infinity)
             } else {
@@ -194,37 +265,60 @@ private struct MusicWidget: View {
     }
 
     @ViewBuilder private func controls(_ track: MediaSource.Track) -> some View {
-        SeekBar(position: track.position, duration: track.duration) { droplet.send(.seek($0)) }
-        HStack(spacing: Spacing.hair) {
-            IconButton("Previous", symbol: "backward.fill") { droplet.send(.previous) }
-            IconButton(track.isPlaying ? "Pause" : "Play", symbol: track.isPlaying ? "pause.fill" : "play.fill") {
+        // The players are asked every few seconds. In between, the clock moves the position on.
+        TimelineView(.animation(minimumInterval: 1, paused: !track.isPlaying)) { context in
+            let position = track.position(at: context.date, checkedAt: droplet.checkedAt)
+            HStack(spacing: Spacing.small) {
+                time(position)
+                SeekBar(position: position, duration: track.duration) { droplet.send(.seek($0)) }
+                time(track.duration)
+            }
+        }
+        HStack(spacing: Spacing.medium) {
+            PlayerButton("Previous", symbol: "backward.fill", size: 14) { droplet.send(.previous) }
+            PlayerButton(track.isPlaying ? "Pause" : "Play", symbol: track.isPlaying ? "pause.fill" : "play.fill") {
                 droplet.send(.playPause)
             }
-            IconButton("Next", symbol: "forward.fill") { droplet.send(.next) }
-            Spacer()
-            if track.duration > 0 {
-                Text("\(TimerDroplet.format(track.position)) / \(TimerDroplet.format(track.duration))")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+            PlayerButton("Next", symbol: "forward.fill", size: 14) { droplet.send(.next) }
         }
+        .frame(maxWidth: .infinity)
     }
 
-    private func cover(_ source: MediaSource) -> some View {
-        ZStack {
-            if let artwork = droplet.artwork {
-                Image(nsImage: artwork).resizable().scaledToFill()
-            } else {
-                AppIcon(bundleID: source.bundleID).padding(Spacing.small)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(.primary.opacity(0.08))
-            }
+    private func time(_ seconds: Double) -> some View {
+        Text(seconds > 0 ? TimerDroplet.format(seconds) : "–:––")
+            .font(.caption2.monospacedDigit())
+            .foregroundStyle(.secondary)
+            .fixedSize()
+    }
+}
+
+private struct PlayerButton: View {
+    private let title: String
+    private let symbol: String
+    private let size: CGFloat
+    private let action: () -> Void
+    @State private var isHovered = false
+
+    init(_ title: String, symbol: String, size: CGFloat = 20, action: @escaping () -> Void) {
+        self.title = title
+        self.symbol = symbol
+        self.size = size
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 34, height: 30)
+                .background(.primary.opacity(isHovered ? 0.12 : 0), in: .capsule)
+                .contentShape(.capsule)
         }
-        .frame(width: 76, height: 76)
-        .rounded(Radius.card)
-        .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
-        .accessibilityHidden(true)
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help(title)
+        .accessibilityLabel(title)
     }
 }
 
@@ -265,9 +359,26 @@ private struct SeekBar: View {
 }
 
 extension MediaSource {
+    var tint: Color {
+        switch self {
+        case .music: .pink
+        case .spotify: .green
+        case .safari, .chrome: .red
+        }
+    }
+
     var javaScriptHint: String {
         self == .chrome
             ? "For controls, turn on View > Developer > Allow JavaScript from Apple Events in Chrome."
             : "For controls, turn on Allow JavaScript from Apple Events in Safari's Developer settings."
+    }
+}
+
+extension MediaSource.Track {
+    /// Where it is now, if it has gone on playing since the player was asked.
+    func position(at date: Date, checkedAt: Date?) -> Double {
+        guard isPlaying, let checkedAt else { return position }
+        let now = position + max(date.timeIntervalSince(checkedAt), 0)
+        return duration > 0 ? min(now, duration) : now
     }
 }

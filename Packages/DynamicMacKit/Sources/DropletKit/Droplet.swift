@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 public struct DropletInfo: Identifiable, Sendable, Hashable {
@@ -15,9 +16,12 @@ public struct DropletInfo: Identifiable, Sendable, Hashable {
     public let placement: Placement
     /// Whether a widget takes two columns until the user changes it.
     public let startsWide: Bool
+    /// Whether a widget is a single line, and so needs only half the height of the others.
+    public let isShort: Bool
 
     public init(
-        id: String, name: String, symbol: String, summary: String, placement: Placement, startsWide: Bool = false
+        id: String, name: String, symbol: String, summary: String, placement: Placement, startsWide: Bool = false,
+        isShort: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -25,6 +29,7 @@ public struct DropletInfo: Identifiable, Sendable, Hashable {
         self.summary = summary
         self.placement = placement
         self.startsWide = startsWide
+        self.isShort = isShort
     }
 }
 
@@ -33,11 +38,59 @@ public struct CompactStatus: Equatable {
     public let symbol: String
     public let text: String
     public let tint: Color
+    /// Shown in place of the symbol.
+    public let artwork: NSImage?
+    /// For music and video: shows bars in place of the text.
+    public let isPlaying: Bool?
+    /// The highest one is in front.
+    public let importance: Int
 
-    public init(symbol: String, text: String, tint: Color) {
+    public init(
+        symbol: String, text: String, tint: Color, artwork: NSImage? = nil, isPlaying: Bool? = nil, importance: Int = 0
+    ) {
         self.symbol = symbol
         self.text = text
         self.tint = tint
+        self.artwork = artwork
+        self.isPlaying = isPlaying
+        self.importance = importance
+    }
+}
+
+/// A Droplet with something to say.
+public struct IslandActivity: Identifiable, Equatable {
+    /// The Droplet's id.
+    public let id: String
+    public let status: CompactStatus
+
+    public init(id: String, status: CompactStatus) {
+        self.id = id
+        self.status = status
+    }
+}
+
+private struct IslandNamespaceKey: EnvironmentKey {
+    static let defaultValue: Namespace.ID? = nil
+}
+
+extension EnvironmentValues {
+    /// Set inside the island, where a picture can move from the closed to the open state.
+    public var islandNamespace: Namespace.ID? {
+        get { self[IslandNamespaceKey.self] }
+        set { self[IslandNamespaceKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Marks the cover of what plays, so that it moves instead of appearing twice.
+    public func sharedArtwork() -> some View { modifier(SharedArtwork()) }
+}
+
+private struct SharedArtwork: ViewModifier {
+    @Environment(\.islandNamespace) private var namespace
+
+    func body(content: Content) -> some View {
+        if let namespace { content.matchedGeometryEffect(id: "artwork", in: namespace) } else { content }
     }
 }
 

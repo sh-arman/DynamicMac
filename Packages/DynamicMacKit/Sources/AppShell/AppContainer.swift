@@ -68,17 +68,17 @@ public final class AppContainer {
         let integrations = Integrations(
             calendar: CalendarDroplet(defaults: defaults) { link.island?.show($0) },
             mail: MailDroplet(defaults: defaults) { link.island?.show($0) },
-            music: MusicDroplet(defaults: defaults))
+            music: MusicDroplet(defaults: defaults) { link.island?.show($0) })
         self.integrations = integrations
         let apps = AppsDroplet(defaults: defaults)
         var droplets: [any Droplet] = [
             TimerDroplet { link.notice("Time is up", "bell.fill", .orange, for: .seconds(8), priority: .urgent) },
             integrations.calendar,
             integrations.music,
-            apps,
-            integrations.mail,
             BatteryDroplet { link.notice($0, $1, $2) },
             AwakeDroplet(),
+            apps,
+            integrations.mail,
         ]
         var storage: Storage?
         var problem: (any UserFacingError)?

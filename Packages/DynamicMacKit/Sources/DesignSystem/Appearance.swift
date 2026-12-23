@@ -41,6 +41,8 @@ public nonisolated struct Look: Equatable, Sendable {
 
     public var window = Fill()
     public var island = Fill()
+    /// How black the dark island is, on top of its background.
+    public var islandShade = 0.62
     public var accent = Color.accentColor
     // Multiples of the standard strength.
     public var surface = 1.0
@@ -131,6 +133,8 @@ public nonisolated struct AppearancePreferences: Preferences {
         look.island = Look.Fill(
             backdrop: islandBackdrop ?? backdrop, density: islandDensity,
             tint: islandTintHex.flatMap(Color.init(hex:)))
+        // Enough for white text in front of a bright wallpaper. The rest is up to the user.
+        look.islandShade = look.island.backdrop == .clear ? 0.3 : 0.08
         look.surface = surface
         look.border = border
         look.shadow = shadow

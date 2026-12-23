@@ -11,10 +11,13 @@ struct IslandPage: View {
         @Bindable var settings = island.settings
         Section {
             Toggle("Open when the pointer rests on it", isOn: $settings.opensOnHover)
+            Toggle("Swipe with two fingers", isOn: $settings.usesSwipes)
             Toggle("Show over full-screen apps", isOn: $settings.showsInFullScreen)
                 .onChange(of: settings.showsInFullScreen) { island.settingsChanged() }
         } footer: {
-            Text("When hover is off, click the island or use its shortcut.")
+            Text(
+                "When hover is off, click the island or use its shortcut. Swipe down on it to open, up to close, and sideways for the next tab or activity."
+            )
         }
         Section("Displays") {
             ForEach(island.displays) { display in

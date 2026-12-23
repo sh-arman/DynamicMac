@@ -51,7 +51,7 @@ struct BatteryState: Equatable {
 public final class BatteryDroplet: Droplet {
     public let info = DropletInfo(
         id: "battery", name: "Battery", symbol: "battery.75percent", summary: "Charge, time left and charging notices.",
-        placement: .widget)
+        placement: .widget, isShort: true)
 
     private(set) var battery: BatteryState?
     @ObservationIgnored private var source: CFRunLoopSource?
@@ -100,20 +100,21 @@ private struct BatteryWidget: View {
     let droplet: BatteryDroplet
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.small) {
-            WidgetHeader(info: info)
+        HStack(spacing: Spacing.small) {
+            Image(systemName: droplet.battery?.symbol ?? "powerplug.fill")
+                .font(.title3)
+                .foregroundStyle(droplet.battery?.tint ?? .secondary)
+                .frame(width: 26)
             if let battery = droplet.battery {
-                HStack(spacing: Spacing.small) {
-                    Text(battery.percent, format: .percent)
-                        .font(.number)
-                        .monospacedDigit()
-                    Image(systemName: battery.symbol).font(.title3).foregroundStyle(battery.tint)
-                }
+                Text(battery.percent, format: .percent).font(.title3.weight(.semibold)).monospacedDigit()
+                Spacer(minLength: 0)
                 Text(detail(battery)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             } else {
-                Prompt("This Mac has no battery.", symbol: "powerplug.fill")
+                Text("No battery").font(.callout).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
             }
         }
+        .frame(maxHeight: .infinity)
         .accessibilityElement(children: .combine)
     }
 

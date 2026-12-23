@@ -24,11 +24,11 @@ nonisolated enum IslandPhase: Equatable, Sendable {
 /// Sizes and positions for one display, in AppKit screen coordinates.
 nonisolated struct IslandLayout: Equatable, Sendable {
     static let pageHeight: CGFloat = 264
-    static let widgetHeight: CGFloat = 116
     static let editorHeight: CGFloat = 330
     /// What an urgent notice adds to the open island.
     static let noticeHeight: CGFloat = 60
-    static let sideWidth: CGFloat = 76
+    /// The curve that leads from the open island into the top edge of the screen.
+    static let flare: CGFloat = 14
     /// Room around the open island for its shadow and the spring's overshoot.
     static let margin: CGFloat = 24
 
@@ -50,12 +50,12 @@ nonisolated struct IslandLayout: Equatable, Sendable {
     /// The width content must keep clear in the header.
     var notchWidth: CGFloat { usesNotch ? display.notch?.width ?? 0 : 0 }
 
-    func size(_ phase: IslandPhase, hasStatus: Bool, contentHeight: CGFloat = pageHeight) -> CGSize {
+    func size(_ phase: IslandPhase, side: CGFloat = 0, contentHeight: CGFloat = pageHeight) -> CGSize {
         let limit = display.frame.width - 2 * Self.margin
         switch phase {
         case .compact:
             let idleWidth = usesNotch ? notchWidth : 96
-            return CGSize(width: hasStatus ? idleWidth + 2 * Self.sideWidth : idleWidth, height: headerHeight)
+            return CGSize(width: idleWidth + 2 * side, height: headerHeight)
         case .notice:
             return CGSize(width: min(max(notchWidth + 180, 420), limit), height: headerHeight + 84)
         case .expanded:
@@ -75,7 +75,7 @@ nonisolated struct IslandLayout: Equatable, Sendable {
     /// Where nothing is drawn, clicks go to whatever is below.
     var windowFrame: CGRect {
         let tallest = max(Self.pageHeight, Self.editorHeight) + Self.noticeHeight
-        let island = frame(for: size(.expanded, hasStatus: true, contentHeight: tallest))
+        let island = frame(for: size(.expanded, contentHeight: tallest))
         let left = (island.minX - Self.margin).rounded(.down)
         let bottom = max(island.minY - Self.margin, display.frame.minY).rounded(.down)
         // Whole points on the left and the same distance on the right keep the island exactly in the middle.

@@ -30,18 +30,18 @@ struct IslandTests {
 
     @Test func closedIslandCoversOnlyTheNotch() {
         let layout = IslandLayout(display: Self.notched, prefersPill: false)
-        #expect(layout.frame(for: layout.size(.compact, hasStatus: false)) == Self.notched.notch)
+        #expect(layout.frame(for: layout.size(.compact)) == Self.notched.notch)
     }
 
-    @Test(arguments: [IslandPhase.compact, .notice, .expanded], [true, false])
-    func staysInsideItsWindowAndCentered(_ phase: IslandPhase, hasStatus: Bool) {
+    @Test(arguments: [IslandPhase.compact, .notice, .expanded], [0, 44, 88])
+    func staysInsideItsWindowAndCentered(_ phase: IslandPhase, side: CGFloat) {
         for display in [Self.notched, Self.external, Self.oddNotch] {
             for prefersPill in [true, false] {
                 let layout = IslandLayout(display: display, prefersPill: prefersPill)
                 let window = layout.windowFrame
                 let height = IslandLayout.editorHeight + IslandLayout.noticeHeight
-                let frame = layout.frame(for: layout.size(phase, hasStatus: hasStatus, contentHeight: height))
-                #expect(window.contains(frame))
+                let frame = layout.frame(for: layout.size(phase, side: side, contentHeight: height))
+                #expect(window.contains(frame.insetBy(dx: -IslandLayout.flare, dy: 0)))
                 #expect(display.frame.contains(window))
                 #expect(frame.midX == window.midX)
                 // macOS rounds windows to whole points, which would move the island against the notch.
@@ -66,9 +66,50 @@ struct IslandTests {
         #expect(panel.constrainFrameRect(frame, to: nil) == frame)
     }
 
-    @Test func widgetsFillRowsOfThreeColumns() {
-        #expect(WidgetGrid.rows([]).isEmpty)
-        #expect(WidgetGrid.rows([2, 1, 1, 1, 2]) == [0..<2, 2..<4, 4..<5])
-        #expect(WidgetGrid.rows([1, 1, 1]) == [0..<3])
+    @Test func cardsFillTheGrid() {
+        typealias Card = WidgetGrid.Card
+        #expect(WidgetGrid.rows(WidgetGrid.places([])) == 0)
+        // Timer, calendar, player, battery, stay awake.
+        let places = WidgetGrid.places([
+            Card(columns: 1, units: 2), Card(columns: 2, units: 2), Card(columns: 2, units: 2),
+            Card(columns: 1, units: 1), Card(columns: 1, units: 1),
+        ])
+        #expect(
+            places.map { SIMD2($0.column, $0.row) } == [
+                SIMD2(0, 0), SIMD2(1, 0), SIMD2(0, 2), SIMD2(2, 2), SIMD2(2, 3),
+            ])
+        #expect(WidgetGrid.rows(places) == 4)
+        // The last card uses the rest of its row.
+        #expect(WidgetGrid.places([Card(columns: 1, units: 1)])[0].card == Card(columns: 3, units: 1))
+
+        for count in 1...9 {
+            for seed in 0..<64 {
+                let cards = (0..<count).map { Card(columns: 1 + (seed >> $0) % 2, units: 1 + (seed * 7 >> $0) % 2) }
+                let places = WidgetGrid.places(cards)
+                let cells = places.flatMap { place in
+                    (0..<place.card.columns * place.card.units).map {
+                        SIMD2(place.column + $0 % place.card.columns, place.row + $0 / place.card.columns)
+                    }
+                }
+                #expect(Set(cells).count == cells.count, "\(cards)")
+                #expect(zip(cards, places).allSatisfy { $0.columns <= $1.card.columns && $0.units <= $1.card.units })
+                #expect(places.allSatisfy { $0.column + $0.card.columns <= WidgetGrid.columns })
+            }
+        }
+    }
+
+    @Test func theShapeStaysInsideItsFrame() {
+        let frame = CGRect(x: 0, y: 0, width: 300, height: 120)
+        for flare in [-3, 0, 6, 14, 400] as [CGFloat] {
+            for radius in [-2, 0, 10, 28, 500] as [CGFloat] {
+                let path = IslandShape(topRadius: radius, bottomRadius: radius, flare: flare).path(in: frame)
+                #expect(frame.insetBy(dx: -0.01, dy: -0.01).contains(path.boundingRect))
+            }
+        }
+        let shape = IslandShape(topRadius: 0, bottomRadius: 28, flare: 14).path(in: frame)
+        // The curve at the top bends outward, so its corner is empty.
+        #expect(!shape.contains(CGPoint(x: 3, y: 12)))
+        #expect(shape.contains(CGPoint(x: 15, y: 1)))
+        #expect(shape.contains(CGPoint(x: 15, y: 60)))
     }
 }

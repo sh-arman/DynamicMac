@@ -106,7 +106,8 @@ public struct MusicOptions: View {
         }
         .task { await droplet.refresh() }
         Section("Show") {
-            Toggle("The title beside the notch", isOn: $settings.showsBesideNotch)
+            Toggle("What plays, beside the notch", isOn: $settings.showsBesideNotch)
+            Toggle("Each new song for a moment", isOn: $settings.announcesTracks)
             Toggle("Covers and video pictures", isOn: $settings.showsArtwork)
         }
     }

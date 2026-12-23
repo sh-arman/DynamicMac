@@ -1,52 +1,84 @@
 import SwiftUI
 
-/// Fills rows of three columns from left to right. A row that is not full stretches to the edge.
+/// Places cards on three columns. A card is one or two units tall and fills the first gap it fits into. Then every
+/// card grows into the free space beside and below it.
 nonisolated struct WidgetGrid: Layout {
     static let columns = 3
-    var spacing: CGFloat
-    var rowHeight: CGFloat
+    static let unit: CGFloat = 54
 
-    /// The items of each row, for items that span `spans` columns.
-    static func rows(_ spans: [Int]) -> [Range<Int>] {
-        var rows: [Range<Int>] = []
-        var (start, used) = (0, 0)
-        for (index, span) in spans.enumerated() {
-            if used + span > columns {
-                rows.append(start..<index)
-                (start, used) = (index, 0)
-            }
-            used += span
-        }
-        return spans.isEmpty ? [] : rows + [start..<spans.count]
+    struct Card: Equatable {
+        var columns: Int
+        var units: Int
     }
 
-    static func height(rows: Int, rowHeight: CGFloat, spacing: CGFloat) -> CGFloat {
-        CGFloat(rows) * rowHeight + CGFloat(max(rows - 1, 0)) * spacing
+    struct Place: Equatable {
+        var column: Int
+        var row: Int
+        var card: Card
+    }
+
+    var spacing: CGFloat
+
+    static func places(_ cards: [Card]) -> [Place] {
+        var taken: Set<SIMD2<Int>> = []
+        func cells(_ place: Place) -> [SIMD2<Int>] {
+            (place.row..<place.row + place.card.units).flatMap { row in
+                (place.column..<place.column + place.card.columns).map { SIMD2($0, row) }
+            }
+        }
+        var places: [Place] = []
+        for card in cards {
+            var place = Place(column: 0, row: 0, card: card)
+            while cells(place).contains(where: taken.contains) {
+                place.column += 1
+                if place.column + card.columns > columns { (place.column, place.row) = (0, place.row + 1) }
+            }
+            taken.formUnion(cells(place))
+            places.append(place)
+        }
+        let rows = self.rows(places)
+        for index in places.indices {
+            for grow in [\Card.columns, \Card.units] {
+                while true {
+                    var larger = places[index]
+                    larger.card[keyPath: grow] += 1
+                    let added = Set(cells(larger)).subtracting(cells(places[index]))
+                    guard larger.column + larger.card.columns <= columns, larger.row + larger.card.units <= rows,
+                        taken.isDisjoint(with: added)
+                    else { break }
+                    taken.formUnion(added)
+                    places[index] = larger
+                }
+            }
+        }
+        return places
+    }
+
+    static func rows(_ places: [Place]) -> Int { places.map { $0.row + $0.card.units }.max() ?? 0 }
+
+    static func height(rows: Int, spacing: CGFloat) -> CGFloat {
+        CGFloat(rows) * unit + CGFloat(max(rows - 1, 0)) * spacing
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = Self.rows(subviews.map { $0[Span.self] }).count
-        return CGSize(
-            width: proposal.width ?? 600, height: Self.height(rows: rows, rowHeight: rowHeight, spacing: spacing))
+        let rows = Self.rows(Self.places(subviews.map { $0[Size.self] }))
+        return CGSize(width: proposal.width ?? 600, height: Self.height(rows: rows, spacing: spacing))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let spans = subviews.map { $0[Span.self] }
-        for (row, items) in Self.rows(spans).enumerated() {
-            let total = spans[items].reduce(0, +)
-            let unit = (bounds.width - spacing * CGFloat(items.count - 1)) / CGFloat(total)
-            var x = bounds.minX
-            for index in items {
-                let width = unit * CGFloat(spans[index])
-                subviews[index].place(
-                    at: CGPoint(x: x, y: bounds.minY + CGFloat(row) * (rowHeight + spacing)),
-                    proposal: ProposedViewSize(width: width, height: rowHeight))
-                x += width + spacing
-            }
+        let column = (bounds.width - spacing * CGFloat(Self.columns - 1)) / CGFloat(Self.columns)
+        for (subview, place) in zip(subviews, Self.places(subviews.map { $0[Size.self] })) {
+            subview.place(
+                at: CGPoint(
+                    x: bounds.minX + CGFloat(place.column) * (column + spacing),
+                    y: bounds.minY + CGFloat(place.row) * (Self.unit + spacing)),
+                proposal: ProposedViewSize(
+                    width: CGFloat(place.card.columns) * (column + spacing) - spacing,
+                    height: Self.height(rows: place.card.units, spacing: spacing)))
         }
     }
 
-    nonisolated struct Span: LayoutValueKey {
-        static let defaultValue = 1
+    nonisolated struct Size: LayoutValueKey {
+        static let defaultValue = Card(columns: 1, units: 2)
     }
 }
