@@ -1,16 +1,22 @@
+import AppKit
 import AppShell
 import SwiftUI
 
 @main
 struct DynamicMacApp: App {
-    @State private var container = AppContainer.live()
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
-        MenuBarExtra("DynamicMac", systemImage: "capsule.fill") {
-            MenuBarContent(container: container)
+        MenuBarExtra("DynamicMac", systemImage: "capsule.tophalf.filled") {
+            MenuBarContent(container: delegate.container)
         }
-        Settings {
-            SettingsView(container: container)
-        }
+    }
+}
+
+private final class AppDelegate: NSObject, NSApplicationDelegate {
+    let container = AppContainer.live()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        container.start()
     }
 }

@@ -81,6 +81,22 @@ enum Schema {
                     END;
                     """)
         }
+        migrator.registerMigration("v2-tray") { db in
+            try db.execute(
+                sql: """
+                    CREATE TABLE tray_item (
+                      id INTEGER PRIMARY KEY,
+                      bookmark BLOB,
+                      owned_path TEXT,
+                      display_name TEXT NOT NULL,
+                      uti TEXT NOT NULL,
+                      is_pinned INTEGER NOT NULL DEFAULT 0 CHECK (is_pinned IN (0,1)),
+                      sort_order REAL NOT NULL,
+                      added_at REAL NOT NULL,
+                      CHECK ((bookmark IS NULL) <> (owned_path IS NULL))
+                    );
+                    """)
+        }
         return migrator
     }
 }

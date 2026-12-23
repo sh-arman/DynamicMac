@@ -26,6 +26,7 @@ public struct StatusCard: View {
             }
             Spacer(minLength: 0)
         }
+        .padding(Spacing.medium)
         .cardSurface()
         .accessibilityElement(children: .combine)
     }

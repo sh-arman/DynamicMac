@@ -23,9 +23,30 @@ let package = Package(
             swiftSettings: strict
         ),
         .target(name: "PlatformKit", dependencies: ["CoreKit"], swiftSettings: strict),
+        .target(name: "DropletKit", swiftSettings: mainActor),
+        .target(name: "IslandKit", dependencies: ["DesignSystem", "DropletKit"], swiftSettings: mainActor),
+        .target(
+            name: "ClipboardKit",
+            dependencies: ["CoreKit", "DesignSystem", "DropletKit", "PersistenceKit", "PlatformKit"],
+            swiftSettings: mainActor
+        ),
+        .target(
+            name: "TrayKit",
+            dependencies: ["CoreKit", "DesignSystem", "DropletKit", "PersistenceKit", "PlatformKit"],
+            swiftSettings: mainActor
+        ),
+        .target(
+            name: "CaptureKit",
+            dependencies: ["ClipboardKit", "CoreKit", "PersistenceKit", "PlatformKit"],
+            swiftSettings: mainActor
+        ),
+        .target(name: "BuiltInDroplets", dependencies: ["DesignSystem", "DropletKit"], swiftSettings: mainActor),
         .target(
             name: "AppShell",
-            dependencies: ["CoreKit", "DesignSystem", "PersistenceKit", "PlatformKit"],
+            dependencies: [
+                "BuiltInDroplets", "CaptureKit", "ClipboardKit", "CoreKit", "DesignSystem", "DropletKit", "IslandKit",
+                "PersistenceKit", "PlatformKit", "TrayKit",
+            ],
             swiftSettings: mainActor
         ),
         .testTarget(
@@ -33,6 +54,9 @@ let package = Package(
             dependencies: ["PersistenceKit", .product(name: "GRDB", package: "GRDB.swift")],
             swiftSettings: strict
         ),
-        .testTarget(name: "AppShellTests", dependencies: ["AppShell"], swiftSettings: mainActor),
+        .testTarget(name: "IslandKitTests", dependencies: ["IslandKit"], swiftSettings: mainActor),
+        .testTarget(name: "ClipboardKitTests", dependencies: ["ClipboardKit"], swiftSettings: mainActor),
+        .testTarget(name: "TrayKitTests", dependencies: ["TrayKit"], swiftSettings: mainActor),
+        .testTarget(name: "AppShellTests", dependencies: ["AppShell", "BuiltInDroplets"], swiftSettings: mainActor),
     ]
 )

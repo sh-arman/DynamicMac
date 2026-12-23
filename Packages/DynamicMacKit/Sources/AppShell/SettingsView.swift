@@ -1,61 +1,74 @@
 import AppKit
-import DesignSystem
 import SwiftUI
 
-public struct SettingsView: View {
-    private let container: AppContainer
+struct SettingsView: View {
+    enum Page: String, CaseIterable, Identifiable {
+        case general = "General"
+        case island = "Island"
+        case clipboard = "Clipboard"
+        case privacy = "Privacy"
+        case capture = "Screenshots & Text"
+        case droplets = "Droplets"
+        case shortcuts = "Shortcuts"
+        case about = "About"
 
-    public init(container: AppContainer) {
-        self.container = container
-    }
+        var id: String { rawValue }
 
-    public var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.large) {
-            LoginItemSection(model: container.loginItem)
-            Divider()
-            storage
-        }
-        .padding(Spacing.large)
-        .frame(width: 440)
-        .onAppear { container.loginItem.refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            container.loginItem.refresh()
-        }
-    }
-
-    private var storage: some View {
-        VStack(alignment: .leading, spacing: Spacing.small) {
-            if let problem = container.problem {
-                StatusCard(
-                    title: problem.message, detail: problem.recovery,
-                    symbol: "exclamationmark.triangle.fill", tint: .orange)
-            } else {
-                StatusCard(
-                    title: "Storage is ready", detail: "Everything is stored on this Mac.",
-                    symbol: "checkmark.circle.fill", tint: .green)
+        var symbol: String {
+            switch self {
+            case .general: "gearshape"
+            case .island: "capsule.tophalf.filled"
+            case .clipboard: "doc.on.clipboard"
+            case .privacy: "hand.raised"
+            case .capture: "text.viewfinder"
+            case .droplets: "square.grid.2x2"
+            case .shortcuts: "command"
+            case .about: "info.circle"
             }
-            Button("Show Data Folder") { NSWorkspace.shared.open(container.dataDirectory) }
         }
     }
-}
 
-private struct LoginItemSection: View {
-    let model: LoginItemModel
+    let container: AppContainer
+    @State private var page: Page? = .general
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.small) {
-            Toggle(
-                "Open at login",
-                isOn: Binding(get: { model.status != .disabled }, set: { model.setEnabled($0) }))
-            if model.status == .needsApproval {
-                Text("Allow DynamicMac in System Settings to finish.")
-                    .foregroundStyle(.secondary)
-                Button("Open System Settings") { model.openSystemSettings() }
+        NavigationSplitView {
+            List(Page.allCases, selection: $page) { page in
+                Label(page.rawValue, systemImage: page.symbol).tag(page)
             }
-            if model.didFail {
-                Text("macOS did not accept this change. Move the app to Applications and try again.")
-                    .foregroundStyle(.secondary)
-            }
+            .navigationSplitViewColumnWidth(210)
+        } detail: {
+            Form { content }
+                .formStyle(.grouped)
+                .navigationTitle(page?.rawValue ?? "Settings")
         }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch page ?? .general {
+        case .general: GeneralPage(container: container)
+        case .island: IslandPage(island: container.island)
+        case .clipboard:
+            if let storage = container.storage { ClipboardPage(clipboard: storage.clipboard) } else { unavailable }
+        case .privacy:
+            if let storage = container.storage {
+                PrivacyPage(clipboard: storage.clipboard, dataDirectory: container.dataDirectory)
+            } else {
+                unavailable
+            }
+        case .capture:
+            if let storage = container.storage {
+                CapturePage(settings: storage.captureSettings, screenshots: storage.screenshots)
+            } else {
+                unavailable
+            }
+        case .droplets: DropletsPage(registry: container.droplets)
+        case .shortcuts: ShortcutsPage(model: container.shortcuts)
+        case .about: AboutPage(container: container)
+        }
+    }
+
+    private var unavailable: some View {
+        Text(container.problem?.message ?? "Storage is not available.").foregroundStyle(.secondary)
     }
 }
