@@ -31,9 +31,10 @@ final class WindowPresenter {
         window.titleVisibility = .hidden
         window.isOpaque = false
         window.backgroundColor = .clear
-        window.contentViewController = NSHostingController(
-            rootView: content.frame(width: size.width, height: size.height).ignoresSafeArea())
-        window.setContentSize(size)
+        let host = NSHostingView(
+            rootView: content.frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea())
+        host.sizingOptions = []
+        window.contentView = host
         window.center()
         return window
     }

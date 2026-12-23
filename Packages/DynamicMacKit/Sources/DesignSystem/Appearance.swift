@@ -101,10 +101,11 @@ extension View {
 }
 
 private struct Styled: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
     let settings: AppearanceSettings
 
     func body(content: Content) -> some View {
-        content.environment(\.look, settings.look).tint(settings.accent)
+        content.environment(\.look, settings.look).tint(scheme == .dark ? settings.accent.lightened : settings.accent)
     }
 }
 
@@ -114,6 +115,11 @@ extension Color {
         self.init(
             .sRGB, red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255,
             blue: Double(value & 0xFF) / 255)
+    }
+
+    /// Strong colors are hard to read as text on a dark background.
+    var lightened: Color {
+        Color(nsColor: NSColor(self).blended(withFraction: 0.35, of: .white) ?? NSColor(self))
     }
 
     public var hex: String? {

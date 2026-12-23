@@ -67,7 +67,11 @@ final class LaunchTests: XCTestCase {
 
         // Battery was removed above. Dragging it onto another feature brings it back.
         let battery = settings.staticTexts["Battery"].firstMatch
-        battery.press(forDuration: 0.4, thenDragTo: settings.staticTexts["Timer"].firstMatch)
+        battery.click(
+            forDuration: 0.5, thenDragTo: settings.staticTexts["Timer"].firstMatch, withVelocity: .slow,
+            thenHoldForDuration: 0.5)
+        Thread.sleep(forTimeInterval: 1)
+        capture("8 Settings after drag")
         XCTAssertTrue(settings.buttons["Remove Battery"].waitForExistence(timeout: 3))
 
         settings.buttons["Appearance"].firstMatch.click()
@@ -77,6 +81,12 @@ final class LaunchTests: XCTestCase {
             Thread.sleep(forTimeInterval: 1)
             capture("9 \(mode) \(backdrop)")
         }
+
+        settings.switches["Keep the island dark"].click()
+        settings.radioButtons["Light"].click()
+        choose("Open Island", in: app)
+        Thread.sleep(forTimeInterval: 1)
+        capture("9 Light island")
 
         choose("Quit DynamicMac", in: app)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))

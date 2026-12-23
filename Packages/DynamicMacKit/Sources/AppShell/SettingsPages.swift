@@ -321,9 +321,9 @@ struct AppearancePage: View {
                 Slider(value: $appearance.density, in: 0...0.9) {
                     Text("Tint")
                 } minimumValueLabel: {
-                    Text("Clear").font(.caption)
+                    Text("Clear").font(.caption).foregroundStyle(Color.secondary)
                 } maximumValueLabel: {
-                    Text("Dense").font(.caption)
+                    Text("Dense").font(.caption).foregroundStyle(Color.secondary)
                 }
             }
         }

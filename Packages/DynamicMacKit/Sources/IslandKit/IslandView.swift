@@ -66,7 +66,7 @@ private struct IslandBackdrop: View {
                 Pane(shape: shape)
                 // White text needs some darkness behind it, however bright the wallpaper is.
                 if scheme == .dark, !reduceTransparency {
-                    shape.fill(.black.opacity(look.backdrop == .clear ? 0.34 : 0.18))
+                    shape.fill(.black.opacity(look.backdrop == .clear ? 0.3 : 0.08))
                 }
             }
             GeometryReader { proxy in

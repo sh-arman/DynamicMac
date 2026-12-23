@@ -71,8 +71,8 @@ public final class AppContainer {
             TimerDroplet { link.notice("Time is up", "bell.fill", .orange) },
             integrations.calendar,
             integrations.music,
-            integrations.mail,
             apps,
+            integrations.mail,
             BatteryDroplet { link.notice($0, $1, $2) },
             AwakeDroplet(),
         ]
