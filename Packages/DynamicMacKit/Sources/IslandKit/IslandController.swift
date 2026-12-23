@@ -126,7 +126,7 @@ final class IslandController {
                 try? await Task.sleep(for: .milliseconds(200))
                 guard !Task.isCancelled, let self, machine.phase == .expanded else { return }
                 checksOutside = isPointerInside || MenuTracker.isMenuOpen ? 0 : checksOutside + 1
-                if checksOutside == 2 { change { $0.pointerLeft() } }
+                if checksOutside >= 2 { change { $0.pointerLeft() } }
             }
         }
     }

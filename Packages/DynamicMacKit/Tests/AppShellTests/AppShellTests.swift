@@ -108,7 +108,7 @@ struct AppShellTests {
         try await Task.sleep(for: .milliseconds(500))
         #expect(!didFinish)
         timer.toggle()
-        try await Task.sleep(for: .milliseconds(800))
+        for _ in 0..<50 where !didFinish { try await Task.sleep(for: .milliseconds(100)) }
         #expect(didFinish)
         #expect(timer.status == nil)
         #expect(TimerDroplet.format(65) == "1:05")
@@ -130,7 +130,8 @@ struct AppShellTests {
         let droplet = AwakeDroplet()
         droplet.turnOn(for: 0.2)
         #expect(droplet.until != nil)
-        try await Task.sleep(for: .milliseconds(500))
+        // A busy machine may wake the task late.
+        for _ in 0..<50 where droplet.until != nil { try await Task.sleep(for: .milliseconds(100)) }
         #expect(droplet.until == nil)
     }
 

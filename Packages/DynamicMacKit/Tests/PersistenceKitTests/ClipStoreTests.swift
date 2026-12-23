@@ -110,6 +110,23 @@ struct ClipStoreTests {
         #expect(blobFiles.isEmpty)
     }
 
+    @Test func searchStaysFastWithTenThousandClips() async throws {
+        for index in 0..<10_000 {
+            _ = try await store.save(clip("clip number \(index) about \(index % 7 == 0 ? "budget" : "nothing") today"))
+        }
+        var query = ClipQuery()
+        query.limit = 300
+        var slowest = Duration.zero
+        for text in ["budget", "numb", "9", "ab", ""] {
+            query.text = text
+            let start = ContinuousClock.now
+            #expect(try await store.clips(query).count == 300)
+            slowest = max(slowest, start.duration(to: .now))
+        }
+        print("Slowest search over 10,000 clips: \(slowest)")
+        #expect(slowest < .milliseconds(200))
+    }
+
     @Test func erasingLeavesNoTraceOnDisk() async throws {
         let secret = "correct-horse-battery-staple"
         _ = try await store.save(clip(secret, app: "app.one"))

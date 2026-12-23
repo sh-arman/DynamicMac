@@ -70,6 +70,9 @@ struct ClipBuilderTests {
         let clip = try ClipBuilder.build(
             PasteboardContent(items: [[PasteboardReader.tiff: tiff]]), source: nil, skipsSecrets: true)
         #expect(clip.kind == .image)
+        let withAddress = [PasteboardReader.tiff: tiff, PasteboardReader.url: Data("https://example.com/a.png".utf8)]
+        let copied = try ClipBuilder.build(PasteboardContent(items: [withAddress]), source: nil, skipsSecrets: true)
+        #expect(copied.kind == .image)
         #expect(clip.title == "Image 900 × 300")
         #expect(clip.representations.map(\.type) == [PasteboardReader.png])
         #expect(ImageTools.size(of: try #require(clip.thumbnail))?.width == 640)

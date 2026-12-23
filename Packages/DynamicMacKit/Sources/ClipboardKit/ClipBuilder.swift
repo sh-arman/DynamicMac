@@ -16,11 +16,15 @@ nonisolated enum ClipBuilder {
         var clip: NewClip
         if !content.files.isEmpty {
             clip = files(content.files)
-        } else if let text = text(in: content) {
+        } else if let text = text(PasteboardReader.text, in: content) {
             if skipsSecrets, SecretDetector.containsSecret(text) { throw .looksSecret }
             clip = textClip(text, content)
         } else if let image = image(in: content) {
+            // A picture copied from a website also brings its address, so the picture comes first.
             clip = image
+        } else if let url = text(PasteboardReader.url, in: content) {
+            if skipsSecrets, SecretDetector.containsSecret(url) { throw .looksSecret }
+            clip = textClip(url, content)
         } else {
             throw .nothingToSave
         }
@@ -53,11 +57,9 @@ nonisolated enum ClipBuilder {
         return nil
     }
 
-    private static func text(in content: PasteboardContent) -> String? {
-        let parts = content.items.compactMap { item in
-            (item[PasteboardReader.text] ?? item[PasteboardReader.url]).map { String(decoding: $0, as: UTF8.self) }
-        }
-        let text = parts.joined(separator: "\n")
+    private static func text(_ type: String, in content: PasteboardContent) -> String? {
+        let text = content.items.compactMap { $0[type] }.map { String(decoding: $0, as: UTF8.self) }.joined(
+            separator: "\n")
         return text.contains { !$0.isWhitespace } ? text : nil
     }
 
