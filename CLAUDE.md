@@ -32,3 +32,4 @@ Separate what was run, what a person saw, and what is untested. A CI pass is not
 - Module boundaries and concurrency: `ARCHITECTURE.md`
 - Milestones, acceptance criteria, risks: `IMPLEMENTATION_PLAN.md`
 - Test levels and the manual script: `TESTING.md`
+- Redesign audit, feasibility and plan: `docs/`
