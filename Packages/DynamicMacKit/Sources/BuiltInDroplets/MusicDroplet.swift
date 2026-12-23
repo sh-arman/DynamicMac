@@ -62,7 +62,7 @@ public final class MusicDroplet: Droplet {
     }
 
     public func start() {
-        guard task == nil else { return }
+        guard task == nil, !Self.available.isEmpty else { return }
         // Slow while closed. The open widget refreshes faster.
         task = Task { [weak self] in
             while !Task.isCancelled {
@@ -102,18 +102,6 @@ public final class MusicDroplet: Droplet {
 
     func refresh() async {
         guard task != nil, !isRefreshing else { return }
-        if checkedAt == nil {
-            (source, checkedAt) = (.spotify, .now)
-            track = MediaSource.Track(
-                title: "Slow Tide", artist: "The Harbour", duration: 214, position: 61, isPlaying: true)
-            artwork = NSImage(size: NSSize(width: 300, height: 300), flipped: false) { rect in
-                NSGradient(colors: [.systemOrange, .systemPink, .systemPurple])?.draw(in: rect, angle: 60)
-                NSColor.white.withAlphaComponent(0.85).setFill()
-                NSBezierPath(ovalIn: rect.insetBy(dx: 90, dy: 90)).fill()
-                return true
-            }
-        }
-        if checkedAt != nil { return }
         isRefreshing = true
         defer { isRefreshing = false }
         let sites = MediaSite.allCases.filter { !settings.skippedSites.contains($0) }
@@ -183,31 +171,23 @@ public final class MusicDroplet: Droplet {
 }
 
 private struct Cover: View {
+    @Environment(\.look) private var look
     let artwork: NSImage?
     let source: MediaSource
     let size: CGFloat
-    var isShared = false
 
     var body: some View {
-        if isShared {
-            cover.sharedArtwork().frame(width: size, height: size)
-        } else {
-            cover.frame(width: size, height: size)
-        }
-    }
-
-    private var cover: some View {
-        Color.clear.overlay {
+        Group {
             if let artwork {
-                Image(nsImage: artwork).resizable().scaledToFill()
+                Artwork(artwork, cornerRadius: look.radius(Radius.card))
             } else {
                 AppIcon(bundleID: source.bundleID).padding(Spacing.small)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(.primary.opacity(0.08))
+                    .rounded(Radius.card)
             }
         }
-        .rounded(Radius.card)
-        .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
+        .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 }
@@ -219,7 +199,7 @@ private struct TrackNotice: View {
 
     var body: some View {
         HStack(spacing: Spacing.medium) {
-            Cover(artwork: artwork, source: source, size: 48, isShared: true)
+            Cover(artwork: artwork, source: source, size: 48)
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 Text(track.title).font(.headline).lineLimit(1)
                 Text(track.artist.isEmpty ? source.name : track.artist)
@@ -239,7 +219,7 @@ private struct MusicWidget: View {
         Group {
             if let track = droplet.track, let source = droplet.source {
                 HStack(spacing: Spacing.medium) {
-                    Cover(artwork: droplet.artwork, source: source, size: 92, isShared: true)
+                    Cover(artwork: droplet.artwork, source: source, size: 92)
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: Spacing.small) {
                             Text(track.title).font(.headline).lineLimit(1)

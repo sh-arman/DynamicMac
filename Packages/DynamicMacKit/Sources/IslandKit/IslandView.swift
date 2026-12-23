@@ -3,7 +3,6 @@ import DropletKit
 import SwiftUI
 
 struct IslandView: View {
-    @Namespace private var namespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let controller: IslandController
 
@@ -27,7 +26,7 @@ struct IslandView: View {
 
     var body: some View {
         content
-            .environment(\.islandNamespace, namespace)
+            .environment(\.sharesArtwork, true)
             .frame(width: controller.visibleSize.width, height: controller.visibleSize.height, alignment: .top)
             .padding(.horizontal, flare)
             .background { IslandBackdrop(shape: shape, isOpen: phase != .compact, headerHeight: layout.headerHeight) }
@@ -39,6 +38,22 @@ struct IslandView: View {
             )
             .padding(.top, layout.topInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .overlayPreferenceValue(SharedArtwork.Key.self) { artwork in
+                GeometryReader { proxy in
+                    if let artwork {
+                        let frame = proxy[artwork.place]
+                        Image(nsImage: artwork.image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: frame.width, height: frame.height)
+                            .clipShape(.rect(cornerRadius: artwork.cornerRadius, style: .continuous))
+                            .position(x: frame.midX, y: frame.midY)
+                            .transition(.opacity)
+                    }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
             .styled(by: controller.appearance)
     }
 
@@ -88,8 +103,8 @@ extension AnyTransition {
     fileprivate static func emerging(_ motion: MotionLevel) -> AnyTransition {
         guard motion == .full else { return .opacity }
         return .asymmetric(
-            insertion: AnyTransition(Emerge()).animation(.easeOut(duration: 2.4).delay(0.7)),
-            removal: AnyTransition(Emerge()).animation(.easeOut(duration: 1.2)))
+            insertion: AnyTransition(Emerge()).animation(.easeOut(duration: 0.24).delay(0.07)),
+            removal: AnyTransition(Emerge()).animation(.easeOut(duration: 0.12)))
     }
 }
 
@@ -112,21 +127,19 @@ private struct IslandBackdrop: View {
     let headerHeight: CGFloat
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             if isOpen {
                 Pane(shape: shape, fill: look.island)
                 if scheme == .dark { shape.fill(.black.opacity(look.islandShade)) }
             }
-            GeometryReader { proxy in
-                let solid = min(headerHeight / max(proxy.size.height, 1), 1)
-                let fade = scheme == .dark ? 0.16 : 0.03
-                shape.fill(
-                    LinearGradient(
-                        stops: [
-                            .init(color: .black, location: solid),
-                            .init(color: .black.opacity(isOpen ? 0 : 1), location: min(solid + fade, 1)),
-                        ], startPoint: .top, endPoint: .bottom))
+            shape.fill(.black.opacity(isOpen ? 0 : 1))
+            // Never changes, so the menu bar cannot shine through while the rest fades.
+            VStack(spacing: 0) {
+                Color.black.frame(height: headerHeight)
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: scheme == .dark ? 46 : 8)
             }
+            .frame(height: 0, alignment: .top)
         }
     }
 }
@@ -225,7 +238,7 @@ private struct HomePage: View {
             // A list would take the swipes, so there is one only when the cards do not fit.
             ViewThatFits(in: .vertical) {
                 cards
-                ScrollView { cards }.scrollIndicators(.never)
+                ScrollView { cards }.scrollIndicators(.never).environment(\.sharesArtwork, false)
             }
             .frame(maxHeight: .infinity, alignment: .top)
         }

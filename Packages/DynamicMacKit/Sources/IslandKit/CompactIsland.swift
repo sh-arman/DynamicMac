@@ -37,7 +37,7 @@ struct CompactIsland: View {
                 .frame(maxWidth: .infinity)
                 HStack(spacing: Spacing.snug) {
                     CompactDetail(status: activities.count > 1 ? activities[1].status : first.status)
-                    if activities.count > 1 { CompactSymbol(status: activities[1].status, isShared: false) }
+                    if activities.count > 1 { CompactSymbol(status: activities[1].status) }
                 }
                 .frame(width: side - Spacing.medium, alignment: .trailing)
                 .padding(.trailing, Spacing.medium)
@@ -53,14 +53,10 @@ struct CompactIsland: View {
 
 private struct CompactSymbol: View {
     let status: CompactStatus
-    var isShared = true
 
     var body: some View {
         if let artwork = status.artwork {
-            let cover = Color.clear
-                .overlay { Image(nsImage: artwork).resizable().scaledToFill() }
-                .clipShape(.rect(cornerRadius: 5, style: .continuous))
-            Group { if isShared { cover.sharedArtwork() } else { cover } }.frame(width: 20, height: 20)
+            Artwork(artwork, cornerRadius: 5).frame(width: 20, height: 20)
         } else {
             Image(systemName: status.symbol).foregroundStyle(status.tint)
         }

@@ -35,11 +35,6 @@ final class LaunchTests: XCTestCase {
         XCTAssertEqual(pasteboard.string(forType: .string), "The meeting moved to Friday at 10.")
 
         choose("Open Island", in: app)
-        for step in 0..<14 {
-            capture("A open \(step)")
-            Thread.sleep(forTimeInterval: 0.3)
-        }
-        Thread.sleep(forTimeInterval: 2)
         let clipboard = app.buttons["Clipboard"]
         XCTAssertTrue(clipboard.waitForExistence(timeout: 5))
         capture("5 Island home")
@@ -49,24 +44,9 @@ final class LaunchTests: XCTestCase {
         app.buttons["Tray"].click()
         Thread.sleep(forTimeInterval: 1)
         capture("7 Island tray")
-        app.buttons["Home"].click()
-        Thread.sleep(forTimeInterval: 1)
-        app.buttons["Start a 5 minute timer"].click()
-        Thread.sleep(forTimeInterval: 1)
-        capture("B timer")
-        app.buttons["Close"].firstMatch.click()
-        for step in 0..<12 {
-            capture("C close \(step)")
-            Thread.sleep(forTimeInterval: 0.3)
-        }
-        Thread.sleep(forTimeInterval: 3)
-        capture("D closed")
-        choose("Open Island", in: app)
-        Thread.sleep(forTimeInterval: 5)
         app.buttons["Edit Island"].click()
         Thread.sleep(forTimeInterval: 1)
         capture("7 Island editor")
-        if ProcessInfo.processInfo.processIdentifier > 0 { return }
         app.buttons["Remove Battery"].click()
         XCTAssertTrue(app.buttons["Add Battery"].waitForExistence(timeout: 3))
 

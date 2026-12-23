@@ -69,31 +69,6 @@ public struct IslandActivity: Identifiable, Equatable {
     }
 }
 
-private struct IslandNamespaceKey: EnvironmentKey {
-    static let defaultValue: Namespace.ID? = nil
-}
-
-extension EnvironmentValues {
-    /// Set inside the island, where a picture can move from the closed to the open state.
-    public var islandNamespace: Namespace.ID? {
-        get { self[IslandNamespaceKey.self] }
-        set { self[IslandNamespaceKey.self] = newValue }
-    }
-}
-
-extension View {
-    /// Marks the cover of what plays, so that it moves instead of appearing twice.
-    public func sharedArtwork() -> some View { modifier(SharedArtwork()) }
-}
-
-private struct SharedArtwork: ViewModifier {
-    @Environment(\.islandNamespace) private var namespace
-
-    func body(content: Content) -> some View {
-        if let namespace { content.matchedGeometryEffect(id: "artwork", in: namespace) } else { content }
-    }
-}
-
 /// A module that appears in the island. It must do no work until `start` and none after `stop`.
 public protocol Droplet: AnyObject {
     var info: DropletInfo { get }
