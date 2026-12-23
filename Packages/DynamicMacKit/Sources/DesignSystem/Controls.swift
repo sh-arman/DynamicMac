@@ -244,7 +244,7 @@ public struct LevelSlider: View {
 }
 
 /// Puts its views side by side and starts a new line when one is full, so none is cut off.
-public struct FlowRow: Layout {
+public nonisolated struct FlowRow: Layout {
     public init() {}
 
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
