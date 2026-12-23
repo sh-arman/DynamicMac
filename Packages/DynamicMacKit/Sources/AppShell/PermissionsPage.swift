@@ -34,7 +34,7 @@ struct PermissionsPage: View {
                     button: clipboard.status == .blocked ? "Open Settings" : nil
                 ) { PermissionRow.openSettings("Privacy_Pasteboard") }
                 PermissionRow(
-                    "Paste for you", detail: pasteDetail, state: canPaste ? .allowed : .unknown("Not needed"),
+                    "Paste for you", detail: pasteDetail, state: canPaste ? .allowed : .unknown("Off"),
                     button: canPaste ? nil : "Open Settings"
                 ) {
                     clipboard.requestPasteAccess()

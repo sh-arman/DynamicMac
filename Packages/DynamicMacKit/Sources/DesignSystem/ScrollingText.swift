@@ -16,7 +16,13 @@ public struct ScrollingText: View {
         ViewThatFits(in: .horizontal) {
             line.fixedSize()
             if isMoving, look.motion == .full {
-                MovingLine(text: text).frame(height: 18).accessibilityElement().accessibilityLabel(text)
+                MovingLine(text: text).frame(height: 18)
+                    .mask {
+                        LinearGradient(
+                            stops: [.init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
+                            startPoint: .leading, endPoint: .trailing)
+                    }
+                    .accessibilityElement().accessibilityLabel(text)
             } else {
                 line
             }

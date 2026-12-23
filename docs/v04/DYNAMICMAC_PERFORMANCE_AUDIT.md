@@ -113,3 +113,19 @@ The rounds differ from each other by more than a small effect would, so a few pe
 - Repeated opening of the island and windows does not add memory.
 - Timers stop while the display sleeps. Closed windows free their content.
 - No leftovers of builds, tests or helpers.
+
+## Results after the changes
+
+The same Mac, 23 December 2026, 60 s each, nobody using it, no video. It is still not claimed that the Mac stays cool in general: a playing video, the pinned island and long use are not compared with and without the app yet.
+
+| Case | DynamicMac | WindowServer | Graphics |
+| --- | --- | --- | --- |
+| Window open, build 23 | 14.2% | 18.3% | 26.9% |
+| Window open, build 24, without the moving ring | 0.6% | 3.3% | 5.5% |
+| Window closed, build 23, with the app (two rounds) | 0.4%, 0.4% | 13.7%, 13.7% | 0.7%, 0.2% |
+| Window closed, without the app | – | 13.3% | 0.2% |
+
+- **Cause of the 14%:** each system reading moved the ring for 0.6 s, and macOS drew the whole window again for each step.
+- **Memory:** 71 MB with the window open and 24 MB closed, soon after a start. Build 23 stood at 168 MB after 22 minutes of use. Whether that levels off is not known.
+- **Text in pictures (P8):** 50 pictures in a row end at 26 MB, with a peak of 377 MB.
+- **After an install (P9):** `siriactionsd` again used one core for about three minutes, then went quiet.

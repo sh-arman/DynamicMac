@@ -22,8 +22,6 @@ public struct MediaBoard: View {
                 .padding(Spacing.large)
                 .cardSurface(radius: Radius.widget)
             }
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.never)
         .whileVisible { await droplet.watch(isWatched: true) }

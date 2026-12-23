@@ -491,7 +491,7 @@ struct AppShellTests {
                     date: .now.addingTimeInterval(-4000 * Double($0)), account: account.address, page: account.page,
                     isUnread: $0 == 0, isImportant: $0 == 1)
             })
-        let inbox = AnyView(MailBoard(droplet: mail) {}.padding().background(.background))
+        let inbox = AnyView(MailBoard(droplet: mail).padding().background(.background))
         try await draw("Mail connected", CGSize(width: 860, height: 600), inbox, container)
         let calendar = CalendarDroplet(defaults: defaults, online: online) { _ in }
         let editor = AnyView(EventEditor(droplet: calendar, draft: EventDraft(from: .now)).background(.background))

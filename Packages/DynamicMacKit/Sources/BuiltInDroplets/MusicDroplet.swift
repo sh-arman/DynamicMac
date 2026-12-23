@@ -14,7 +14,7 @@ public nonisolated struct MusicPreferences: Preferences {
     var keepsCard = false
     var showsArtwork = true
     /// Whether the pictures of videos come from YouTube, which then knows which video it is.
-    var loadsVideoPictures = true
+    public var loadsVideoPictures = true
     /// The version of the extension that has answered from Chrome, or `nil` while none has.
     var extensionVersion: String?
     /// Where Chrome looks for its helper, which is this app.

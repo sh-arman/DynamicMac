@@ -276,7 +276,7 @@ public struct CalendarOptions: View {
             Toggle("A countdown beside the notch from 10 minutes before", isOn: $settings.showsCountdown)
         }
         .onChange(of: settings.values) { droplet.load() }
-        Section("Notices") {
+        Section("Reminders") {
             Picker("Remind me", selection: $settings.reminderMinutes) {
                 Text("Never").tag(0)
                 Text("1 minute before").tag(1)
