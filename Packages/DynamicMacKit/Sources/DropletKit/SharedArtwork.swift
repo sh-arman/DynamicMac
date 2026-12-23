@@ -7,6 +7,8 @@ public struct SharedArtwork {
     public let image: NSImage
     public let cornerRadius: CGFloat
     public let place: Anchor<CGRect>
+    /// The list the cover is in, if there is one.
+    public var list: Anchor<CGRect>?
 
     public struct Key: PreferenceKey {
         public static var defaultValue: SharedArtwork? { nil }
@@ -18,7 +20,7 @@ public struct SharedArtwork {
 }
 
 extension EnvironmentValues {
-    /// Off where the cover can scroll out of sight, and outside the island.
+    /// Only on inside the island.
     @Entry public var sharesArtwork = false
 }
 

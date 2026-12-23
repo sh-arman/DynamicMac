@@ -42,12 +42,20 @@ struct IslandView: View {
                 GeometryReader { proxy in
                     if let artwork {
                         let frame = proxy[artwork.place]
+                        let list = artwork.list.map { proxy[$0] }
+                        // Cut off only once it scrolls out of the list, because on its way it is outside too.
+                        let visible = list.map { $0.insetBy(dx: -1, dy: -1).contains(frame) } ?? true ? nil : list
+                        let mask = visible ?? CGRect(origin: .zero, size: proxy.size)
                         Image(nsImage: artwork.image)
                             .resizable()
                             .scaledToFill()
                             .frame(width: frame.width, height: frame.height)
                             .clipShape(.rect(cornerRadius: artwork.cornerRadius, style: .continuous))
                             .position(x: frame.midX, y: frame.midY)
+                            .mask {
+                                Rectangle().frame(width: mask.width, height: mask.height)
+                                    .position(x: mask.midX, y: mask.midY)
+                            }
                             .transition(.opacity)
                     }
                 }
@@ -103,8 +111,8 @@ extension AnyTransition {
     fileprivate static func emerging(_ motion: MotionLevel) -> AnyTransition {
         guard motion == .full else { return .opacity }
         return .asymmetric(
-            insertion: AnyTransition(Emerge()).animation(.easeOut(duration: 2.4).delay(0.7)),
-            removal: AnyTransition(Emerge()).animation(.easeOut(duration: 1.2)))
+            insertion: AnyTransition(Emerge()).animation(.easeOut(duration: 0.24).delay(0.07)),
+            removal: AnyTransition(Emerge()).animation(.easeOut(duration: 0.12)))
     }
 }
 
@@ -238,7 +246,9 @@ private struct HomePage: View {
             // A list would take the swipes, so there is one only when the cards do not fit.
             ViewThatFits(in: .vertical) {
                 cards
-                ScrollView { cards }.scrollIndicators(.never).environment(\.sharesArtwork, false)
+                ScrollView { cards }
+                    .scrollIndicators(.never)
+                    .transformAnchorPreference(key: SharedArtwork.Key.self, value: .bounds) { $0?.list = $1 }
             }
             .frame(maxHeight: .infinity, alignment: .top)
         }
