@@ -34,7 +34,7 @@ Built on 23 December 2026. 77 package tests and the UI walk pass. The walk switc
 - Only Custom uses the fine controls. The other modes keep background, opacity and accent color.
 - Blur has no public control, so it is the choice between clear and frosted glass.
 - Checked in pictures: light, dark, Custom, and Reduce Transparency. Not checked: Increase Contrast, VoiceOver, macOS 14 to 26, the notch.
-- The processor use seen before did not come back in two starts of this version on the MacBook Pro.
+- The processor use of up to 50% seen before came from opening the island: every step of the animation laid out all widgets again, and the player and mail were asked at the same moment. Now the content is laid out once, and those questions wait until the island is open. To measure again on the MacBook Pro.
 
 ## Permissions this would add
 

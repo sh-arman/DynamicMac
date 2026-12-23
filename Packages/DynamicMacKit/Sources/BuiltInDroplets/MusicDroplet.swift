@@ -34,6 +34,8 @@ public final class MusicDroplet: Droplet {
     private(set) var access: [MediaSource: Automation.Access] = [:]
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var isRefreshing = false
+    /// How many open widgets refresh this themselves.
+    @ObservationIgnored private var watchers = 0
 
     /// The sources this build may control.
     static let available = MediaSource.allCases.filter { Automation.permittedApps.contains($0.bundleID) }
@@ -52,7 +54,7 @@ public final class MusicDroplet: Droplet {
         // Slow while closed. The open widget refreshes faster.
         task = Task { [weak self] in
             while !Task.isCancelled {
-                if self?.settings.showsBesideNotch == true { await self?.refresh() }
+                if let self, watchers == 0, settings.showsBesideNotch { await refresh() }
                 try? await Task.sleep(for: .seconds(5))
             }
         }
@@ -100,6 +102,18 @@ public final class MusicDroplet: Droplet {
         if isNew { artwork = settings.showsArtwork ? current.flatMap { $0.source.artwork(of: $0.track) } : nil }
     }
 
+    /// Keeps an open widget current. AppleScript blocks the main thread, so the first look waits until the island
+    /// has opened, and a silent player is asked less often.
+    func watch() async {
+        watchers += 1
+        defer { watchers -= 1 }
+        try? await Task.sleep(for: .milliseconds(600))
+        while !Task.isCancelled {
+            await refresh()
+            try? await Task.sleep(for: .seconds(track?.isPlaying == true ? 2 : 5))
+        }
+    }
+
     func send(_ command: MediaSource.Command) {
         guard let source, let track else { return }
         source.send(command, to: track)
@@ -144,12 +158,7 @@ private struct MusicWidget: View {
                 }
             }
         }
-        .task {
-            while !Task.isCancelled {
-                await droplet.refresh()
-                try? await Task.sleep(for: .seconds(1.5))
-            }
-        }
+        .task { await droplet.watch() }
     }
 
     private func hint(_ source: MediaSource) -> some View {

@@ -245,7 +245,6 @@ private struct CalendarWidget: View {
                 ForEach(droplet.events.prefix(3)) { EventRow(event: $0) }
             }
         }
-        .task { droplet.load() }
     }
 }
 

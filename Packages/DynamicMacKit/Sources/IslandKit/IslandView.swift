@@ -51,7 +51,10 @@ struct IslandView: View {
                     .transition(.opacity)
             }
         case .expanded:
+            // Laid out once at its final size. Only the shape around it grows, which keeps opening cheap.
             ExpandedIsland(controller: controller)
+                .frame(width: controller.visibleSize.width, height: controller.visibleSize.height)
+                .animation(nil, value: controller.visibleSize)
                 .transition(.opacity)
         }
     }

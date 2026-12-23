@@ -233,6 +233,8 @@ private struct MailWidget: View {
             }
         }
         .task {
+            // Reading mail blocks the main thread, so the island opens first.
+            try? await Task.sleep(for: .milliseconds(600))
             while !Task.isCancelled {
                 await droplet.refresh()
                 try? await Task.sleep(for: .seconds(20))
