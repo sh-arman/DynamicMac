@@ -20,7 +20,11 @@ public struct MailBoard: View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
             HStack(spacing: Spacing.medium) {
                 ForEach(OnlineProvider.allCases) { provider in
-                    OnlineCard(droplet: droplet, provider: provider, showOptions: showOptions)
+                    OnlineCard(
+                        online: droplet.online, provider: provider, part: "Mail",
+                        isUsed: { droplet.connected.contains($0) },
+                        status: { (droplet.inboxes[$0.id]?.checkedAt, droplet.inboxes[$0.id]?.problem) },
+                        showOptions: showOptions)
                 }
                 MailAppCard(droplet: droplet, showOptions: showOptions)
             }
@@ -130,57 +134,7 @@ private struct MailRow: View {
     }
 }
 
-// MARK: Connections
-
-/// Gmail or Outlook, with its true state and the one button that helps.
-private struct OnlineCard: View {
-    let droplet: MailDroplet
-    let provider: OnlineProvider
-    let showOptions: () -> Void
-
-    var body: some View {
-        let online = droplet.online
-        let accounts = online.connected.filter { $0.provider == provider }
-        let problem = accounts.compactMap { droplet.inboxes[$0.id]?.problem }.first
-        let isAvailable = OnlineProvider.available.contains(provider)
-        let used = accounts.filter { droplet.connected.contains($0) }
-        ConnectionCard(
-            name: provider.name, state: state(accounts, used, problem, isAvailable),
-            detail: detail(accounts, problem, isAvailable)
-        ) {
-            if [.signedOut, .notAllowed].contains(problem) {
-                Button("Sign In Again") { Task { await online.signIn(to: provider) } }.disabled(online.isSigningIn)
-            } else if accounts.isEmpty, isAvailable {
-                Button(online.isSigningIn ? "Waiting…" : "Connect") { Task { await online.signIn(to: provider) } }
-                    .disabled(online.isSigningIn)
-            }
-            if !accounts.isEmpty { Button("Manage", action: showOptions) }
-        }
-    }
-
-    private func state(
-        _ accounts: [OnlineAccount], _ used: [OnlineAccount], _ problem: OnlineError?, _ isAvailable: Bool
-    ) -> ConnectionState {
-        if problem != nil { return .problem("Needs attention") }
-        if !accounts.isEmpty {
-            if used.isEmpty { return .off("Mail is off") }
-            let isChecked = used.allSatisfy { droplet.inboxes[$0.id]?.checkedAt != nil }
-            return isChecked ? .connected : .off("Checking…")
-        }
-        return .off(isAvailable ? "Not connected" : "Not ready in this version")
-    }
-
-    private func detail(_ accounts: [OnlineAccount], _ problem: OnlineError?, _ isAvailable: Bool) -> String {
-        if let problem { return problem.text(provider.name) }
-        if let first = accounts.first {
-            return accounts.count == 1 ? first.address : "\(first.address) and \(accounts.count - 1) more"
-        }
-        return isAvailable
-            ? "Mail and calendar. You sign in on \(provider.company)'s own page."
-            : "DynamicMac is not registered with \(provider.company) yet, so nobody can sign in."
-    }
-}
-
+/// The Mail app, with what macOS allows today.
 private struct MailAppCard: View {
     let droplet: MailDroplet
     let showOptions: () -> Void
@@ -225,56 +179,5 @@ private struct MailAppCard: View {
         case .undecided: "Every account in the Mail app. macOS asks you once."
         case .notRunning, nil: "It can only be read while it is open."
         }
-    }
-}
-
-enum ConnectionState: Equatable {
-    case connected
-    case off(String)
-    case problem(String)
-
-    var title: String {
-        switch self {
-        case .connected: "Connected"
-        case .off(let title), .problem(let title): title
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .connected: "checkmark.circle.fill"
-        case .off: "circle.dashed"
-        case .problem: "exclamationmark.triangle.fill"
-        }
-    }
-
-    var color: Color {
-        switch self {
-        case .connected: .green
-        case .off: .secondary
-        case .problem: .orange
-        }
-    }
-}
-
-/// One service: its name, whether it works, and what to do next.
-struct ConnectionCard<Actions: View>: View {
-    let name: String
-    let state: ConnectionState
-    let detail: String
-    @ViewBuilder let actions: Actions
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.snug) {
-            Text(name).font(.cardTitle)
-            Label(state.title, systemImage: state.symbol).font(.detail).foregroundStyle(state.color)
-            Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            HStack(spacing: Spacing.snug) { actions }.quietButton().controlSize(.small)
-        }
-        .padding(Spacing.card)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .cardSurface(radius: Radius.widget)
     }
 }

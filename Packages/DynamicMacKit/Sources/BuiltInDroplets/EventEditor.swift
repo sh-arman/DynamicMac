@@ -47,6 +47,7 @@ struct EventDetails: View {
     let event: CalendarDroplet.Event
     @Environment(\.dismiss) private var dismiss
     @State private var isDeleting = false
+    @State private var more = CalendarDroplet.Details()
     @State private var problem: String?
 
     var body: some View {
@@ -58,6 +59,23 @@ struct EventDetails: View {
             Text(time).font(.callout)
             if let place = event.place, !place.isEmpty { Label(place, systemImage: "mappin.and.ellipse") }
             if let calendar = event.calendar { Label(calendar, systemImage: "calendar") }
+            if more.repeats != .never { Label("Repeats: \(more.repeats.rawValue.lowercased())", systemImage: "repeat") }
+            if more.alarm != .none {
+                Label("Reminder: \(more.alarm.text(isAllDay: event.isAllDay).lowercased())", systemImage: "bell")
+            }
+            if let zone = more.zone,
+                zone.secondsFromGMT(for: event.start) != TimeZone.current.secondsFromGMT(for: event.start)
+            {
+                Label("\(clock(in: zone)) in \(zone.label)", systemImage: "globe")
+            }
+            if !more.guests.isEmpty {
+                Label {
+                    Text(more.guests.prefix(8).joined(separator: "\n"))
+                    if more.guests.count > 8 { Text("and \(more.guests.count - 8) more") }
+                } icon: {
+                    Image(systemName: "person.2")
+                }
+            }
             if let notes = event.notes, !notes.isEmpty {
                 ScrollView { Text(notes).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
                     .frame(maxHeight: 120)
@@ -82,6 +100,7 @@ struct EventDetails: View {
         .font(.callout)
         .padding(Spacing.large)
         .frame(width: 320)
+        .onAppear { more = droplet.details(of: event) }
         .confirmationDialog("Delete “\(event.title)”?", isPresented: $isDeleting) {
             Button(event.isRepeating ? "Delete Only This Event" : "Delete Event", role: .destructive) { delete(false) }
             if event.isRepeating {
@@ -90,6 +109,12 @@ struct EventDetails: View {
         } message: {
             Text("It is deleted from your calendar on this Mac, and on every device that shares the calendar.")
         }
+    }
+
+    private func clock(in zone: TimeZone) -> String {
+        var style = Date.FormatStyle(date: .omitted, time: .shortened)
+        style.timeZone = zone
+        return event.start.formatted(style)
     }
 
     private var time: String {
@@ -117,6 +142,8 @@ struct EventDetails: View {
 struct EventEditor: View {
     let droplet: CalendarDroplet
     @State var draft: EventDraft
+    @State private var before = EventDraft(from: .now)
+    @State private var zones: [TimeZone] = []
     @State private var isAsking = false
     @State private var problem: String?
     @FocusState private var isNaming: Bool
@@ -133,8 +160,53 @@ struct EventEditor: View {
                         draft.start
                     } set: {
                         draft.move(to: $0)
-                    }, displayedComponents: parts)
+                    }, displayedComponents: parts
+                )
+                .environment(\.timeZone, draft.isAllDay ? .current : draft.zone)
                 DatePicker("Ends", selection: $draft.end, in: draft.start..., displayedComponents: parts)
+                    .environment(\.timeZone, draft.isAllDay ? .current : draft.zone)
+                if !draft.isAllDay {
+                    Picker(
+                        "Time zone",
+                        selection: Binding {
+                            draft.zone
+                        } set: {
+                            draft.change(to: $0)
+                        }
+                    ) {
+                        ForEach(zones, id: \.self) { Text($0.label).tag($0) }
+                    }
+                }
+                Picker("Repeats", selection: $draft.repeats) {
+                    ForEach(EventRepeat.allCases.filter { $0 != .custom || draft.repeats == .custom }) {
+                        Text($0.rawValue).tag($0)
+                    }
+                }
+                if ![.never, .custom].contains(draft.repeats) {
+                    Toggle(
+                        "Ends on a day",
+                        isOn: Binding {
+                            draft.lastDay != nil
+                        } set: {
+                            draft.lastDay =
+                                $0 ? Calendar.current.date(byAdding: .month, value: 3, to: draft.start) : nil
+                        })
+                    if let lastDay = draft.lastDay {
+                        DatePicker(
+                            "Last day",
+                            selection: Binding {
+                                max(lastDay, draft.start)
+                            } set: {
+                                draft.lastDay = $0
+                            }, in: draft.start..., displayedComponents: .date)
+                    }
+                }
+                Picker("Reminder", selection: $draft.alarm) {
+                    let choices = EventAlarm.choices(isAllDay: draft.isAllDay)
+                    ForEach(choices + (choices.contains(draft.alarm) ? [] : [draft.alarm]), id: \.self) {
+                        Text($0.text(isAllDay: draft.isAllDay)).tag($0)
+                    }
+                }
                 Picker("Calendar", selection: $draft.calendarID) {
                     ForEach(droplet.writableCalendars, id: \.calendarIdentifier) {
                         Text($0.title).tag($0.calendarIdentifier)
@@ -148,15 +220,27 @@ struct EventEditor: View {
                 Spacer()
                 Button("Cancel") { droplet.draft = nil }.keyboardShortcut(.cancelAction)
                 Button(draft.original == nil ? "Add Event" : "Save") {
-                    if draft.original?.isRepeating == true { isAsking = true } else { save(false) }
+                    // A rule belongs to all later events, so a new one leaves nothing to ask.
+                    if draft.original?.isRepeating != true {
+                        save(false)
+                    } else if draft.repeats != before.repeats || draft.lastDay != before.lastDay {
+                        save(true)
+                    } else {
+                        isAsking = true
+                    }
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(!draft.isComplete)
             }
             .padding([.horizontal, .bottom], Spacing.large)
         }
-        .frame(width: 440, height: 430)
-        .onAppear { isNaming = true }
+        .frame(width: 460, height: 560)
+        .onAppear {
+            isNaming = true
+            before = draft
+            let known = TimeZone.knownTimeZoneIdentifiers.compactMap(TimeZone.init(identifier:))
+            zones = known.contains(draft.zone) ? known : [draft.zone] + known
+        }
         .confirmationDialog("This event repeats. What do you want to change?", isPresented: $isAsking) {
             Button("Only This Event") { save(false) }
             Button("This and Later Events") { save(true) }

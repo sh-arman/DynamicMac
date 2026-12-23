@@ -39,13 +39,16 @@ public nonisolated enum BoardSpan: String, Codable, CaseIterable, Identifiable, 
 /// The whole calendar, in the main window.
 public struct CalendarBoard: View {
     private let droplet: CalendarDroplet
+    private let showOptions: () -> Void
+    @State private var showsConnections = false
     @State private var day = Date.now
     @State private var query = ""
     @State private var results: [CalendarDroplet.Event]?
     @State private var isChoosing = false
 
-    public init(droplet: CalendarDroplet) {
+    public init(droplet: CalendarDroplet, showOptions: @escaping () -> Void) {
         self.droplet = droplet
+        self.showOptions = showOptions
     }
 
     private var span: BoardSpan { droplet.settings.boardSpan }
@@ -56,15 +59,17 @@ public struct CalendarBoard: View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
             if droplet.isReady {
                 toolbar
+                if showsConnections { connections }
                 if let next { NextMeeting(event: next, now: droplet.now) }
                 content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .cardSurface(radius: Radius.widget)
                 notes
             } else {
-                Prompt("See your calendars here, and add events.", symbol: "calendar") {
-                    CalendarConnectButtons(droplet: droplet)
-                }
-                .frame(maxWidth: 380).frame(maxWidth: .infinity, maxHeight: .infinity)
+                connections
+                EmptyMessage(
+                    "No calendar connected",
+                    detail: "Connect one above to see your days here. Events are added to calendars on this Mac.",
+                    symbol: "calendar")
             }
         }
         .onChange(of: days, initial: true) { look() }
@@ -108,10 +113,32 @@ public struct CalendarBoard: View {
                 ForEach(BoardSpan.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
+            IconButton(
+                "Connections", symbol: hasProblem ? "exclamationmark.triangle" : "link", isSelected: showsConnections
+            ) { showsConnections.toggle() }
             IconButton("Choose Calendars", symbol: "line.3.horizontal.decrease") { isChoosing = true }
                 .popover(isPresented: $isChoosing) { CalendarChooser(droplet: droplet) }
             IconButton("New Event", symbol: "plus") { droplet.write(EventDraft(on: day)) }
                 .disabled(!droplet.canWrite)
+        }
+    }
+
+    private var hasProblem: Bool { droplet.connected.contains { droplet.problems[$0.id] != nil } }
+
+    /// Each provider by itself, with its true state.
+    private var connections: some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            HStack(spacing: Spacing.medium) {
+                MacCalendarCard(droplet: droplet, showOptions: showOptions)
+                ForEach(OnlineProvider.allCases) { provider in
+                    OnlineCard(
+                        online: droplet.online, provider: provider, part: "Calendar",
+                        isUsed: { droplet.connected.contains($0) },
+                        status: { (droplet.checkedAt($0), droplet.problems[$0.id]) }, showOptions: showOptions)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            if let problem = droplet.online.problem { Text(problem).font(.callout).foregroundStyle(.orange) }
         }
     }
 
@@ -154,6 +181,41 @@ public struct CalendarBoard: View {
         } else if !droplet.connected.isEmpty {
             Text("Google and Outlook events are shown here. To change them, use their own calendar.")
                 .font(.detail).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// The calendars that macOS keeps, such as iCloud, Exchange and those on this Mac only.
+private struct MacCalendarCard: View {
+    let droplet: CalendarDroplet
+    let showOptions: () -> Void
+
+    var body: some View {
+        ConnectionCard(name: "Apple Calendar", state: state, detail: detail) {
+            switch droplet.access {
+            case .granted:
+                Button("Check Now") { droplet.checkAgain() }
+                Button("Manage", action: showOptions)
+            case .denied: Button("Allow…") { CalendarDroplet.openPrivacySettings() }
+            case .undecided, .notRunning: Button("Connect") { Task { await droplet.requestAccess() } }
+            }
+        }
+    }
+
+    private var state: ConnectionState {
+        switch droplet.access {
+        case .granted: .connected
+        case .denied: .problem("Not allowed")
+        case .undecided, .notRunning: .off("Not connected")
+        }
+    }
+
+    private var detail: String {
+        switch droplet.access {
+        case .granted:
+            "\(droplet.sources.reduce(0) { $0 + $1.calendars.count }) calendars. Events can be added and changed."
+        case .denied: "Turn on DynamicMac in System Settings, under Calendars."
+        case .undecided, .notRunning: "Every calendar on this Mac, such as iCloud. macOS asks you once."
         }
     }
 }

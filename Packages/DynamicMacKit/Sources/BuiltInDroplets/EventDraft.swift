@@ -11,6 +11,11 @@ struct EventDraft: Identifiable, Equatable {
     var place = ""
     var notes = ""
     var calendarID = ""
+    var repeats = EventRepeat.never
+    /// The last day it can come back. Without one it never ends.
+    var lastDay: Date?
+    var alarm = EventAlarm.none
+    var zone = TimeZone.current
     /// The event it changes. A repeating event is known only together with its old start.
     var original: CalendarDroplet.Event?
 
@@ -45,6 +50,20 @@ struct EventDraft: Identifiable, Equatable {
         start = date
     }
 
+    /// Nine in the morning stays nine in the morning.
+    mutating func change(to new: TimeZone) {
+        (start, end) = (zone.sameClock(as: start, in: new), zone.sameClock(as: end, in: new))
+        zone = new
+    }
+
+    /// What only the calendar on this Mac knows about the event.
+    mutating func read(_ event: EKEvent) {
+        repeats = EventRepeat(event.recurrenceRules)
+        lastDay = event.recurrenceRules?.first?.recurrenceEnd?.endDate
+        alarm = EventAlarm(event.alarms)
+        zone = event.timeZone ?? .current
+    }
+
     var isComplete: Bool { !title.allSatisfy(\.isWhitespace) && end >= start && !calendarID.isEmpty }
 }
 
@@ -77,7 +96,9 @@ extension CalendarDroplet {
     func write(_ draft: EventDraft) {
         var draft = draft
         let ids = writableCalendars.map(\.calendarIdentifier)
-        let usual = (draft.original.flatMap(find)?.calendar ?? store?.defaultCalendarForNewEvents)?.calendarIdentifier
+        let old = draft.original.flatMap(find)
+        if let old { draft.read(old) }
+        let usual = (old?.calendar ?? store?.defaultCalendarForNewEvents)?.calendarIdentifier
         draft.calendarID = usual.flatMap { ids.contains($0) ? $0 : nil } ?? ids.first ?? ""
         self.draft = draft
     }
@@ -124,6 +145,45 @@ extension CalendarDroplet {
         event.endDate = draft.end
         if draft.place != event.location ?? "" { event.location = draft.place.isEmpty ? nil : draft.place }
         if draft.notes != event.notes ?? "" { event.notes = draft.notes.isEmpty ? nil : draft.notes }
+        var old = draft
+        old.read(event)
+        if !draft.isAllDay, draft.original == nil || draft.zone != old.zone { event.timeZone = draft.zone }
+        if draft.repeats != old.repeats || draft.lastDay != old.lastDay, draft.repeats != .custom {
+            event.recurrenceRules = draft.repeats.rule(until: draft.lastDay).map { [$0] }
+        }
+        if draft.alarm != old.alarm {
+            switch draft.alarm {
+            case .none: event.alarms = nil
+            case .before(let minutes): event.alarms = [EKAlarm(relativeOffset: TimeInterval(-minutes * 60))]
+            case .custom: break
+            }
+        }
+    }
+
+    /// Asked for only when someone looks at the event, as it takes a while for a whole month.
+    struct Details {
+        var guests: [String] = []
+        var repeats = EventRepeat.never
+        var alarm = EventAlarm.none
+        var zone: TimeZone?
+    }
+
+    func details(of event: Event) -> Details {
+        guard let found = find(event) else { return Details() }
+        return Details(
+            guests: (found.attendees ?? []).map { guest in
+                let name = guest.name ?? guest.url.absoluteString.replacing("mailto:", with: "")
+                let answer: String? =
+                    switch guest.participantStatus {
+                    case .accepted: "accepted"
+                    case .declined: "declined"
+                    case .tentative: "maybe"
+                    case .pending: "no answer yet"
+                    default: nil
+                    }
+                return answer.map { "\(name) (\($0))" } ?? name
+            }, repeats: EventRepeat(found.recurrenceRules), alarm: EventAlarm(found.alarms),
+            zone: found.isAllDay ? nil : found.timeZone)
     }
 
     /// All repeats of an event share one identifier, so this looks for the one at the same time.

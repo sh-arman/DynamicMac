@@ -159,7 +159,10 @@ private struct PageRouter: View {
     @ViewBuilder private func page(_ place: MainView.Place) -> some View {
         switch place {
         case .dashboard: DashboardView(container: container)
-        case .calendar: droplet(container.integrations.calendar) { CalendarBoard(droplet: $0) }
+        case .calendar:
+            droplet(container.integrations.calendar) {
+                CalendarBoard(droplet: $0) { container.navigation.showsOptions = true }
+            }
         case .mail:
             droplet(container.integrations.mail) {
                 MailBoard(droplet: $0) { container.navigation.showsOptions = true }

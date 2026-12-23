@@ -1235,6 +1235,47 @@ struct AppShellTests {
         #expect(throws: EventProblem.self) { try droplet.save(draft, laterToo: false) }
     }
 
+    /// Nothing here touches a calendar: the event is never saved.
+    @Test func aDraftKeepsRulesItDoesNotKnow() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let event = EKEvent(eventStore: EKEventStore())
+        var draft = EventDraft(from: start)
+        (draft.repeats, draft.lastDay, draft.alarm) = (.fortnightly, start.addingTimeInterval(8_640_000), .before(15))
+        CalendarDroplet.fill(event, from: draft)
+        let rule = try #require(event.recurrenceRules?.first)
+        #expect(rule.frequency == .weekly && rule.interval == 2 && rule.recurrenceEnd?.endDate != nil)
+        #expect(EventRepeat(event.recurrenceRules) == .fortnightly && event.alarms?.first?.relativeOffset == -900)
+        // Weekdays, made in another app.
+        let days = [EKWeekday.monday, .friday].map { EKRecurrenceDayOfWeek($0) }
+        event.recurrenceRules = [
+            EKRecurrenceRule(
+                recurrenceWith: .weekly, interval: 1, daysOfTheWeek: days, daysOfTheMonth: nil, monthsOfTheYear: nil,
+                weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: nil)
+        ]
+        event.alarms = [EKAlarm(relativeOffset: 0), EKAlarm(relativeOffset: -60)]
+        draft.read(event)
+        #expect(draft.repeats == .custom && draft.alarm == .custom)
+        draft.title = "New"
+        CalendarDroplet.fill(event, from: draft)
+        #expect(event.recurrenceRules?.first?.daysOfTheWeek?.count == 2 && event.alarms?.count == 2)
+        (draft.repeats, draft.alarm) = (.never, .none)
+        CalendarDroplet.fill(event, from: draft)
+        #expect(!event.hasRecurrenceRules && event.alarms?.isEmpty != false)
+    }
+
+    @Test func anotherTimeZoneKeepsTheClock() throws {
+        let (york, berlin) = (
+            try #require(TimeZone(identifier: "America/New_York")), try #require(TimeZone(identifier: "Europe/Berlin"))
+        )
+        var draft = EventDraft(from: try Date("2026-12-23T14:00:00Z", strategy: .iso8601))
+        draft.zone = york
+        draft.change(to: berlin)
+        // Nine in the morning in both.
+        #expect(draft.start == (try Date("2026-12-23T08:00:00Z", strategy: .iso8601)))
+        #expect(draft.end.timeIntervalSince(draft.start) == 3600 && berlin.label.hasPrefix("Berlin ("))
+        #expect(EventAlarm.before(60).text(isAllDay: false).contains("1 hour"))
+    }
+
     @Test func commandsAreFoundByTheStartOfTheirWords() {
         func rank(_ query: String, _ title: String, _ words: String = "") -> Int? {
             Command.rank(query, title: title, words: words)
