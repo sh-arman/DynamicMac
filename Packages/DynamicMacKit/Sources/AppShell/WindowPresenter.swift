@@ -31,7 +31,6 @@ final class WindowPresenter {
         window.titleVisibility = .hidden
         window.isOpaque = false
         window.backgroundColor = .clear
-        window.isMovableByWindowBackground = true
         window.contentViewController = NSHostingController(
             rootView: content.frame(width: size.width, height: size.height).ignoresSafeArea())
         window.setContentSize(size)
