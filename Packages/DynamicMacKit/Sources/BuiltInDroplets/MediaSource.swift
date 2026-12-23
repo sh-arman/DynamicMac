@@ -60,15 +60,14 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
     }
 }
 
-/// AppleScript runs on the main thread.
 @MainActor extension MediaSource {
-    func track(on sites: [MediaSite]) -> Track? {
-        isBrowser ? browserTrack(on: sites) : playerTrack()
+    func track(on sites: [MediaSite]) async -> Track? {
+        isBrowser ? await browserTrack(on: sites) : await playerTrack()
     }
 
-    func send(_ command: Command, to track: Track) {
+    func send(_ command: Command, to track: Track) async {
         if let tab = track.tab {
-            _ = runInPage(Self.pageScript(for: command), tab: tab)
+            _ = await runInPage(Self.pageScript(for: command), tab: tab)
             return
         }
         let script =
@@ -78,27 +77,27 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
             case .previous: "previous track"
             case .seek(let seconds): "set player position to \(Int(seconds))"
             }
-        _ = Automation.run(script, in: bundleID)
+        _ = await Automation.run(script, in: bundleID)
     }
 
     /// Spotify only offers a web address, and this app never uses the network.
-    func artwork(of track: Track) -> NSImage? {
+    func artwork(of track: Track) async -> NSImage? {
         if let tab = track.tab {
-            guard track.isControllable, let address = runInPage(Self.frameScript, tab: tab)?.stringValue,
+            guard track.isControllable, let address = await runInPage(Self.frameScript, tab: tab)?.stringValue,
                 address.count < 400_000, address.hasPrefix("data:image/jpeg;base64,"),
                 let data = Data(base64Encoded: String(address.dropFirst("data:image/jpeg;base64,".count)))
             else { return nil }
             return NSImage(data: data)
         }
         guard self == .music else { return nil }
-        return Automation.run("return raw data of artwork 1 of current track", in: bundleID)
-            .flatMap { NSImage(data: $0.data) }
+        return await Automation.run("return raw data of artwork 1 of current track", in: bundleID)?
+            .data.flatMap { NSImage(data: $0) }
     }
 
     // MARK: Music and Spotify
 
-    private func playerTrack() -> Track? {
-        let result = Automation.run(
+    private func playerTrack() async -> Track? {
+        let result = await Automation.run(
             """
             if player state is stopped then return {}
             return {name of current track, artist of current track, duration of current track, player position, ¬
@@ -116,12 +115,12 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
 
     /// Reads the addresses of the open tabs and looks inside YouTube pages only. Private Chrome windows are skipped.
     /// Safari does not say which windows are private.
-    private func browserTrack(on sites: [MediaSite]) -> Track? {
+    private func browserTrack(on sites: [MediaSite]) async -> Track? {
         guard !sites.isEmpty else { return nil }
         let isWanted = sites.map { "tabAddress starts with \"\($0.address)\"" }.joined(separator: " or ")
         let title = self == .chrome ? "title" : "name"
         let isPrivate = self == .chrome ? "mode of window w is \"incognito\"" : "false"
-        let result = Automation.run(
+        let result = await Automation.run(
             """
             set foundTabs to {}
             repeat with w from 1 to count windows
@@ -148,10 +147,10 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         return tracks.first(where: \.isPlaying) ?? tracks.first(where: \.isControllable) ?? tracks.first
     }
 
-    private static func browserTrack(_ row: NSAppleEventDescriptor) -> Track? {
+    private static func browserTrack(_ row: ScriptValue) -> Track? {
         let values = row.items
         guard values.count == 5 else { return nil }
-        let tab = Tab(window: Int(values[0].int32Value), index: Int(values[1].int32Value))
+        let tab = Tab(window: values[0].intValue, index: values[1].intValue)
         var track = pageTrack(reply: values[3].stringValue ?? "", pageTitle: values[2].stringValue ?? "", tab: tab)
         track?.site = values[4].booleanValue ? .youTubeMusic : .youTube
         return track
@@ -193,8 +192,8 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
             : "(do JavaScript \"\(script)\" in tab \(tab) of window \(window))"
     }
 
-    private func runInPage(_ script: String, tab: Tab) -> NSAppleEventDescriptor? {
-        Automation.run(
+    private func runInPage(_ script: String, tab: Tab) async -> ScriptValue? {
+        await Automation.run(
             "return \(scriptCall(script, window: String(tab.window), tab: String(tab.index)))", in: bundleID)
     }
 

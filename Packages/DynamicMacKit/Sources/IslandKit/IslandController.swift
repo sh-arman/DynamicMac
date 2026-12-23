@@ -4,45 +4,72 @@ import DropletKit
 import Observation
 import SwiftUI
 
-/// Runs the island on one display.
+/// Runs the island on one display. Every change goes through `change`, which animates at most once.
 @Observable
 final class IslandController {
-    private(set) var machine = IslandMachine()
-    private(set) var visibleSize: CGSize
-    private(set) var notice: IslandNotice?
-    var page: String? { didSet { if page != oldValue { apply(machine) } } }
-    /// Whether Home shows the editor instead of the widgets.
-    var isEditing = false { didSet { if isEditing != oldValue { apply(machine) } } }
+    struct Timing {
+        var hover = Duration.milliseconds(140)
+        var collapse = Duration.milliseconds(400)
+        /// Between two songs there is a moment without a status. The closed island waits before it gets narrow.
+        var status = Duration.milliseconds(1500)
+    }
 
-    let layout: IslandLayout
+    private struct Content: Equatable {
+        var machine: IslandMachine
+        var page: String?
+        /// Whether Home shows the editor instead of the widgets.
+        var isEditing: Bool
+    }
+
+    private(set) var machine = IslandMachine()
+    private(set) var page: String?
+    private(set) var isEditing = false
+    private(set) var visibleSize: CGSize
+    /// The size of the open island, also while it closes.
+    private(set) var openSize: CGSize
+    private(set) var status: CompactStatus?
+    /// The last one stays, so that it can fade out.
+    private(set) var notice: IslandNotice?
+    /// Shown inside the open island. Other notices wait until it closes.
+    private(set) var urgentNotice: IslandNotice?
+    private(set) var layout: IslandLayout
+
     let registry: DropletRegistry
     let appearance: AppearanceSettings
     @ObservationIgnored let openSettings: () -> Void
 
-    @ObservationIgnored private let panel = IslandPanel()
+    @ObservationIgnored let panel = IslandPanel()
+    @ObservationIgnored private let host = IslandHostView()
+    @ObservationIgnored private let notices: NoticeCenter
     @ObservationIgnored private let settings: IslandSettings
+    @ObservationIgnored private let timing: Timing
     @ObservationIgnored private let drop: (NSPasteboard) -> Bool
-    @ObservationIgnored private var resizeTask: Task<Void, Never>?
-    @ObservationIgnored private var pointerTask: Task<Void, Never>?
-    @ObservationIgnored private var noticeTask: Task<Void, Never>?
+    @ObservationIgnored private var waitTask: Task<Void, Never>?
+    @ObservationIgnored private var statusTask: Task<Void, Never>?
     @ObservationIgnored private var clickMonitor: Any?
+    @ObservationIgnored private var animationCount = 0
 
     init(
         layout: IslandLayout, registry: DropletRegistry, settings: IslandSettings, appearance: AppearanceSettings,
-        openSettings: @escaping () -> Void, drop: @escaping (NSPasteboard) -> Bool
+        notices: NoticeCenter, timing: Timing = Timing(), openSettings: @escaping () -> Void,
+        drop: @escaping (NSPasteboard) -> Bool
     ) {
         self.layout = layout
         self.registry = registry
         self.settings = settings
         self.appearance = appearance
+        self.notices = notices
+        self.timing = timing
         self.openSettings = openSettings
         self.drop = drop
+        status = registry.status
         visibleSize = layout.size(.compact, hasStatus: registry.status != nil)
+        openSize = layout.size(.expanded, hasStatus: false)
     }
 
     func show() {
-        let host = IslandHostView(content: IslandView(controller: self))
-        host.onPointerEntered = { [weak self] in self?.pointerEntered() }
+        host.show(IslandView(controller: self))
+        host.onPointerMoved = { [weak self] in self?.checkPointer() }
         host.onDragEntered = { [weak self] in self?.dragApproached() }
         host.onDragExited = { [weak self] in self?.dragEnded(dropped: false) }
         host.onDrop = { [weak self] pasteboard in
@@ -54,16 +81,27 @@ final class IslandController {
         panel.contentView = host
         panel.onCancel = { [weak self] in self?.close() }
         applySettings()
-        panel.setFrame(layout.windowFrame(for: visibleSize, phase: .compact), display: true)
+        panel.setFrame(layout.windowFrame, display: true)
+        host.islandFrame = hoverFrame
         panel.orderFrontRegardless()
-        observeStatus()
+        observe()
+        change()
     }
 
     func tearDown() {
-        for task in [resizeTask, pointerTask, noticeTask] { task?.cancel() }
+        for task in [waitTask, statusTask] { task?.cancel() }
         stopWatchingClicks()
         panel.contentView = nil
         panel.close()
+    }
+
+    /// Moves the island after a display changed. The window stays the same one, and an open island stays open.
+    func place(_ layout: IslandLayout) {
+        guard layout != self.layout || panel.frame != layout.windowFrame else { return }
+        self.layout = layout
+        panel.setFrame(layout.windowFrame, display: true)
+        change()
+        host.islandFrame = hoverFrame
     }
 
     func applySettings() {
@@ -77,41 +115,32 @@ final class IslandController {
     // MARK: Events
 
     func open(page: String?) {
-        if let page { self.page = page }
-        change { $0.open() }
+        change {
+            if let page { ($0.page, $0.isEditing) = (page, false) }
+            $0.machine.handle(.opened)
+        }
     }
 
     /// Stays open while the user rearranges it.
     func edit() {
-        page = nil
-        isEditing = true
-        change { $0.open() }
-    }
-
-    func close() {
-        panel.resignKey()
-        change { $0.close() }
-    }
-
-    func show(_ notice: IslandNotice) {
-        var next = machine
-        guard next.noticeArrived() else { return }
-        self.notice = notice
-        change { $0 = next }
-        noticeTask?.cancel()
-        noticeTask = Task { [weak self] in
-            try? await Task.sleep(for: notice.duration)
-            // Stay while the pointer is over the buttons.
-            while !Task.isCancelled, self?.isPointerInside == true { try? await Task.sleep(for: .milliseconds(300)) }
-            guard !Task.isCancelled else { return }
-            self?.change { $0.noticeExpired() }
+        change {
+            ($0.page, $0.isEditing) = (nil, true)
+            $0.machine.handle(.opened)
         }
     }
 
+    func finishEditing() { change { $0.isEditing = false } }
+    func select(_ page: String?) { change { $0.page = page } }
+    func togglePin() { send(.pinToggled) }
+    func close() { send(.closed) }
+
     func dragApproached() {
-        isEditing = false
-        page = registry.pages.first { $0.info.id == Self.trayID }?.info.id ?? page
-        change { $0.dragEntered() }
+        guard machine.state != .dragging else { return }
+        change {
+            $0.isEditing = false
+            if registry.pages.contains(where: { $0.info.id == Self.trayID }) { $0.page = Self.trayID }
+            $0.machine.handle(.dragEntered)
+        }
     }
 
     /// A drag that only came near and moved on never reaches the window, so AppKit does not report its end.
@@ -119,38 +148,50 @@ final class IslandController {
         if !layout.frame(for: visibleSize).insetBy(dx: -40, dy: -40).contains(point) { dragEnded(dropped: false) }
     }
 
-    func dragEnded(dropped: Bool) {
-        change { $0.dragEnded(dropped: dropped) }
-    }
+    func dragEnded(dropped: Bool) { send(.dragEnded(dropped: dropped)) }
 
     static let trayID = "tray"
 
-    private func pointerEntered() {
-        guard settings.opensOnHover, machine.phase == .compact else { return }
-        pointerTask?.cancel()
-        pointerTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(140))
-            guard !Task.isCancelled, let self, isPointerInside else { return }
-            change { $0.hoverSettled() }
-        }
+    private func send(_ event: IslandMachine.Event) { change { $0.machine.handle(event) } }
+
+    // MARK: Pointer
+
+    /// A little larger than the island, so the very edge of the screen counts too.
+    private var hoverFrame: CGRect { layout.frame(for: visibleSize).insetBy(dx: -2, dy: -2) }
+
+    private var isPointerInside: Bool { hoverFrame.contains(NSEvent.mouseLocation) }
+
+    private func checkPointer() {
+        guard isPointerInside != machine.isPointerInside else { return }
+        send(machine.isPointerInside ? .pointerLeft : .pointerEntered(opens: settings.opensOnHover))
     }
 
-    /// macOS does not reliably report leaving a window that is changing size, so check while open.
-    private func closeWhenPointerLeaves() {
-        pointerTask?.cancel()
-        pointerTask = Task { [weak self] in
-            var checksOutside = 0
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(200))
-                guard !Task.isCancelled, let self, machine.phase == .expanded else { return }
-                checksOutside = isPointerInside || MenuTracker.isMenuOpen ? 0 : checksOutside + 1
-                if checksOutside >= 2 { change { $0.pointerLeft() } }
+    /// A menu reaches past the island, and a drag inside it may too.
+    private var isInUse: Bool { MenuTracker.isMenuOpen || NSEvent.pressedMouseButtons != 0 }
+
+    private func startWaiting() {
+        waitTask?.cancel()
+        guard let wait = machine.wait else {
+            // macOS reports when the pointer leaves. If it ever does not, the island must still close.
+            guard machine.isOpen else { return }
+            waitTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    if !Task.isCancelled { self?.checkPointer() }
+                }
             }
+            return
         }
-    }
-
-    private var isPointerInside: Bool {
-        layout.frame(for: visibleSize).insetBy(dx: -4, dy: -4).contains(NSEvent.mouseLocation)
+        waitTask = Task { [weak self, timing] in
+            try? await Task.sleep(for: wait == .toOpen ? timing.hover : timing.collapse)
+            while !Task.isCancelled, wait == .toClose, self?.isInUse == true {
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            guard !Task.isCancelled, let self else { return }
+            // Cancels this task if the pointer is not where it was thought to be.
+            checkPointer()
+            if !Task.isCancelled { send(.waited) }
+        }
     }
 
     /// Clicking anywhere else closes an island that is held open.
@@ -160,7 +201,7 @@ final class IslandController {
             [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, !self.isPointerInside, !MenuTracker.isMenuOpen else { return }
-                self.close()
+                self.send(.clickedElsewhere)
             }
         }
     }
@@ -170,71 +211,103 @@ final class IslandController {
         clickMonitor = nil
     }
 
-    // MARK: Transitions
-
-    private func change(_ update: (inout IslandMachine) -> Void) {
-        var next = machine
-        update(&next)
-        let phaseChanged = next.phase != machine.phase
-        apply(next)
-        guard phaseChanged else { return }
-        if next.phase == .expanded {
-            closeWhenPointerLeaves()
-            watchClicksOutside()
-        } else {
-            stopWatchingClicks()
-            isEditing = false
-        }
-        if next.phase != .notice { noticeTask?.cancel() }
-    }
+    // MARK: Changes
 
     /// Home is as tall as its widgets, up to two rows. More rows scroll.
-    private var contentHeight: CGFloat {
-        if registry.pages.contains(where: { $0.info.id == page }) { return IslandLayout.pageHeight }
-        if isEditing { return IslandLayout.editorHeight }
+    private func contentHeight(_ content: Content) -> CGFloat {
+        let notice = notices.current?.priority == .urgent ? IslandLayout.noticeHeight : 0
+        if registry.pages.contains(where: { $0.info.id == content.page }) { return notice + IslandLayout.pageHeight }
+        if content.isEditing { return notice + IslandLayout.editorHeight }
         let rows = WidgetGrid.rows(registry.widgets.map { registry.span(of: $0) }).count
-        return 2 * Spacing.medium
+        return notice + 2 * Spacing.medium
             + WidgetGrid.height(
                 rows: min(max(rows, 1), 2), rowHeight: IslandLayout.widgetHeight, spacing: Spacing.small)
     }
 
-    private func apply(_ next: IslandMachine) {
-        let size = layout.size(next.phase, hasStatus: registry.status != nil, contentHeight: contentHeight)
-        guard next != machine || size != visibleSize else { return }
-        let motion = appearance.look.motion.reduced(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    private func change(_ edit: (inout Content) -> Void = { _ in }) {
+        let old = Content(machine: machine, page: page, isEditing: isEditing)
+        var next = old
+        edit(&next)
+        let current = notices.current
+        next.machine.handle(.activityChanged(current != nil ? .notice : status != nil ? .status : .none))
+        // The editor closes together with the island, but not before it has faded out.
+        if !next.machine.isOpen, next.machine.state != .collapsing { next.isEditing = false }
+        let size = layout.size(
+            next.machine.phase, hasStatus: status != nil, contentHeight: contentHeight(next))
+        let urgent = current?.priority == .urgent ? current : nil
+        guard next != old || size != visibleSize || urgent != urgentNotice || (current != nil && current != notice)
+        else { return }
 
-        // Give the content room first, animate inside it, then trim the window to what is visible.
-        let union = CGSize(width: max(size.width, visibleSize.width), height: max(size.height, visibleSize.height))
-        let roomiest: IslandPhase = next.phase == .compact ? machine.phase : next.phase
-        panel.setFrame(layout.windowFrame(for: union, phase: roomiest), display: true)
-        withAnimation(motion.island) {
-            machine = next
-            visibleSize = size
+        let update = {
+            if self.machine != next.machine { self.machine = next.machine }
+            if self.page != next.page { self.page = next.page }
+            if self.isEditing != next.isEditing { self.isEditing = next.isEditing }
+            if let current, current != self.notice { self.notice = current }
+            if urgent != self.urgentNotice { self.urgentNotice = urgent }
+            if self.visibleSize != size { self.visibleSize = size }
+            if next.machine.isOpen, self.openSize != size { self.openSize = size }
         }
-        resizeTask?.cancel()
-        resizeTask = Task { [weak self] in
-            try? await Task.sleep(for: motion.settleTime)
-            guard !Task.isCancelled, let self else { return }
-            panel.setFrame(layout.windowFrame(for: visibleSize, phase: machine.phase), display: true)
+        if size != visibleSize || next.machine.phase != old.machine.phase {
+            let motion = appearance.look.motion.reduced(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+            animationCount += 1
+            let count = animationCount
+            withAnimation(motion.island, update) { [weak self] in
+                // An interrupted animation also ends, and only the last one counts.
+                if self?.animationCount == count { self?.settled() }
+            }
+            host.islandFrame = hoverFrame
+        } else {
+            update()
+        }
+
+        if machine.wait != old.machine.wait { startWaiting() }
+        guard machine.isOpen != old.machine.isOpen else { return }
+        if machine.isOpen { watchClicksOutside() } else { stopWatchingClicks() }
+        notices.advance()
+    }
+
+    private func settled() {
+        send(.settled)
+        checkPointer()
+        // A click into a text field gave the island the keyboard. Leaving the screen is how a window hands it back.
+        if !machine.isOpen, panel.isKeyWindow {
+            panel.orderOut(nil)
+            panel.orderFrontRegardless()
         }
     }
 
-    /// Widens or narrows the closed island as Droplets gain or lose something to say.
-    private func observeStatus() {
+    /// Follows the Droplets and the notices.
+    private func observe() {
         withObservationTracking {
             _ = registry.status
             _ = registry.enabledIDs
             _ = registry.wideIDs
             _ = registry.order
+            _ = notices.current
         } onChange: { [weak self] in
-            Task { @MainActor in self?.statusChanged() }
+            Task { @MainActor in self?.contentChanged() }
         }
     }
 
-    private func statusChanged() {
+    private func contentChanged() {
         guard panel.contentView != nil else { return }
-        apply(machine)
-        observeStatus()
+        observe()
+        statusTask?.cancel()
+        if let new = registry.status {
+            if new != status { status = new }
+        } else if status != nil {
+            statusTask = Task { [weak self, timing] in
+                try? await Task.sleep(for: timing.status)
+                guard !Task.isCancelled else { return }
+                self?.change(status: nil)
+            }
+        }
+        change()
+    }
+
+    private func change(status: CompactStatus?) {
+        withAnimation(appearance.look.motion.quick) { self.status = status }
+        change()
     }
 }
 

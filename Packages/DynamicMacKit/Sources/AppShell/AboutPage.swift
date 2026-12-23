@@ -2,11 +2,11 @@ import AppKit
 import DesignSystem
 import SwiftUI
 
-/// Shown on the About page. Fields that are `nil` stay hidden.
+/// Shown on the About page.
 private enum Creator {
     static let name = "Shajedul Hasan Arman"
     static let description = "Computer Science PhD researcher and software developer."
-    static let email: String? = nil
+    static let emails = ["armanhassan504@gmail.com", "arman98.uap@gmail.com"]
     static let links: [(title: String, symbol: String, address: String)] = [
         ("LinkedIn", "person.crop.square", "https://www.linkedin.com/in/armanhasan98/"),
         ("Website", "globe", "https://sh-arman.github.io/website/"),
@@ -38,8 +38,10 @@ struct AboutPage: View {
                     Link(destination: url) { Label(link.title, systemImage: link.symbol) }
                 }
             }
-            if let email = Creator.email, let url = URL(string: "mailto:\(email)") {
-                Link(destination: url) { Label(email, systemImage: "envelope") }
+            ForEach(Creator.emails, id: \.self) { email in
+                if let url = URL(string: "mailto:\(email)") {
+                    Link(destination: url) { Label(email, systemImage: "envelope") }
+                }
             }
         }
         Section {

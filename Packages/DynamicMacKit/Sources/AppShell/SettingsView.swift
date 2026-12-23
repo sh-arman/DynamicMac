@@ -78,6 +78,7 @@ struct SettingsView: View {
     }
 
     let container: AppContainer
+    @FocusState private var focusedPage: Page?
 
     private var page: Page { container.settingsPage }
 
@@ -93,7 +94,12 @@ struct SettingsView: View {
                             .padding(.top, group.title == Page.groups[0].title ? 0 : Spacing.small)
                             .accessibilityAddTraits(.isHeader)
                         ForEach(group.pages) { item in
-                            SidebarRow(page: item, isSelected: item == page) { container.settingsPage = item }
+                            SidebarRow(page: item, isSelected: item == page) {
+                                container.settingsPage = item
+                                // The keyboard ring follows the selection instead of staying behind.
+                                if focusedPage != nil { focusedPage = item }
+                            }
+                            .focused($focusedPage, equals: item)
                         }
                     }
                 }
@@ -111,9 +117,12 @@ struct SettingsView: View {
                     .padding(.horizontal, Spacing.large)
                     .padding(.top, Spacing.huge)
                     .accessibilityAddTraits(.isHeader)
+                Divider().padding(.top, Spacing.small)
                 Form { content }
                     .formStyle(.grouped)
                     .scrollContentBackground(.hidden)
+                    // Rows would otherwise slide up behind the title.
+                    .clipped()
                     .id(page)
             }
         }

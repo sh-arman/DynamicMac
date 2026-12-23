@@ -50,14 +50,5 @@ public nonisolated enum MotionLevel: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    /// When the island's animation has come to rest.
-    public var settleTime: Duration {
-        switch self {
-        case .off: .zero
-        case .subtle: .milliseconds(180)
-        case .full: .milliseconds(520)
-        }
-    }
-
     public var quick: Animation? { self == .off ? nil : .easeOut(duration: 0.14) }
 }

@@ -1,5 +1,6 @@
 import AppKit
 import Carbon
+import OSAKit
 import Security
 
 /// Talks to other apps through their public AppleScript interface, after macOS has asked the user.
@@ -14,11 +15,7 @@ enum Automation {
         return Set(SecTaskCopyValueForEntitlement(task, key, nil) as? [String] ?? [])
     }()
 
-    private static var compiled: [String: NSAppleScript] = [:]
-    /// Apps that answered slowly. AppleScript blocks the main thread, so they get a rest.
-    private static var resting: [String: Date] = [:]
-
-    static func isRunning(_ bundleID: String) -> Bool {
+    nonisolated static func isRunning(_ bundleID: String) -> Bool {
         !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty
     }
 
@@ -34,24 +31,8 @@ enum Automation {
     }
 
     /// Runs only scripts written in this module. The one thing ever added to them is a number.
-    /// Sending a script to a closed app would open it, so this does nothing then.
-    static func run(_ body: String, in bundleID: String) -> NSAppleEventDescriptor? {
-        guard isRunning(bundleID), resting[bundleID, default: .distantPast] < .now else { return nil }
-        let source = """
-            with timeout of 2 seconds
-            tell application id "\(bundleID)"
-            \(body)
-            end tell
-            end timeout
-            """
-        let script = compiled[source] ?? NSAppleScript(source: source)
-        if compiled.count > 40 { compiled = [:] }
-        compiled[source] = script
-        var error: NSDictionary?
-        let start = ContinuousClock.now
-        let result = script?.executeAndReturnError(&error)
-        if start.duration(to: .now) > .seconds(1) { resting[bundleID] = .now.addingTimeInterval(60) }
-        return error == nil ? result : nil
+    static func run(_ body: String, in bundleID: String) async -> ScriptValue? {
+        await ScriptRunner.shared.run(body, in: bundleID)
     }
 
     static func openPrivacySettings() {
@@ -72,8 +53,73 @@ enum Automation {
     }
 }
 
-extension NSAppleEventDescriptor {
-    var items: [NSAppleEventDescriptor] {
-        numberOfItems > 0 ? (1...numberOfItems).compactMap { atIndex($0) } : []
+/// Runs AppleScript on a queue of its own, one script after another, so a slow app never stops the interface.
+actor ScriptRunner {
+    static let shared = ScriptRunner()
+
+    private let queue = DispatchSerialQueue(label: "DynamicMac.scripts", qos: .utility)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
+    private var language: OSALanguageInstance?
+    private var compiled: [String: OSAScript] = [:]
+    /// Apps that did not answer in time get a rest, so that the others are not kept waiting.
+    private var resting: [String: Date] = [:]
+
+    /// Sending a script to a closed app would open it, so this does nothing then.
+    func run(_ body: String, in bundleID: String) -> ScriptValue? {
+        guard Automation.isRunning(bundleID), resting[bundleID, default: .distantPast] < .now else { return nil }
+        let start = ContinuousClock.now
+        let result = execute(
+            """
+            with timeout of 2 seconds
+            tell application id "\(bundleID)"
+            \(body)
+            end tell
+            end timeout
+            """)
+        if start.duration(to: .now) > .seconds(1.9) { resting[bundleID] = .now.addingTimeInterval(60) }
+        return result
     }
+
+    func execute(_ source: String) -> ScriptValue? {
+        guard let language = language ?? makeLanguage() else { return nil }
+        self.language = language
+        if compiled.count > 40 { compiled = [:] }
+        let script =
+            compiled[source] ?? OSAScript(source: source, from: nil, languageInstance: language, using: [])
+        compiled[source] = script
+        var error: NSDictionary?
+        let result = script.executeAndReturnError(&error)
+        return error == nil ? result.map(ScriptValue.init) : nil
+    }
+
+    private func makeLanguage() -> OSALanguageInstance? {
+        guard let language = OSALanguage(forName: "AppleScript"), language.isThreadSafe else { return nil }
+        return OSALanguageInstance(language: language)
+    }
+}
+
+/// The answer of a script, copied out so that it can leave the queue.
+nonisolated struct ScriptValue: Sendable {
+    let items: [ScriptValue]
+    let stringValue: String?
+    let doubleValue: Double
+    let booleanValue: Bool
+    let dateValue: Date?
+    /// Only for values without a text, such as a picture.
+    let data: Data?
+
+    init(_ descriptor: NSAppleEventDescriptor) {
+        let count = descriptor.numberOfItems
+        items = count > 0 ? (1...count).compactMap { descriptor.atIndex($0).map(ScriptValue.init) } : []
+        let isList = descriptor.descriptorType == typeAEList
+        stringValue = isList ? nil : descriptor.stringValue
+        doubleValue = isList ? 0 : descriptor.doubleValue
+        booleanValue = !isList && descriptor.booleanValue
+        dateValue = isList ? nil : descriptor.dateValue
+        data = isList || stringValue != nil ? nil : descriptor.data
+    }
+
+    /// A script can answer anything, and a huge number must not stop the app.
+    var intValue: Int { Int(exactly: doubleValue.rounded()) ?? 0 }
 }

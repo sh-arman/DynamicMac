@@ -72,6 +72,15 @@ public final class MusicDroplet: Droplet {
         tracks = [:]
     }
 
+    public func setAwake(_ isAwake: Bool) {
+        if isAwake {
+            start()
+        } else {
+            task?.cancel()
+            task = nil
+        }
+    }
+
     public func makeView() -> AnyView { AnyView(MusicWidget(info: info, droplet: self)) }
 
     /// Running apps the user has not decided about yet.
@@ -97,11 +106,14 @@ public final class MusicDroplet: Droplet {
             }
             let answer = await Automation.access(to: source.bundleID, asking: false)
             if access[source] != answer { access[source] = answer }
-            guard answer == .granted, settings.sources.contains(source), let track = source.track(on: sites) else {
+            guard answer == .granted, settings.sources.contains(source), let track = await source.track(on: sites)
+            else {
                 continue
             }
             found.append((source, track))
         }
+        // It may have been turned off while an app was thinking.
+        guard task != nil else { return }
         let tracks = Dictionary(uniqueKeysWithValues: found.map { ($0.source, $0.track) })
         if tracks != self.tracks { self.tracks = tracks }
         checkedAt = .now
@@ -111,11 +123,15 @@ public final class MusicDroplet: Droplet {
         let isNew = current?.track.title != track?.title || current?.source != source
         if source != current?.source { source = current?.source }
         if track != current?.track { track = current?.track }
-        if isNew { artwork = settings.showsArtwork ? current.flatMap { $0.source.artwork(of: $0.track) } : nil }
+        guard isNew else { return }
+        artwork = nil
+        guard settings.showsArtwork, let current else { return }
+        let image = await current.source.artwork(of: current.track)
+        if task != nil { artwork = image }
     }
 
-    /// Keeps an open widget current. AppleScript blocks the main thread, so the first look waits until the island
-    /// has opened, and a silent player is asked less often.
+    /// Keeps an open widget current. A new track would change the layout while the island opens, so the first look
+    /// waits. A silent player is asked less often.
     func watch() async {
         watchers += 1
         defer { watchers -= 1 }
@@ -128,8 +144,8 @@ public final class MusicDroplet: Droplet {
 
     func send(_ command: MediaSource.Command) {
         guard let source, let track else { return }
-        source.send(command, to: track)
         Task {
+            await source.send(command, to: track)
             try? await Task.sleep(for: .milliseconds(250))
             await refresh()
         }

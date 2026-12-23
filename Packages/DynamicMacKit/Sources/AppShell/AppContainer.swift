@@ -72,7 +72,7 @@ public final class AppContainer {
         self.integrations = integrations
         let apps = AppsDroplet(defaults: defaults)
         var droplets: [any Droplet] = [
-            TimerDroplet { link.notice("Time is up", "bell.fill", .orange) },
+            TimerDroplet { link.notice("Time is up", "bell.fill", .orange, for: .seconds(8), priority: .urgent) },
             integrations.calendar,
             integrations.music,
             apps,
@@ -134,8 +134,14 @@ public final class AppContainer {
         weak var island: IslandManager?
         var openSettings: () -> Void = {}
 
-        func notice(_ title: String, _ symbol: String, _ tint: Color) {
-            island?.show(IslandNotice { AnyView(MessageNotice(title: title, symbol: symbol, tint: tint)) })
+        func notice(
+            _ title: String, _ symbol: String, _ tint: Color, for duration: Duration = .seconds(3),
+            priority: IslandNotice.Priority = .normal
+        ) {
+            island?.show(
+                IslandNotice(duration: duration, priority: priority) {
+                    AnyView(MessageNotice(title: title, symbol: symbol, tint: tint))
+                })
         }
     }
 
@@ -169,7 +175,11 @@ public final class AppContainer {
                 await storage.tray.start()
                 try? await storage.clipboard.store.removeUnusedFiles()
             }
-            activity = SystemActivity { storage.clipboard.setAwake($0) }
+        }
+        activity = SystemActivity { [weak self] isAwake in
+            self?.storage?.clipboard.setAwake(isAwake)
+            self?.droplets.setAwake(isAwake)
+            self?.island.setAwake(isAwake)
         }
         shortcuts.start { [weak self] in self?.run($0) }
         if !onboarding.isFinished { showOnboarding() } else if general.opensSettingsAtLaunch { openSettings() }
@@ -244,7 +254,7 @@ public final class AppContainer {
 
     private func notice(_ title: String, _ symbol: String) {
         island.show(
-            IslandNotice(duration: .seconds(2)) {
+            IslandNotice(duration: .seconds(2), priority: .low) {
                 AnyView(MessageNotice(title: title, symbol: symbol, tint: .accentColor))
             })
     }
@@ -255,7 +265,9 @@ public final class AppContainer {
         clipboard.onSave = { [weak self] clip in
             guard clipboard.settings.showsNotices else { return }
             self?.island.show(
-                IslandNotice(duration: .seconds(2)) { AnyView(ClipNotice(clip: clip, service: clipboard)) })
+                IslandNotice(duration: .seconds(2), priority: .low) {
+                    AnyView(ClipNotice(clip: clip, service: clipboard))
+                })
         }
     }
 }

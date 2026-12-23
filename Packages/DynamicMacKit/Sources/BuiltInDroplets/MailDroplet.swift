@@ -98,6 +98,15 @@ public final class MailDroplet: Droplet {
         (unread, messages, checkedAt, didFail) = (0, [], nil, false)
     }
 
+    public func setAwake(_ isAwake: Bool) {
+        if isAwake {
+            start()
+        } else {
+            task?.cancel()
+            task = nil
+        }
+    }
+
     public func makeView() -> AnyView { AnyView(MailWidget(info: info, droplet: self)) }
 
     func connect() async {
@@ -112,12 +121,14 @@ public final class MailDroplet: Droplet {
         }
         access = await Automation.access(to: Self.bundleID, asking: false)
         guard access == .granted else { return }
-        let result = Automation.run(Self.script, in: Self.bundleID)?.items ?? []
+        let result = await Automation.run(Self.script, in: Self.bundleID)?.items ?? []
+        // It may have been turned off while Mail was thinking.
+        guard task != nil else { return }
         didFail = result.count != 3
         guard !didFail else { return }
         checkedAt = .now
         accounts = result[1].items.compactMap(\.stringValue)
-        update(total: Int(result[0].int32Value), found: result[2].items.compactMap(Self.message))
+        update(total: result[0].intValue, found: result[2].items.compactMap(Self.message))
     }
 
     /// Announces messages that arrived since the last look, but nothing on the first one.
@@ -132,12 +143,12 @@ public final class MailDroplet: Droplet {
         let title = new.count > 1 ? "\(new.count) new messages" : first.name
         let detail = settings.showsSubjects && new.count == 1 ? first.subject : "New mail"
         present(
-            IslandNotice(duration: .seconds(5)) {
+            IslandNotice(duration: .seconds(5), priority: .normal) {
                 AnyView(MailNotice(title: title, detail: detail, url: new.count == 1 ? first.url : nil))
             })
     }
 
-    private static func message(_ row: NSAppleEventDescriptor) -> Message? {
+    private static func message(_ row: ScriptValue) -> Message? {
         let values = row.items
         guard values.count == 5, let id = values[0].stringValue, !id.isEmpty else { return nil }
         return Message(
@@ -239,7 +250,7 @@ private struct MailWidget: View {
             }
         }
         .task {
-            // Reading mail blocks the main thread, so the island opens first.
+            // New messages would change the layout while the island opens.
             try? await Task.sleep(for: .milliseconds(600))
             while !Task.isCancelled {
                 await droplet.refresh()

@@ -46,6 +46,11 @@ public final class DropletRegistry {
         for droplet in active { droplet.stop() }
     }
 
+    public func setAwake(_ isAwake: Bool) {
+        guard isRunning else { return }
+        for droplet in active { droplet.setAwake(isAwake) }
+    }
+
     public func setEnabled(_ isEnabled: Bool, _ id: String) {
         guard isEnabled != enabledIDs.contains(id), let droplet = droplets.first(where: { $0.info.id == id }) else {
             return

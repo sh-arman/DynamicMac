@@ -86,12 +86,21 @@ public final class CalendarDroplet: Droplet {
         observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) {
             [weak self] _ in MainActor.assumeIsolated { self?.load() }
         }
+        run()
+    }
+
+    private func run() {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 self?.tick()
                 try? await Task.sleep(for: .seconds(30))
             }
         }
+    }
+
+    public func setAwake(_ isAwake: Bool) {
+        task?.cancel()
+        if isAwake, observer != nil { run() }
     }
 
     public func stop() {
@@ -171,7 +180,11 @@ public final class CalendarDroplet: Droplet {
     private func remind() {
         for event in events where Self.isDue(event, now: now, settings: settings) && reminded.insert(event.id).inserted
         {
-            present(IslandNotice(duration: .seconds(15)) { AnyView(EventNotice(event: event)) })
+            let end = event.start.addingTimeInterval(300)
+            present(
+                IslandNotice(duration: .seconds(15), priority: .urgent, expires: end) {
+                    AnyView(EventNotice(event: event))
+                })
         }
     }
 

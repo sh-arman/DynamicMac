@@ -1,0 +1,82 @@
+# DynamicMac 0.3: implementation plan
+
+Your twelve milestones stay, in your order. No code changes before you approve.
+
+## How each milestone ends
+
+Plan, small changes, all tests, review for bugs and security, a build on your Mac, updated documents, and a short report with three parts: run, seen by a person, untested. The next one starts only when nothing serious is open.
+
+## Milestones
+
+| # | Milestone | Done when | Needs from you |
+| --- | --- | --- | --- |
+| 1 | **Island foundation.** State machine, steady window, notice queue, scripts off the main thread, sleep. Finish and ship the paused settings work with its two visual faults fixed | N1, N2, S1, S3, W1, W4 to W9, P1, P2, P6, P7, U1, U2 closed. 100 openings with one window. Recording from your Mac | A look at the result |
+| 2 | **Island design.** New shape, real morph, minimal, compact and expanded, player, two activities, pin, card heights | You are happy with it on your notch | Your judgment |
+| 3 | **Layout editor and module library.** Presets, live preview, module settings | Drag, reorder, remove, restart, restore | – |
+| 4 | **Appearance, settings, Dock and menu bar** | Every control has an effect, no way to lock yourself out | – |
+| 5 | **Music.** Safari and Chrome extensions, Spotify web, priority, visualizer | Each source played, paused and skipped by hand | Paid Apple account, Chrome Web Store account |
+| 6 | **System monitor** | Values compared with Activity Monitor, cost measured | – |
+| 7 | **Clean and Optimize** | A full run in a test folder, then with your confirmation on real data | Approval of write access to chosen folders |
+| 8 | **Calendar, Notes, Calculator, main window, command palette** | Create, change and delete a test event | Approval to change calendar events |
+| 9 | **Gmail, Outlook, meetings** | Real accounts connected and disconnected | Network access, Google and Microsoft registrations |
+| 10 | **Activities.** Quiet hours, levels, screenshot, download | No flood with ten events at once | Downloads folder, if wanted |
+| 11 | **About, privacy, accessibility, polish** | VoiceOver pass, policy matches the app | Meaning of "Developer Tools" and "AI Usage" |
+| 12 | **Performance, full test, release** | All targets measured, open points listed | Signing for a public release |
+
+Milestones 1 to 4, 6 and 8 can go ahead without any account.
+
+## Milestone 1 in detail
+
+| Step | Files |
+| --- | --- |
+| Remove the temporary picture steps from the automated check | `.github/workflows/ci.yml` |
+| Failing tests first: lost notice, reopening after Escape, one window after 100 openings | `Tests/IslandKitTests` |
+| Small test for the steady window and clicks beside it, on your Mac | Temporary, not kept |
+| State machine with eight states and a test clock | `IslandMachine.swift` |
+| Window and transitions follow the machine | `IslandController.swift`, `IslandPanel.swift`, `IslandManager.swift` |
+| Activity queue in place of single notices | `DropletKit`, `CalendarDroplet`, `MailDroplet`, `TimerDroplet` |
+| Player and mail questions in the background, pause while asleep | `Automation.swift`, `MusicDroplet`, `MailDroplet` |
+| Title bar and focus ring in Settings, the two email addresses in About | `SettingsView.swift`, `AboutPage.swift` |
+| Measure again in the same way as this audit | – |
+
+The look stays almost the same in this milestone. That keeps a fault in the foundation apart from a matter of taste.
+
+## Changes I suggest to the brief
+
+| Brief | Suggestion | Why |
+| --- | --- | --- |
+| Google and Outlook calendars by direct sign-in | Keep reading them through macOS | It covers both, updates live and avoids a Google review. Direct sign-in can follow with milestone 9 if you want it |
+| Gmail sender and subject | Unread count first, then sender and subject for your own use | Google limits unverified apps with this access to 100 people |
+| 28 modules at once | Each with its milestone. Spotify, YouTube and YouTube Music share one player with three sources | No empty modules |
+| GPU, temperatures | "Not Available" and the thermal level | Public APIs only |
+| Weather, AI Usage, Developer Tools | Last, once network access exists and their content is defined | They need outside services |
+| Vertical position on a notch | Offset for the pill only | The notch cannot move |
+
+## Permissions this would add
+
+| Permission | Milestone |
+| --- | --- |
+| App group and browser extensions | 5 |
+| Audio capture, optional, for the real visualizer | 5 |
+| Write access to folders you choose, App Management | 7 |
+| Outgoing network, Keychain | 9 |
+
+I ask before each one.
+
+## Risks
+
+| Risk | Response |
+| --- | --- |
+| The steady window blocks clicks in the menu bar | Test first, second way is described |
+| The new animation costs too much power | Measured after milestones 1 and 2, before building on it |
+| The cleaner removes something you need | Trash only, allowed folders only, preview, confirmation, test folder first |
+| Mole changes its output | Version check. Unknown output is shown as text, never interpreted |
+| App Review refuses scripts for players or Mole | They can be left out of a store build |
+| The size of this brief | One milestone at a time, and each is usable on its own |
+
+## Decisions
+
+1. **Now:** approve the order and milestone 1.
+2. **Before milestone 5:** the paid Apple account.
+3. **Before milestone 7:** how cleaning should work. I recommend keeping the sandbox, see `V03_ARCHITECTURE.md`. Milestones 1 to 6 do not depend on it.
+4. **Before milestone 9:** network access, Google and Microsoft registrations.

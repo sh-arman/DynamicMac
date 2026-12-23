@@ -1,48 +1,121 @@
-/// Decides what the island shows. Order of importance: a file drag, what the user opened, a notice, the closed state.
+/// The only place that decides whether the island is open. Events go in, and everything else follows from the result.
 nonisolated struct IslandMachine: Equatable, Sendable {
-    private(set) var phase = IslandPhase.compact
-    private(set) var isDragging = false
-    /// Opened by a click or shortcut, so it stays until the user closes it.
-    private(set) var isHeldOpen = false
-
-    mutating func hoverSettled() {
-        if phase == .compact { phase = .expanded }
+    enum State: CaseIterable, Sendable {
+        /// Closed, with nothing to say.
+        case idle
+        /// Closed, with a status or a notice.
+        case active
+        /// The pointer rests on the closed island.
+        case hovering
+        case expanding, expanded
+        /// Open until the user unpins or closes it.
+        case pinned
+        /// Open for a file.
+        case dragging
+        case collapsing
     }
 
-    mutating func pointerLeft() {
-        guard phase == .expanded, !isHeldOpen, !isDragging else { return }
-        phase = .compact
+    /// What the closed island has to say.
+    enum Activity: Sendable { case none, status, notice }
+
+    enum Event: Equatable, Sendable {
+        case pointerEntered(opens: Bool)
+        case pointerLeft
+        /// A click on the island, a shortcut or a command.
+        case opened
+        /// Escape, the close button or a command.
+        case closed
+        case clickedElsewhere
+        case pinToggled
+        case dragEntered
+        case dragEnded(dropped: Bool)
+        case activityChanged(Activity)
+        /// The time for `wait` has passed.
+        case waited
+        /// The animation has come to rest.
+        case settled
     }
 
-    mutating func open() {
-        phase = .expanded
-        isHeldOpen = true
+    enum Wait: Sendable { case toOpen, toClose }
+
+    private(set) var state = State.idle
+    private(set) var activity = Activity.none
+    private(set) var isPointerInside = false
+    /// Opened on purpose, so leaving with the pointer does not close it.
+    private(set) var isHeld = false
+    private(set) var isPinned = false
+    /// After Escape the pointer may still rest on the notch. It must leave before it can open the island again.
+    private var isArmed = true
+
+    var isOpen: Bool {
+        switch state {
+        case .expanding, .expanded, .pinned, .dragging: true
+        case .idle, .active, .hovering, .collapsing: false
+        }
     }
 
-    mutating func close() {
-        self = IslandMachine()
+    var phase: IslandPhase { isOpen ? .expanded : activity == .notice ? .notice : .compact }
+
+    /// What happens next if nothing else does.
+    var wait: Wait? {
+        switch state {
+        case .hovering: .toOpen
+        case .expanding, .expanded: isHeld || isPointerInside ? nil : .toClose
+        default: nil
+        }
     }
 
-    mutating func dragEntered() {
-        isDragging = true
-        phase = .expanded
+    mutating func handle(_ event: Event) {
+        switch event {
+        case .pointerEntered(let opens):
+            isPointerInside = true
+            // A notice has buttons, so it stays as it is under the pointer.
+            guard opens, isArmed, !isOpen, activity != .notice else { return }
+            state = .hovering
+        case .pointerLeft:
+            isPointerInside = false
+            isArmed = true
+            if state == .hovering { state = resting }
+        case .opened:
+            isHeld = true
+            if !isOpen { state = .expanding }
+        case .closed:
+            guard isOpen else { return }
+            isArmed = !isPointerInside
+            collapse()
+        case .clickedElsewhere:
+            if isOpen, !isPinned, state != .dragging { collapse() }
+        case .pinToggled:
+            guard isOpen else { return }
+            isPinned.toggle()
+            isHeld = true
+            if state != .dragging { state = isPinned ? .pinned : .expanded }
+        case .dragEntered:
+            state = .dragging
+        case .dragEnded(let dropped):
+            guard state == .dragging else { return }
+            // After a drop it stays open until the pointer leaves, so the user sees the result.
+            if isPinned { state = .pinned } else if isHeld || dropped { state = .expanded } else { collapse() }
+        case .activityChanged(let new):
+            activity = new
+            if state == .idle || state == .active || (state == .hovering && new == .notice) { state = resting }
+        case .waited:
+            switch wait {
+            case .toOpen: state = .expanding
+            case .toClose: collapse()
+            case nil: break
+            }
+        case .settled:
+            if state == .expanding { state = .expanded }
+            if state == .collapsing { state = resting }
+        }
     }
 
-    /// After a drop the island stays open until the pointer leaves, so the user sees the result.
-    mutating func dragEnded(dropped: Bool) {
-        guard isDragging else { return }
-        isDragging = false
-        if !dropped, !isHeldOpen { phase = .compact }
-    }
+    private var resting: State { activity == .none ? .idle : .active }
 
-    /// Returns `false` when something more important is showing.
-    mutating func noticeArrived() -> Bool {
-        guard phase != .expanded else { return false }
-        phase = .notice
-        return true
-    }
-
-    mutating func noticeExpired() {
-        if phase == .notice { phase = .compact }
+    private mutating func collapse() {
+        state = .collapsing
+        isHeld = false
+        isPinned = false
     }
 }

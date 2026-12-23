@@ -52,6 +52,7 @@ public final class IslandManager: IslandPresenting {
     @ObservationIgnored private let appearance: AppearanceSettings
     @ObservationIgnored private let openSettings: () -> Void
     @ObservationIgnored private let drop: (NSPasteboard) -> Bool
+    @ObservationIgnored private let notices = NoticeCenter()
     @ObservationIgnored private var controllers: [UInt32: IslandController] = [:]
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var dragMonitor: Any?
@@ -67,6 +68,13 @@ public final class IslandManager: IslandPresenting {
         self.appearance = appearance
         self.openSettings = openSettings
         self.drop = drop
+        notices.showsOnlyUrgent = { [weak self] in
+            guard let controllers = self?.controllers.values, !controllers.isEmpty else { return false }
+            return controllers.allSatisfy(\.machine.isOpen)
+        }
+        notices.isInUse = { [weak self] in
+            self?.controllers.values.contains { $0.machine.phase == .notice && $0.machine.isPointerInside } ?? false
+        }
     }
 
     public func start() {
@@ -88,10 +96,15 @@ public final class IslandManager: IslandPresenting {
         dragMonitor = nil
         for controller in controllers.values { controller.tearDown() }
         controllers = [:]
+        notices.stop()
     }
 
-    public func show(_ notice: IslandNotice) {
-        for controller in controllers.values { controller.show(notice) }
+    public func show(_ notice: IslandNotice) { notices.post(notice) }
+
+    /// Displays may have changed while they slept.
+    public func setAwake(_ isAwake: Bool) {
+        notices.isAwake = isAwake
+        if isAwake, isRunning { displaysChanged() }
     }
 
     /// Opens on the display the user is looking at.
@@ -105,7 +118,7 @@ public final class IslandManager: IslandPresenting {
 
     public func toggle() {
         guard let current else { return }
-        if current.machine.phase == .expanded { current.close() } else { current.open(page: nil) }
+        if current.machine.isOpen { current.close() } else { current.open(page: nil) }
     }
 
     /// Opens Home with the editor, where Droplets can be dragged in, out and around.
@@ -147,14 +160,18 @@ public final class IslandManager: IslandPresenting {
             wanted[display.id] = IslandLayout(
                 display: display, prefersPill: settings.values.style(for: display.key) == .floating)
         }
-        for (id, controller) in controllers where wanted[id] != controller.layout {
-            controller.tearDown()
-            controllers[id] = nil
+        for (id, controller) in controllers {
+            if let layout = wanted[id] {
+                controller.place(layout)
+            } else {
+                controller.tearDown()
+                controllers[id] = nil
+            }
         }
         for (id, layout) in wanted where controllers[id] == nil {
             let controller = IslandController(
                 layout: layout, registry: registry, settings: settings, appearance: appearance,
-                openSettings: openSettings, drop: drop)
+                notices: notices, openSettings: openSettings, drop: drop)
             controllers[id] = controller
             controller.show()
         }
@@ -186,7 +203,7 @@ public final class IslandManager: IslandPresenting {
         guard pasteboard.changeCount != lastDragCount else { return }
         let mouse = NSEvent.mouseLocation
         for controller in controllers.values {
-            if controller.machine.isDragging {
+            if controller.machine.state == .dragging {
                 controller.dragMoved(to: mouse)
                 continue
             }

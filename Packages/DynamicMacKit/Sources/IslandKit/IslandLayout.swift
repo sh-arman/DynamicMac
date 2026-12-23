@@ -26,6 +26,8 @@ nonisolated struct IslandLayout: Equatable, Sendable {
     static let pageHeight: CGFloat = 264
     static let widgetHeight: CGFloat = 116
     static let editorHeight: CGFloat = 330
+    /// What an urgent notice adds to the open island.
+    static let noticeHeight: CGFloat = 60
     static let sideWidth: CGFloat = 76
     /// Room around the open island for its shadow and the spring's overshoot.
     static let margin: CGFloat = 24
@@ -61,22 +63,27 @@ nonisolated struct IslandLayout: Equatable, Sendable {
         }
     }
 
+    /// The middle of the notch, or of the display.
+    private var centerX: CGFloat { usesNotch ? display.notch?.midX ?? display.frame.midX : display.frame.midX }
+
     func frame(for size: CGSize) -> CGRect {
-        let centerX = usesNotch ? display.notch?.midX ?? display.frame.midX : display.frame.midX
-        let top = display.frame.maxY - (usesNotch ? 0 : 3)
-        return CGRect(
-            x: (centerX - size.width / 2).rounded(), y: top - size.height, width: size.width, height: size.height)
+        let top = display.frame.maxY - topInset
+        return CGRect(x: centerX - size.width / 2, y: top - size.height, width: size.width, height: size.height)
     }
 
-    /// The window for a visible size. The closed island gets no margin, so it never blocks the menu bar beside it.
-    func windowFrame(for size: CGSize, phase: IslandPhase) -> CGRect {
-        var frame = frame(for: size)
-        guard phase != .compact else { return frame }
-        frame = frame.insetBy(dx: -Self.margin, dy: 0)
-        frame.origin.y -= Self.margin
-        frame.size.height += Self.margin
-        return frame
+    /// The window has room for the largest island and never changes, so nothing can jump while the island moves.
+    /// Where nothing is drawn, clicks go to whatever is below.
+    var windowFrame: CGRect {
+        let tallest = max(Self.pageHeight, Self.editorHeight) + Self.noticeHeight
+        let island = frame(for: size(.expanded, hasStatus: true, contentHeight: tallest))
+        let left = (island.minX - Self.margin).rounded(.down)
+        let bottom = max(island.minY - Self.margin, display.frame.minY).rounded(.down)
+        // Whole points on the left and the same distance on the right keep the island exactly in the middle.
+        return CGRect(x: left, y: bottom, width: 2 * (centerX - left), height: display.frame.maxY - bottom)
     }
+
+    /// The gap between the top of the window and the island.
+    var topInset: CGFloat { usesNotch ? 0 : 3 }
 
     /// Where a dragged file makes the island open early.
     var dragZone: CGRect {

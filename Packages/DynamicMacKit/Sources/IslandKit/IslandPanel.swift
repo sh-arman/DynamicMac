@@ -30,23 +30,36 @@ final class IslandPanel: NSPanel {
 
 /// Hosts the SwiftUI content, and reports the pointer and file drags even while another app is active.
 final class IslandHostView: NSView {
-    var onPointerEntered: () -> Void = {}
+    var onPointerMoved: () -> Void = {}
     var onDragEntered: () -> Void = {}
     var onDragExited: () -> Void = {}
     var onDrop: (NSPasteboard) -> Bool = { _ in false }
+    /// The visible island in screen coordinates. The rest of the window is empty.
+    var islandFrame = CGRect.zero { didSet { if islandFrame != oldValue { track() } } }
+    private var trackingArea: NSTrackingArea?
 
-    init(content: some View) {
+    init() {
         super.init(frame: .zero)
+        registerForDraggedTypes(Self.dropTypes)
+    }
+
+    func show(_ content: some View) {
         let host = FirstClickHostingView(rootView: content)
         host.sizingOptions = []
         host.safeAreaRegions = []
         host.autoresizingMask = [.width, .height]
         host.frame = bounds
         addSubview(host)
-        addTrackingArea(
-            NSTrackingArea(
-                rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
-        registerForDraggedTypes(Self.dropTypes)
+    }
+
+    private func track() {
+        if let trackingArea { removeTrackingArea(trackingArea) }
+        guard let window else { return }
+        let area = NSTrackingArea(
+            rect: convert(window.convertFromScreen(islandFrame), from: nil),
+            options: [.mouseEnteredAndExited, .activeAlways], owner: self)
+        addTrackingArea(area)
+        trackingArea = area
     }
 
     static let dropTypes: [NSPasteboard.PasteboardType] =
@@ -56,10 +69,14 @@ final class IslandHostView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Not used") }
 
-    override func mouseEntered(with event: NSEvent) { onPointerEntered() }
+    override func mouseEntered(with event: NSEvent) { onPointerMoved() }
+    override func mouseExited(with event: NSEvent) { onPointerMoved() }
 
-    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        guard sender.draggingSource == nil else { return [] }
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        let point = window?.convertPoint(toScreen: sender.draggingLocation) ?? .zero
+        guard sender.draggingSource == nil, islandFrame.contains(point) else { return [] }
         onDragEntered()
         return .copy
     }

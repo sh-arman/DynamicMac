@@ -26,6 +26,7 @@ struct IslandView: View {
                 color: .black.opacity(phase == .compact ? 0 : min(0.35 * controller.appearance.look.shadow, 1)),
                 radius: 12, y: 6
             )
+            .padding(.top, layout.topInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .styled(by: controller.appearance)
     }
@@ -33,7 +34,7 @@ struct IslandView: View {
     @ViewBuilder private var content: some View {
         switch phase {
         case .compact:
-            CompactIsland(status: controller.registry.status, notchWidth: layout.notchWidth)
+            CompactIsland(status: controller.status, notchWidth: layout.notchWidth)
                 .contentShape(.rect)
                 .onTapGesture { controller.open(page: nil) }
                 .accessibilityElement(children: .combine)
@@ -53,8 +54,8 @@ struct IslandView: View {
         case .expanded:
             // Laid out once at its final size. Only the shape around it grows, which keeps opening cheap.
             ExpandedIsland(controller: controller)
-                .frame(width: controller.visibleSize.width, height: controller.visibleSize.height)
-                .animation(nil, value: controller.visibleSize)
+                .frame(width: controller.openSize.width, height: controller.openSize.height)
+                .animation(nil, value: controller.openSize)
                 .transition(.opacity)
         }
     }
@@ -130,6 +131,15 @@ private struct ExpandedIsland: View {
     var body: some View {
         VStack(spacing: 0) {
             header.frame(height: controller.layout.headerHeight)
+            if let notice = controller.urgentNotice {
+                notice.makeView()
+                    .id(notice.id)
+                    .padding(.horizontal, Spacing.medium)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .cardSurface(radius: Radius.widget)
+                    .padding([.horizontal, .top], Spacing.medium)
+                    .frame(height: IslandLayout.noticeHeight)
+            }
             Group {
                 if let selected {
                     selected.makeView()
@@ -140,7 +150,7 @@ private struct ExpandedIsland: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(Spacing.medium)
             .overlay {
-                if controller.machine.isDragging {
+                if controller.machine.state == .dragging {
                     RoundedRectangle(cornerRadius: look.radius(Radius.widget), style: .continuous)
                         .strokeBorder(.tint, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
                         .padding(Spacing.small)
@@ -152,11 +162,11 @@ private struct ExpandedIsland: View {
     private var header: some View {
         HStack(spacing: 0) {
             HStack(spacing: Spacing.hair) {
-                IconButton("Home", symbol: "house.fill", isSelected: selected == nil) { controller.page = nil }
+                IconButton("Home", symbol: "house.fill", isSelected: selected == nil) { controller.select(nil) }
                 ForEach(pages, id: \.info.id) { droplet in
                     IconButton(
                         droplet.info.name, symbol: droplet.info.symbol, isSelected: selected?.info.id == droplet.info.id
-                    ) { controller.page = droplet.info.id }
+                    ) { controller.select(droplet.info.id) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -166,8 +176,12 @@ private struct ExpandedIsland: View {
                     controller.isEditing ? "Done" : "Edit Island",
                     symbol: controller.isEditing ? "checkmark" : "slider.horizontal.3", isSelected: controller.isEditing
                 ) {
-                    if controller.isEditing { controller.isEditing = false } else { controller.edit() }
+                    if controller.isEditing { controller.finishEditing() } else { controller.edit() }
                 }
+                IconButton(
+                    controller.machine.isPinned ? "Unpin" : "Keep Open",
+                    symbol: controller.machine.isPinned ? "pin.fill" : "pin", isSelected: controller.machine.isPinned
+                ) { controller.togglePin() }
                 IconButton("Settings", symbol: "gearshape.fill") {
                     controller.close()
                     controller.openSettings()
