@@ -1,59 +1,89 @@
 import DesignSystem
 import SwiftUI
 
-/// Gmail or Outlook, with its true state and the one button that helps.
-struct OnlineCard: View {
+/// The one place to connect an account, and to leave it again.
+struct ConnectMenu: View {
+    /// The Mail or Calendar app of this Mac.
+    struct MacApp {
+        let name: String
+        let isConnected: Bool
+        let connect: () -> Void
+        /// `nil` where only System Settings can take it back.
+        var disconnect: (() -> Void)?
+    }
+
+    let title: String
     let online: OnlineAccounts
-    let provider: OnlineProvider
-    /// "Mail" or "Calendar".
-    let part: String
-    let isUsed: (OnlineAccount) -> Bool
-    let status: (OnlineAccount) -> (checkedAt: Date?, problem: OnlineError?)
-    let showOptions: () -> Void
+    /// What to call Gmail and Outlook here.
+    let name: (OnlineProvider) -> String
+    let app: MacApp?
+    @State private var leaving: OnlineAccount?
 
     var body: some View {
-        let accounts = online.connected.filter { $0.provider == provider }
-        let problem = accounts.compactMap { status($0).problem }.first
-        let isAvailable = OnlineProvider.available.contains(provider)
-        let used = accounts.filter(isUsed)
-        ConnectionCard(
-            name: name, state: state(accounts, used, problem, isAvailable),
-            detail: detail(accounts, problem, isAvailable)
-        ) {
-            if [.signedOut, .notAllowed].contains(problem) {
-                Button("Sign In Again") { Task { await online.signIn(to: provider) } }.disabled(online.isSigningIn)
-            } else if accounts.isEmpty, isAvailable {
-                Button(online.isSigningIn ? "Waiting…" : "Connect") { Task { await online.signIn(to: provider) } }
-                    .disabled(online.isSigningIn)
+        let isEmpty = online.connected.isEmpty && app?.isConnected != true
+        Menu(online.isSigningIn ? "Waiting…" : isEmpty ? title : "Accounts") {
+            if !isEmpty {
+                Section("Connected") {
+                    ForEach(online.connected) { account in
+                        Menu(account.address) { Button("Sign Out…") { leaving = account } }
+                    }
+                    if let app, app.isConnected {
+                        if let disconnect = app.disconnect {
+                            Menu(app.name) { Button("Disconnect", action: disconnect) }
+                        } else {
+                            Text(app.name)
+                        }
+                    }
+                }
             }
-            if !accounts.isEmpty { Button("Manage", action: showOptions) }
+            ForEach(OnlineProvider.allCases) { provider in
+                let isAvailable = OnlineProvider.available.contains(provider)
+                Button(isAvailable ? name(provider) : "\(name(provider)) (coming soon)") {
+                    Task { await online.signIn(to: provider) }
+                }
+                .disabled(!isAvailable || online.isSigningIn)
+            }
+            if let app, !app.isConnected { Button(app.name, action: app.connect) }
+        }
+        .fixedSize()
+        .confirmationDialog(
+            "Sign out of \(leaving?.address ?? "")?",
+            isPresented: Binding {
+                leaving != nil
+            } set: {
+                if !$0 { leaving = nil }
+            }, presenting: leaving
+        ) { account in
+            Button("Sign Out", role: .destructive) { Task { await online.signOut(of: account) } }
+        } message: { _ in
+            Text("Its mail and events leave DynamicMac. Nothing changes in the account.")
         }
     }
+}
 
-    private var name: String {
-        part == "Calendar" ? "\(provider == .gmail ? "Google" : "Outlook") Calendar" : provider.name
+extension ConnectMenu {
+    init(droplet: MailDroplet) {
+        self.init(
+            title: "Connect Mail", online: droplet.online, name: \.name,
+            app: MailDroplet.isAvailable
+                ? MacApp(
+                    name: "Apple Mail", isConnected: droplet.usesMailApp, connect: droplet.connectMailApp,
+                    disconnect: { droplet.settings.usesMailApp = false }) : nil)
     }
 
-    private func state(
-        _ accounts: [OnlineAccount], _ used: [OnlineAccount], _ problem: OnlineError?, _ isAvailable: Bool
-    ) -> ConnectionState {
-        if problem != nil { return .problem("Needs attention") }
-        if !accounts.isEmpty {
-            if used.isEmpty { return .off("\(part) is off") }
-            let isChecked = used.allSatisfy { status($0).checkedAt != nil }
-            return isChecked ? .connected : .off("Checking…")
-        }
-        return .off(isAvailable ? "Not connected" : "Not ready in this version")
-    }
-
-    private func detail(_ accounts: [OnlineAccount], _ problem: OnlineError?, _ isAvailable: Bool) -> String {
-        if let problem { return problem.text(provider.name) }
-        if let first = accounts.first {
-            return accounts.count == 1 ? first.address : "\(first.address) and \(accounts.count - 1) more"
-        }
-        return isAvailable
-            ? "Mail and calendar. You sign in on \(provider.company)'s own page."
-            : "DynamicMac is not registered with \(provider.company) yet, so nobody can sign in."
+    init(droplet: CalendarDroplet) {
+        self.init(
+            title: "Connect Calendar", online: droplet.online,
+            name: { $0 == .gmail ? "Google Calendar" : "Outlook Calendar" },
+            app: MacApp(
+                name: "Apple Calendar", isConnected: droplet.access == .granted,
+                connect: {
+                    if droplet.access == .denied {
+                        CalendarDroplet.openPrivacySettings()
+                    } else {
+                        Task { await droplet.requestAccess() }
+                    }
+                }))
     }
 }
 
@@ -83,27 +113,5 @@ enum ConnectionState: Equatable {
         case .off: .secondary
         case .problem: .orange
         }
-    }
-}
-
-/// One service: its name, whether it works, and what to do next.
-struct ConnectionCard<Actions: View>: View {
-    let name: String
-    let state: ConnectionState
-    let detail: String
-    @ViewBuilder let actions: Actions
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.snug) {
-            Text(name).font(.cardTitle)
-            Label(state.title, systemImage: state.symbol).font(.detail).foregroundStyle(state.color)
-            Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            HStack(spacing: Spacing.snug) { actions }.quietButton().controlSize(.small)
-        }
-        .padding(Spacing.card)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .cardSurface(radius: Radius.widget)
     }
 }

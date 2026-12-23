@@ -5,7 +5,8 @@
 | Area | Limit | Why |
 | --- | --- | --- |
 | Media | No list of everything that plays | macOS has no public way to read it. Only Music, Spotify and YouTube pages in Chrome and Safari are asked |
-| Chrome | Three steps by hand before picture and controls work | Chrome lets no app install an extension. In the Chrome Web Store it would be one click |
+| Chrome | Title and picture without any setup. Pause, skip and time need one item in Chrome's own menu | No app can turn it on for the user. macOS closed its general media information to ordinary apps in 15.4 |
+| Media keys | Not used | Since macOS 27.3 an app that presses keys needs a permission for the whole Mac, with strong warnings |
 | Safari | A setting in its Developer menu before the controls work | An extension needs a paid Apple developer account |
 | YouTube | "Previous" starts a single video over | A single video has no previous one |
 | Spotify | No cover | Spotify offers it only online, and the app goes online only for mail and calendars |

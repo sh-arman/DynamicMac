@@ -31,7 +31,7 @@ Change them in Settings. If you hide the menu bar icon, open DynamicMac again fr
 
 ## Privacy
 
-- The app goes online for one thing: the mail and calendar of Gmail and Outlook, after you sign in to them. `OnlineClient` holds every request and refuses any other server.
+- The app goes online for two things: the mail and calendar of Gmail and Outlook, after you sign in to them, and the pictures of YouTube videos, which you can turn off. `OnlineClient` and `VideoPicture` hold every request.
 - Nothing is saved until you agree on the first screen.
 - Copies that an app marks as private are never read. Text that looks like a key or a card number is skipped.
 - An ordinary password copied as plain text looks like any other text and can be saved. Pause the history when you need to, or add the app to the ignored list.
@@ -44,7 +44,7 @@ Change them in Settings. If you hide the menu bar icon, open DynamicMac again fr
 | Calendar | You connect Calendar | Showing your events and meeting links, and adding, changing or deleting an event when you press Save or confirm Delete |
 | Automation | You connect Now Playing or Mail, for each app | Controlling Music, Spotify and YouTube pages, and reading the sender, subject and date of new mail |
 
-The app moves files only in the cleaner, to the Trash, after you allowed the folder, saw the list and confirmed. To set up the Chrome extension you save one small file in Chrome's folder yourself, in a window of macOS.
+The app moves files only in the cleaner, to the Trash, after you allowed the folder, saw the list and confirmed.
 
 All of them are optional. Settings, Privacy shows which ones are allowed. The full [privacy policy](Packages/DynamicMacKit/Sources/AppShell/Resources/PrivacyPolicy.md) is in the app too.
 
@@ -52,7 +52,7 @@ All of them are optional. Settings, Privacy shows which ones are allowed. The fu
 
 - **Google, Outlook and Exchange:** add the account in System Settings, under Internet Accounts, and turn on Mail and Calendars. macOS signs in and syncs. DynamicMac never sees a password.
 - **The Outlook app:** the new Outlook has no way for other apps to read it, so its mail appears through the Mail app or after you sign in to Outlook here.
-- **YouTube:** the title shows right away. For controls in Chrome, add the extension that comes with the app: Music and Video, Set Up Controls has the three steps. It runs on YouTube and YouTube Music only. In Safari, turn on Allow JavaScript from Apple Events in the Developer settings. DynamicMac reads the addresses of your tabs to find YouTube and looks inside no other page.
+- **YouTube:** the title and the picture of the video show right away. The picture comes from YouTube, which you can turn off. For pause, skip and the time, turn on Allow JavaScript from Apple Events once in the browser. Settings, Permissions shows where. DynamicMac reads the addresses of your tabs to find YouTube and looks inside no other page.
 
 ## Build
 

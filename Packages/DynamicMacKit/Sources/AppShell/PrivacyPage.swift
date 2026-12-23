@@ -1,7 +1,6 @@
 import AppKit
 import BuiltInDroplets
 import ClipboardKit
-import CoreGraphics
 import DesignSystem
 import DropletKit
 import SwiftUI
@@ -9,24 +8,31 @@ import SwiftUI
 struct PrivacyPage: View {
     let container: AppContainer
     let storage: AppContainer.Storage
-    @State private var canPaste = false
-    @State private var canReadScreen = false
 
     var body: some View {
         let clipboard = storage.clipboard
         @Bindable var settings = clipboard.settings
         Section {
             let online = container.integrations.online.services
+            let music = container.integrations.music
+            let loadsPictures =
+                music.settings.loadsVideoPictures && container.droplets.enabledIDs.contains(music.info.id)
             if online.isEmpty {
                 fact(
-                    "Nothing goes online",
-                    "DynamicMac uses the internet only after you sign in to Gmail or Outlook here.",
+                    loadsPictures ? "Nothing else goes online" : "Nothing goes online",
+                    "Your copies, files and notes never leave this Mac. Mail and calendars go online only after you sign in to Gmail or Outlook here.",
                     "network.slash")
             } else {
                 fact(
-                    "Online only for your mail and calendar",
+                    "Online for your mail and calendar",
                     "It only asks \(online.formatted(.list(type: .and))) for what DynamicMac shows. Your copies, files and notes never leave this Mac.",
                     "envelope.badge.shield.half.filled")
+            }
+            if loadsPictures {
+                fact(
+                    "Pictures of videos come from YouTube",
+                    "While a video plays, YouTube's server sees your internet address and which video it is. You can turn this off under Permissions.",
+                    "photo.fill")
             }
             fact(
                 "No passwords",
@@ -54,7 +60,7 @@ struct PrivacyPage: View {
                 "Senders and subjects of unread mail are read from the accounts you connect. Never saved.")
             reader(
                 container.integrations.music.info,
-                "Titles and covers are read from players and YouTube tabs, also by the extension in Chrome if you added it. Never saved."
+                "Titles and covers are read from players and YouTube tabs. Never saved."
             )
             reader(
                 container.tools.system.info, "Numbers about this Mac, and how busy the open apps are. Never saved.")
@@ -100,26 +106,9 @@ struct PrivacyPage: View {
             )
         }
         Section {
-            PermissionRow(
-                "Clipboard", detail: "Saves what you copy.",
-                state: clipboard.status == .blocked ? "Blocked" : clipboard.status == .off ? "Not used" : "Allowed",
-                isAllowed: clipboard.status != .blocked && clipboard.status != .off, pane: "Privacy_Pasteboard")
-            PermissionRow(
-                "Accessibility", detail: "Presses ⌘V for you, only if you turn on pasting right away.",
-                state: canPaste ? "Allowed" : "Not allowed", isAllowed: canPaste, pane: "Privacy_Accessibility")
-            PermissionRow(
-                "Screen Recording", detail: "Reads the area you select with Copy Text from Screen.",
-                state: canReadScreen ? "Allowed" : "Not allowed", isAllowed: canReadScreen,
-                pane: "Privacy_ScreenCapture")
-            ConnectionPermissions(calendar: container.integrations.calendar)
-        } header: {
-            Text("Permissions")
-        } footer: {
-            Text("macOS asks before each one. To take one back, turn it off in System Settings.")
-        }
-        .onAppear(perform: check)
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            check()
+            LabeledContent("What macOS lets DynamicMac do") {
+                Button("Permissions…") { container.openSettings(.permissions) }
+            }
         }
         IgnoredApps(settings: settings)
         Section { DocumentButton(.privacy) }
@@ -145,11 +134,6 @@ struct PrivacyPage: View {
             Text(info.name)
             Text(detail)
         }
-    }
-
-    private func check() {
-        canPaste = storage.clipboard.canPaste
-        canReadScreen = CGPreflightScreenCaptureAccess()
     }
 }
 

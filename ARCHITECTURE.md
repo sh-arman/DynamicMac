@@ -83,7 +83,13 @@ GRDB 7 on SQLite, in the sandbox container at `Application Support/DynamicMac`, 
 
 Scripts for other apps run in `ScriptRunner`, one after another on a queue of their own. `NSAppleScript` may only be used on the main thread, so this uses OSAKit, whose AppleScript component reports that it is thread-safe.
 
+## Pictures of videos
+
+`VideoPicture` asks `i.ytimg.com` for one small picture for each new video. It sends the ID of the video, no cookies and no account, follows no redirect and can be turned off.
+
 ## Chrome's extension
+
+**Not offered in the app any more.** Setting it up took steps that ordinary users should not have to take. The code stays for a version in the Chrome Web Store, and runs only on a Mac where it was set up before.
 
 - `ChromeExtension` holds the extension, written for this app. It runs on `www.youtube.com` and `music.youtube.com`, never in incognito windows, and asks for no other page and no network.
 - Chrome's native messaging starts the app's own executable with the address of the extension as its argument. `ChromeLink.helpIfAsked` sees that before AppKit starts, and `LocalServer.relay` then only passes bytes between Chrome and a socket file in the app's container. The helper ends with Chrome, with the last YouTube page or with the app.

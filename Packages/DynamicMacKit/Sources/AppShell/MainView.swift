@@ -161,15 +161,15 @@ private struct PageRouter: View {
         case .dashboard: DashboardView(container: container)
         case .calendar:
             droplet(container.integrations.calendar) {
-                CalendarBoard(droplet: $0) { container.navigation.showsOptions = true }
+                CalendarBoard(droplet: $0)
             }
         case .mail:
             droplet(container.integrations.mail) {
-                MailBoard(droplet: $0) { container.navigation.showsOptions = true }
+                MailBoard(droplet: $0)
             }
         case .music:
             droplet(container.integrations.music) {
-                MediaBoard(droplet: $0) { container.navigation.showsOptions = true }
+                MediaBoard(droplet: $0)
             }
         case .clipboard: storage { HistoryView(model: $0.history) }
         case .tray: storage { TrayBoard(service: $0.tray) }

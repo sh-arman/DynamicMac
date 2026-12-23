@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// A share of something as a ring, with a symbol in the middle.
+/// A share of something as a ring, with a symbol in the middle. It does not move from value to value: with new values
+/// every few seconds, that made macOS draw the whole window again without pause.
 public struct Ring: View {
     private let value: Double
     private let symbol: String
     private let color: Color
-    @Environment(\.look) private var look
 
     public init(_ value: Double, symbol: String, color: Color) {
         self.value = min(max(value, 0), 1)
@@ -21,7 +21,6 @@ public struct Ring: View {
                 Circle().inset(by: side * 0.065).stroke(color.opacity(0.25), style: line)
                 Circle().inset(by: side * 0.065).trim(from: 0, to: value).stroke(color, style: line)
                     .rotationEffect(.degrees(-90))
-                    .animation(look.motion == .full ? .smooth(duration: 0.6) : nil, value: value)
                 Image(systemName: symbol).font(.system(size: side * 0.34, weight: .medium)).foregroundStyle(color)
             }
         }

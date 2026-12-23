@@ -1,49 +1,32 @@
 import DesignSystem
 import SwiftUI
 
-/// The page for music and video: what plays now, and which players and browsers are connected.
+/// The page for music and video: what plays now, and the players it can come from.
 public struct MediaBoard: View {
     private let droplet: MusicDroplet
-    private let showOptions: () -> Void
-    @State private var showsSetup = false
 
-    public init(droplet: MusicDroplet, showOptions: @escaping () -> Void) {
-        self.droplet = droplet
-        self.showOptions = showOptions
-    }
+    public init(droplet: MusicDroplet) { self.droplet = droplet }
 
     public var body: some View {
-        HStack(alignment: .top, spacing: Spacing.medium) {
-            droplet.makeView()
-                .frame(maxHeight: droplet.track == nil ? 180 : 440)
+        ScrollView {
+            VStack(spacing: Spacing.medium) {
+                droplet.makeView()
+                    .frame(height: 150)
+                    .padding(Spacing.large)
+                    .cardSurface(radius: Radius.widget)
+                VStack(spacing: Spacing.medium) {
+                    ForEach(MediaSource.allCases.filter { Automation.isInstalled($0.bundleID) }) {
+                        MediaRow(droplet: droplet, source: $0)
+                    }
+                }
                 .padding(Spacing.large)
                 .cardSurface(radius: Radius.widget)
-                .frame(width: 320)
-            ScrollView {
-                VStack(spacing: Spacing.medium) {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: Spacing.medium)], spacing: 12) {
-                        ForEach(MediaSource.allCases) { source in
-                            MediaCard(droplet: droplet, source: source, showsSetup: $showsSetup)
-                                .frame(height: 138)
-                        }
-                    }
-                    if showsSetup || droplet.asksForSetup {
-                        Form { ChromeSetup(droplet: droplet) }
-                            .formStyle(.grouped).scrollContentBackground(.hidden).frame(height: 420)
-                            .cardSurface(radius: Radius.widget)
-                    }
-                    Text(
-                        "macOS gives apps no general way to see what other apps play. DynamicMac asks each player here by itself, and shows only what it answered."
-                    )
-                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                    Button("More Options", action: showOptions).quietButton()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
             }
-            .scrollIndicators(.never)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
         }
+        .scrollIndicators(.never)
         .whileVisible { await droplet.watch(isWatched: true) }
-        .onDisappear { droplet.asksForSetup = false }
     }
 }
 
@@ -82,8 +65,8 @@ nonisolated enum MediaState: Equatable {
         case .undecided: .off("Not connected")
         case .denied: .problem("Not allowed")
         case .connected: .connected
-        case .waiting: .off("Waiting for a page")
-        case .titlesOnly: .problem("Title only")
+        case .waiting: .off("No video open")
+        case .titlesOnly: .problem("No controls")
         }
     }
 }
@@ -99,46 +82,33 @@ extension MusicDroplet {
     }
 }
 
-private struct MediaCard: View {
+private struct MediaRow: View {
     let droplet: MusicDroplet
     let source: MediaSource
-    @Binding var showsSetup: Bool
 
     var body: some View {
         let state = droplet.state(of: source)
-        ConnectionCard(name: name, state: state.connection, detail: detail(state)) {
-            switch state {
-            case .off: Button("Turn On") { droplet.settings.sources.insert(source) }
-            case .closed: Button("Open") { Automation.launch(source.bundleID) }
-            case .undecided: Button("Connect") { Task { await droplet.connect([source]) } }
-            case .denied: Button("Allow…", action: Automation.openPrivacySettings)
-            case .titlesOnly:
-                Button("Set Up Controls") {
-                    if source == .chrome { showsSetup = true } else { droplet.showSetting(of: source) }
+        HStack(spacing: Spacing.medium) {
+            AppIcon(bundleID: source.bundleID).frame(width: 26, height: 26).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(source.isBrowser ? "YouTube in \(source.name)" : source.name)
+                if let track = droplet.tracks[source]?.first {
+                    Text(track.title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
-            case .waiting where source == .chrome && droplet.settings.extensionVersion == nil:
-                Button("Set Up Controls") { showsSetup = true }
-            case .connected, .waiting, .unavailable, .missing: EmptyView()
             }
-        }
-    }
-
-    private var name: String { source.isBrowser ? "YouTube in \(source.name)" : source.name }
-
-    private func detail(_ state: MediaState) -> String {
-        if let track = droplet.tracks[source]?.first {
-            return "\(track.isPlaying ? "Playing" : track.isControllable ? "Paused" : "Open"): \(track.title)"
-        }
-        return switch state {
-        case .unavailable: "This version cannot control other apps."
-        case .missing: "It is not on this Mac."
-        case .off: "It is not asked for anything."
-        case .closed: "It is asked once it is open."
-        case .undecided: "macOS asks you once whether DynamicMac may talk to it."
-        case .denied: "Turn on \(source.name) for DynamicMac in System Settings, under Automation."
-        case .connected: source.isBrowser ? "Title, picture, pause, skip and seek." : "Nothing is playing."
-        case .waiting: "Open a video on YouTube or a song on YouTube Music."
-        case .titlesOnly: "The controls are not set up yet."
+            Spacer(minLength: Spacing.small)
+            Label(state.connection.title, systemImage: state.connection.symbol)
+                .font(.callout).foregroundStyle(state.connection.color).fixedSize()
+            Group {
+                switch state {
+                case .off: Button("Turn On") { droplet.settings.sources.insert(source) }
+                case .closed: Button("Open") { Automation.launch(source.bundleID) }
+                case .undecided: Button("Connect") { Task { await droplet.connect([source]) } }
+                case .denied, .titlesOnly: Button("Fix…", action: droplet.allowControls)
+                case .connected, .waiting, .unavailable, .missing: EmptyView()
+                }
+            }
+            .quietButton()
         }
     }
 }

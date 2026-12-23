@@ -522,8 +522,22 @@ struct AppShellTests {
         let list = AnyView(CleanView(cleaner: cleaner).padding().background(.black).colorScheme(.dark))
         try await draw("Cleaner list", CGSize(width: 680, height: 480), list, container)
         let music = container.integrations.music
-        let setup = AnyView(Form { ChromeSetup(droplet: music) }.formStyle(.grouped))
-        try await draw("Chrome setup", CGSize(width: 640, height: 480), setup, container)
+        let picture = NSImage(size: NSSize(width: 320, height: 180), flipped: false) { rect in
+            NSColor.systemTeal.setFill()
+            rect.fill()
+            return true
+        }
+        var track = MediaSource.Track(
+            title: "A sample video with a title that is too long for the card", artist: "Sample channel",
+            duration: 1729, position: 1665, isPlaying: true, volume: 0.6)
+        for (name, isControllable) in [("Player", true), ("Player without controls", false)] {
+            track.isControllable = isControllable
+            let player = Player(
+                track: track, source: .chrome, artwork: picture, checkedAt: .now, send: { _ in }, show: {},
+                allowControls: {})
+            let card = AnyView(player.padding().background(.black).colorScheme(.dark))
+            try await draw(name, CGSize(width: 300, height: 190), card, container)
+        }
         for browser in [MediaSource.chrome, .safari] {
             let guide = ControlsGuide(browser: browser, droplet: music).padding().frame(width: 420, height: 90)
             let note = AnyView(guide.background(.black).colorScheme(.dark))
@@ -949,6 +963,26 @@ struct AppShellTests {
         #expect(playing([tab("Old", inFront: true), page], []) == ["Page"])
     }
 
+    @Test func onlyRealVideosLeadToAPicture() async throws {
+        func id(_ page: String) -> String? { VideoPicture.id(in: page) }
+        #expect(id("https://www.youtube.com/watch?list=a&v=abcDEF_12-3&t=4s") == "abcDEF_12-3")
+        #expect(id("https://www.youtube.com/shorts/abcDEF_12-3") == "abcDEF_12-3")
+        #expect(id("https://music.youtube.com/") == nil && id("") == nil)
+        #expect(
+            id("https://www.youtube.com/watch?v=../../secret") == nil && id("https://www.youtube.com/watch?v=a") == nil)
+        #expect(VideoPicture.address(of: "abcDEF_12-3")?.host() == "i.ytimg.com")
+    }
+
+    @Test func optionsCloseOnTheWayToAnotherPage() {
+        let navigation = Navigation()
+        navigation.route = .place(.mail)
+        navigation.showsOptions = true
+        navigation.route = .place(.mail)
+        #expect(navigation.showsOptions)
+        navigation.route = .place(.calendar)
+        #expect(!navigation.showsOptions)
+    }
+
     // MARK: Chrome's extension
 
     private func message(_ client: Int, _ text: String) -> LocalServer.Event {
@@ -1053,17 +1087,6 @@ struct AppShellTests {
         let version = try #require(ChromeLink.bundledVersion)
         link.receive(message(1, #"{"type":"hello","version":"\#(version)"}"#))
         #expect(link.version == version)
-        func status(_ isConnected: Bool, _ isAllowed: Bool, _ hasAnswered: Bool, _ isPageOpen: Bool)
-            -> ChromeSetup.Status
-        {
-            ChromeSetup.Status(
-                isConnected: isConnected, isAllowed: isAllowed, hasAnswered: hasAnswered, isPageOpen: isPageOpen)
-        }
-        #expect(status(false, false, false, true) == .notStarted)
-        #expect(status(false, true, false, true) == .notLoaded)
-        #expect(status(false, true, true, true) == .silent)
-        #expect(status(false, true, true, false) == .waiting)
-        #expect(status(true, false, false, true) == .connected)
     }
 
     @Test func resettingKeepsTheExtensionSetUp() {

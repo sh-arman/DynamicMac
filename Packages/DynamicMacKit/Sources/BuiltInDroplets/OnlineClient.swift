@@ -207,12 +207,16 @@ nonisolated struct OnlineClient: Sendable {
     }
 
     /// Keeps no cookies and no cache, and follows no redirect, which could carry a key to another server.
-    static let online: Load = {
+    static func makeSession(timeout: TimeInterval) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 20
+        configuration.timeoutIntervalForRequest = timeout
         configuration.httpCookieStorage = nil
         configuration.urlCache = nil
-        let session = URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
+        return URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
+    }
+
+    static let online: Load = {
+        let session = makeSession(timeout: 20)
         return { request in
             guard request.url?.scheme == "https", hosts.contains(request.url?.host() ?? "") else {
                 throw OnlineError.unreadable

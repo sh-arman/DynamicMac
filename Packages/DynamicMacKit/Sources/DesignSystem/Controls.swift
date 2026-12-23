@@ -243,6 +243,25 @@ public struct LevelSlider: View {
     }
 }
 
+/// A search field that stays one line high.
+public struct SearchField: View {
+    private let title: String
+    @Binding private var text: String
+
+    public init(_ title: String, text: Binding<String>) {
+        self.title = title
+        _text = text
+    }
+
+    public var body: some View {
+        TextField(title, text: $text)
+            .textFieldStyle(.roundedBorder)
+            .lineLimit(1)
+            .frame(minWidth: 90, maxWidth: 220)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// Puts its views side by side and starts a new line when one is full, so none is cut off.
 public nonisolated struct FlowRow: Layout {
     public init() {}

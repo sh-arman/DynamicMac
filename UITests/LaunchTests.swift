@@ -125,7 +125,7 @@ final class LaunchTests: XCTestCase {
             "Calculator",
             "Screenshots", "Downloads",
             "Timer and Battery", "System Monitor", "Cleaner", "Calendar", "Mail", "Performance",
-            "Music", "YouTube", "Privacy",
+            "Music and Video", "Permissions", "Privacy",
             "Storage",
             "About", "Layout",
         ] {
@@ -376,11 +376,11 @@ final class LaunchTests: XCTestCase {
             switch page {
             case "Island", "Layout": "Dynamic Island"
             case "Mail", "Calendar": "\(page) Accounts"
-            case "Music", "YouTube": "Media Integrations"
             case "System Monitor": "System Monitoring"
             case "Privacy", "Storage": "Privacy and Security"
             case "Shortcuts": "Keyboard Shortcuts"
-            case "General", "Appearance", "Notifications", "Performance", "About": page
+            case "General", "Appearance", "Notifications", "Performance", "About", "Music and Video", "Permissions":
+                page
             default: "Modules"
             }
         let row = window.buttons["category.\(category)"]

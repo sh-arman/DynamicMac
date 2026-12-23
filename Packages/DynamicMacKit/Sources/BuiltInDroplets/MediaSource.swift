@@ -58,6 +58,8 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         /// The page, when Chrome's extension tells about it.
         var page: ChromeLink.Page?
         var site: MediaSite?
+        /// The ID YouTube gave the video, which leads to its picture.
+        var video: String?
         /// `false` when the browser shows only the title of the page.
         var isControllable = true
         /// Whether this tab is the one its window shows, and the window is not minimized.
@@ -82,7 +84,11 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
     /// - Parameter isPaused: The video was just paused, although the browser still has its sound open.
     func tracks(on sites: [MediaSite], last: [Track], isWatched: Bool, isPaused: Bool = false) async -> [Track] {
         guard isBrowser else { return await playerTrack().map { [$0] } ?? [] }
-        let hasSound = isPaused ? false : SoundOutput.isActive(in: soundProcesses)
+        // A video without sound still keeps the display awake.
+        let hasSound =
+            isPaused
+            ? false
+            : self == .chrome && VideoLock.isHeld(by: bundleID) ? true : SoundOutput.isActive(in: soundProcesses)
         if hasSound == false, !isWatched { return [] }
         return Self.sorted(await browserTracks(on: sites), last: last, hasSound: hasSound ?? false)
     }
@@ -162,7 +168,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
     }
 
     /// Covers can have thousands of pixels, and at full size one of them takes more memory than the whole island.
-    private static func smallImage(_ data: Data) -> NSImage? {
+    static func smallImage(_ data: Data) -> NSImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 600,
         ]
@@ -218,7 +224,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
                                     set pageReply to \(scriptCall(Self.readScript, window: "w", tab: "t"))
                                 end try
                                 set end of foundTabs to {w, t, \(title) of tab t of window w, pageReply, ¬
-                                    tabAddress starts with "https://music.youtube.com/", t is frontTab}
+                                    tabAddress starts with "https://music.youtube.com/", t is frontTab, tabAddress}
                             end if
                         end repeat
                     end if
@@ -231,11 +237,12 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
 
     private static func browserTrack(_ row: ScriptValue) -> Track? {
         let values = row.items
-        guard values.count == 6 else { return nil }
+        guard values.count == 7 else { return nil }
         let tab = Tab(window: values[0].intValue, index: values[1].intValue)
         var track = pageTrack(reply: values[3].stringValue ?? "", pageTitle: values[2].stringValue ?? "", tab: tab)
         track?.site = values[4].booleanValue ? .youTubeMusic : .youTube
         track?.isInFront = values[5].booleanValue
+        track?.video = VideoPicture.id(in: values[6].stringValue ?? "")
         return track
     }
 
@@ -321,5 +328,32 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
                     + "? 'ytmusic-player-bar .previous-button' : '.ytp-prev-button'); "
                     + "if (b && b.offsetParent) b.click(); else v.currentTime = 0; return '';")
         }
+    }
+}
+
+/// The picture YouTube shows for a video. Asking for it tells YouTube which video it is, so the user can turn it off.
+nonisolated enum VideoPicture {
+    typealias Load = @Sendable (String) async -> Data?
+
+    /// Only what looks like an ID, because it becomes part of an address.
+    static func id(in page: String) -> String? {
+        guard let page = URLComponents(string: page) else { return nil }
+        let parts = page.path.split(separator: "/")
+        let id =
+            if ["shorts", "live"].contains(parts.first) { parts.dropFirst().first.map(String.init) } else {
+                page.queryItems?.first { $0.name == "v" }?.value
+            }
+        return id.flatMap { $0.wholeMatch(of: #/[A-Za-z0-9_-]{11}/#) == nil ? nil : $0 }
+    }
+
+    static func address(of id: String) -> URL? { URL(string: "https://i.ytimg.com/vi/\(id)/mqdefault.jpg") }
+
+    private static let session = OnlineClient.makeSession(timeout: 10)
+
+    static let online: Load = { id in
+        guard let address = address(of: id), let (data, response) = try? await session.data(from: address),
+            (response as? HTTPURLResponse)?.statusCode == 200, data.count < 1_000_000
+        else { return nil }
+        return data
     }
 }

@@ -11,7 +11,10 @@ final class Navigation {
     }
 
     var route = Route.place(.dashboard) {
-        didSet { if case .settings(let page) = route { settingsPage = page } }
+        didSet {
+            if route != oldValue { showsOptions = false }
+            if case .settings(let page) = route { settingsPage = page }
+        }
     }
     /// Settings open where they were left.
     private(set) var settingsPage = SettingsView.Page.general

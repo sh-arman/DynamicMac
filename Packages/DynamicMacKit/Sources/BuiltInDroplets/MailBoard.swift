@@ -1,48 +1,48 @@
-import AppKit
 import DesignSystem
 import SwiftUI
 
 /// The mail page: what is connected, and the newest messages of all accounts.
 public struct MailBoard: View {
     private let droplet: MailDroplet
-    private let showOptions: () -> Void
     @State private var source = MailDroplet.everything
     @State private var isUnread = false
     @State private var isImportant = false
     @State private var search = ""
 
-    public init(droplet: MailDroplet, showOptions: @escaping () -> Void) {
-        self.droplet = droplet
-        self.showOptions = showOptions
-    }
+    public init(droplet: MailDroplet) { self.droplet = droplet }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.medium) {
-            HStack(spacing: Spacing.medium) {
-                ForEach(OnlineProvider.allCases) { provider in
-                    OnlineCard(
-                        online: droplet.online, provider: provider, part: "Mail",
-                        isUsed: { droplet.connected.contains($0) },
-                        status: { (droplet.inboxes[$0.id]?.checkedAt, droplet.inboxes[$0.id]?.problem) },
-                        showOptions: showOptions)
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            if isEmpty {
+                VStack(spacing: Spacing.medium) {
+                    EmptyMessage("Connect your mail", detail: "See the newest messages here.", symbol: "envelope")
+                        .fixedSize(horizontal: false, vertical: true)
+                    ConnectMenu(droplet: droplet).controlSize(.large)
                 }
-                MailAppCard(droplet: droplet, showOptions: showOptions)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            if let problem = droplet.online.problem {
-                Label(problem, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(.orange)
-            }
-            VStack(spacing: Spacing.small) {
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
                 filters
                 list
             }
-            .padding(Spacing.card)
-            .cardSurface(radius: Radius.widget)
+            if let problem {
+                Label(problem, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(.orange)
+            }
         }
+        .padding(Spacing.card)
+        .cardSurface(radius: Radius.widget)
         .whileVisible { await droplet.watch(isReader: true) }
         .onChange(of: droplet.sources.map(\.id)) { _, ids in
             if !ids.contains(source) { source = MailDroplet.everything }
         }
+    }
+
+    private var isEmpty: Bool { droplet.online.connected.isEmpty && !droplet.usesMailApp }
+
+    private var problem: String? {
+        droplet.online.problem
+            ?? droplet.connected.lazy.compactMap { account in
+                droplet.inboxes[account.id]?.problem?.text(account.provider.name)
+            }.first
     }
 
     private var filters: some View {
@@ -57,25 +57,20 @@ public struct MailBoard: View {
             Chip("Unread", symbol: "envelope.badge.fill", isSelected: isUnread) { isUnread.toggle() }
             Chip("Important", symbol: "exclamationmark.circle", isSelected: isImportant) { isImportant.toggle() }
             Spacer(minLength: 0)
-            TextField("Search the newest messages", text: $search)
-                .textFieldStyle(.roundedBorder).frame(minWidth: 120, maxWidth: 240)
+            SearchField("Search", text: $search)
             IconButton("Check Now", symbol: "arrow.clockwise") { Task { await droplet.refresh() } }
+            ConnectMenu(droplet: droplet)
         }
     }
 
     @ViewBuilder private var list: some View {
         let latest = droplet.latest(in: source)
         let found = MailDroplet.filtered(latest, isUnread: isUnread, isImportant: isImportant, search: search)
-        if droplet.sources.isEmpty {
-            EmptyMessage(
-                "No mail connected", detail: "Connect an account above to see its newest messages here.",
-                symbol: "envelope")
-        } else if found.isEmpty {
+        if found.isEmpty {
             EmptyMessage(
                 latest.isEmpty ? "No messages yet" : "Nothing matches",
                 detail: latest.isEmpty
-                    ? "The newest messages appear here once an account above is connected and was checked."
-                    : "Only the newest messages of each inbox are searched.", symbol: "envelope.open")
+                    ? "New mail shows up here." : "Only the newest messages are searched.", symbol: "envelope.open")
         } else {
             ScrollView {
                 LazyVStack(spacing: Spacing.hair) {
@@ -131,53 +126,5 @@ private struct MailRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityValue(message.isUnread ? "Unread" : "Read")
         .accessibilityHint("Opens the message where it is")
-    }
-}
-
-/// The Mail app, with what macOS allows today.
-private struct MailAppCard: View {
-    let droplet: MailDroplet
-    let showOptions: () -> Void
-
-    var body: some View {
-        ConnectionCard(name: "Apple Mail", state: state, detail: detail) {
-            if MailDroplet.isAvailable {
-                if !droplet.settings.usesMailApp {
-                    Button("Turn On") {
-                        droplet.settings.usesMailApp = true
-                        Task { await droplet.refresh() }
-                    }
-                } else {
-                    switch droplet.access {
-                    case .granted: Button("Manage", action: showOptions)
-                    case .denied: Button("Allow…") { Automation.openPrivacySettings() }
-                    case .undecided: Button("Connect") { Task { await droplet.connect() } }
-                    case .notRunning, nil: Button("Open Mail") { Automation.launch(MailDroplet.bundleID) }
-                    }
-                }
-            }
-        }
-    }
-
-    private var state: ConnectionState {
-        guard MailDroplet.isAvailable else { return .off("Not in this version") }
-        guard droplet.settings.usesMailApp else { return .off("Turned off") }
-        switch droplet.access {
-        case .granted: return droplet.didFail ? .problem("Did not answer") : .connected
-        case .denied: return .problem("Not allowed")
-        case .undecided: return .off("Not connected")
-        case .notRunning, nil: return .off("Mail is closed")
-        }
-    }
-
-    private var detail: String {
-        guard MailDroplet.isAvailable, droplet.settings.usesMailApp else { return "The Mail app on this Mac." }
-        return switch droplet.access {
-        case .granted where droplet.accounts.count == 1: "1 account in the Mail app"
-        case .granted: "\(droplet.accounts.count) accounts in the Mail app"
-        case .denied: "Turn on Mail for DynamicMac in System Settings, under Automation."
-        case .undecided: "Every account in the Mail app. macOS asks you once."
-        case .notRunning, nil: "It can only be read while it is open."
-        }
     }
 }

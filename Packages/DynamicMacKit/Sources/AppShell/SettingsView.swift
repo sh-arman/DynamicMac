@@ -21,11 +21,11 @@ struct SettingsView: View {
         case cleaner = "Cleaner"
         case mail = "Mail"
         case calendar = "Calendar"
-        case music = "Music"
-        case youTube = "YouTube"
+        case music = "Music and Video"
         case system = "System Monitor"
         case notices = "Notifications"
         case performance = "Performance"
+        case permissions = "Permissions"
         case privacy = "Privacy"
         case storage = "Storage"
         case shortcuts = "Shortcuts"
@@ -56,8 +56,8 @@ struct SettingsView: View {
             case .calendar: "calendar"
             case .mail: "envelope.fill"
             case .music: "music.note"
-            case .youTube: "play.rectangle.fill"
             case .performance: "leaf.fill"
+            case .permissions: "checkmark.shield.fill"
             case .privacy: "hand.raised.fill"
             case .storage: "internaldrive.fill"
             case .about: "info"
@@ -72,9 +72,9 @@ struct SettingsView: View {
             case .island: .black
             case .layout, .tools, .calculator: .orange
             case .notes: .yellow
-            case .clipboard, .fileTray, .mail, .downloads: .blue
+            case .clipboard, .fileTray, .mail, .downloads, .permissions: .blue
             case .capture: .purple
-            case .calendar, .youTube, .notices: .red
+            case .calendar, .notices: .red
             case .privacy, .system: .teal
             case .cleaner, .performance: .green
             }
@@ -89,10 +89,11 @@ struct SettingsView: View {
         case modules = "Modules"
         case mail = "Mail Accounts"
         case calendar = "Calendar Accounts"
-        case media = "Media Integrations"
+        case media = "Music and Video"
         case system = "System Monitoring"
         case notices = "Notifications"
         case performance = "Performance"
+        case permissions = "Permissions"
         case privacy = "Privacy and Security"
         case shortcuts = "Keyboard Shortcuts"
         case about = "About"
@@ -107,10 +108,11 @@ struct SettingsView: View {
             case .modules: [.clipboard, .fileTray, .notes, .calculator, .capture, .downloads, .tools, .cleaner]
             case .mail: [.mail]
             case .calendar: [.calendar]
-            case .media: [.music, .youTube]
+            case .media: [.music]
             case .system: [.system]
             case .notices: [.notices]
             case .performance: [.performance]
+            case .permissions: [.permissions]
             case .privacy: [.privacy, .storage]
             case .shortcuts: [.shortcuts]
             case .about: [.about]
@@ -192,6 +194,7 @@ struct SettingsForm: View {
         case .appearance: AppearancePage(appearance: container.appearance, island: container.island)
         case .shortcuts: ShortcutsPage(model: container.shortcuts)
         case .performance: PerformancePage(container: container)
+        case .permissions: PermissionsPage(container: container)
         case .notices: NoticesPage(container: container)
         case .island: IslandPage(island: container.island)
         case .layout: LayoutPage(container: container)
@@ -233,7 +236,7 @@ struct SettingsForm: View {
         case .cleaner:
             CleanOptions(
                 cleaner: container.tools.cleaner,
-                showsFolders: !isBeside || container.tools.cleaner.phase != .start)
+                showsFolders: !isBeside || !container.tools.cleaner.isAtStart)
         case .capture:
             if let storage = container.storage {
                 CapturePage(settings: storage.captureSettings, screenshots: storage.screenshots)
@@ -262,7 +265,6 @@ struct SettingsForm: View {
                 MusicOptions(droplet: music)
                 notification(.song)
             }
-        case .youTube: integration(music.info) { YouTubeOptions(droplet: music) }
         case .privacy:
             if let storage = container.storage {
                 PrivacyPage(container: container, storage: storage)

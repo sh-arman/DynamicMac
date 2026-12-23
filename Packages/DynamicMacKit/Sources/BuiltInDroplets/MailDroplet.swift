@@ -270,6 +270,24 @@ public final class MailDroplet: Droplet {
 
     public func makeView() -> AnyView { AnyView(MailWidget(info: info, droplet: self)) }
 
+    /// The Mail app is in use and has answered. It answers only while it is open.
+    var usesMailApp: Bool { settings.usesMailApp && (access == .granted || inboxes[Self.mailApp] != nil) }
+
+    /// Opens Mail if needed, asks macOS once, and leads to System Settings after a no.
+    func connectMailApp() {
+        settings.usesMailApp = true
+        Task {
+            if !Automation.isRunning(Self.bundleID) {
+                Automation.launch(Self.bundleID)
+                for _ in 0..<50 where !Automation.isRunning(Self.bundleID) {
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+            }
+            await connect()
+            if access == .denied { Automation.openPrivacySettings() }
+        }
+    }
+
     func connect() async {
         access = await Automation.access(to: Self.bundleID, asking: true)
         await refresh()

@@ -96,7 +96,7 @@ public final class AppContainer {
             mail: MailDroplet(defaults: defaults, online: online) { link.island?.show($0) },
             music: MusicDroplet(
                 defaults: defaults, chromeSocket: chromeSocket, closeIsland: { link.island?.close() },
-                openSettings: { link.openMain(.music) }
+                openPermissions: { link.openPermissions() }
             ) { link.island?.show($0) })
         self.integrations = integrations
         let tools = Tools(
@@ -188,6 +188,7 @@ public final class AppContainer {
         link.island = island
         if !registry.isArranged { island.arrange() }
         link.openSettings = { [weak self] in self?.openSettings() }
+        link.openPermissions = { [weak self] in self?.openSettings(.permissions) }
         link.openMain = { [weak self] in self?.openMain($0) }
         link.captureScreenText = { [weak self] in self?.run(.screenText) }
         connectNotices()
@@ -197,6 +198,7 @@ public final class AppContainer {
     private final class Link {
         weak var island: IslandManager?
         var openSettings: () -> Void = {}
+        var openPermissions: () -> Void = {}
         var openMain: (MainView.Place) -> Void = { _ in }
         var captureScreenText: () -> Void = {}
 

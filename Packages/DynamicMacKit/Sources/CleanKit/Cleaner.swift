@@ -64,6 +64,8 @@ public final class Cleaner {
 
     public let settings: CleanSettings
     private(set) var phase = Phase.start
+    /// Nothing has been looked for yet, so the page itself still lists the folders.
+    public var isAtStart: Bool { phase == .start }
     private(set) var items: [CleanItem] = []
     /// The kinds whose folder could not be read.
     private(set) var unreadable: Set<CleanKind> = []

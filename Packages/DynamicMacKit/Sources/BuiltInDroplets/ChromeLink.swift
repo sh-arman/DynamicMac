@@ -176,21 +176,8 @@ public final class ChromeLink {
     }
 }
 
-/// Tells Chrome where its helper is. Chrome reads that from a file in its own folder, which this app may only write
-/// after the user has pressed Save for exactly that file.
+/// What Chrome reads to find this app. The app does not offer to save it any more.
 enum ChromeHelper {
-    nonisolated enum Problem: LocalizedError {
-        case otherPlace, notInstalled
-
-        var errorDescription: String? {
-            switch self {
-            case .otherPlace:
-                "Chrome only looks in the suggested folder. Please leave the name and the folder as they are."
-            case .notInstalled: "Move DynamicMac to the Applications folder and open it from there first."
-            }
-        }
-    }
-
     private struct Manifest: Encodable {
         let name = ChromeLink.host
         let description = "Lets DynamicMac show and control what YouTube plays."
@@ -210,44 +197,5 @@ enum ChromeHelper {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(Manifest(path: path))
-    }
-
-    /// Returns the path that Chrome knows now, or `nil` when the user pressed Cancel.
-    static func allow() throws -> String? {
-        // macOS runs an app that was never moved from a place that changes each time.
-        guard !path.contains("/AppTranslocation/") else { throw Problem.notInstalled }
-        let chrome = URL.realHome
-            .appending(path: "Library/Application Support/Google/Chrome", directoryHint: .isDirectory)
-        let folder = chrome.appending(path: "NativeMessagingHosts", directoryHint: .isDirectory)
-        let file = folder.appending(path: "\(ChromeLink.host).json", directoryHint: .notDirectory)
-        // Until some app needs it, Chrome has no such folder. Then the folder is what gets saved.
-        let isThere = FileManager.default.fileExists(atPath: folder.path(percentEncoded: false))
-        let target = isThere ? file : folder
-        let panel = NSSavePanel()
-        panel.directoryURL = isThere ? folder : chrome
-        panel.nameFieldStringValue = target.lastPathComponent
-        panel.canCreateDirectories = false
-        panel.message = "Press Save. This small file lets Chrome start DynamicMac's helper."
-        guard panel.runModal() == .OK, let url = panel.url else { return nil }
-        guard url.standardizedFileURL.pathComponents == target.standardizedFileURL.pathComponents else {
-            throw Problem.otherPlace
-        }
-        if !isThere { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false) }
-        try manifest(path: path).write(to: isThere ? url : url.appending(path: file.lastPathComponent))
-        return path
-    }
-
-    /// Chrome has no link to this page that other apps could open, so it is asked for a new tab.
-    static func openExtensions() async {
-        let chrome = MediaSource.chrome.bundleID
-        Automation.launch(chrome)
-        for _ in 0..<20 where !Automation.isRunning(chrome) { try? await Task.sleep(for: .milliseconds(200)) }
-        guard await Automation.access(to: chrome, asking: true) == .granted else { return }
-        _ = await Automation.run(
-            """
-            if (count windows) is 0 then make new window
-            tell window 1 to make new tab with properties {URL:"chrome://extensions/"}
-            activate
-            """, in: chrome)
     }
 }
