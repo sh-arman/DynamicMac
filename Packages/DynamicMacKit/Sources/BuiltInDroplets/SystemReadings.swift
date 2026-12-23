@@ -1,9 +1,10 @@
+import AppKit
 import Darwin
 import Foundation
 import IOKit
 
 /// One look at the Mac, from public calls that also work in the sandbox. There is no public call for the graphics
-/// processor, for temperatures in degrees or, in the sandbox, for what other processes use.
+/// processor or for temperatures in degrees, and the sandbox hides every process that is not an app.
 nonisolated enum SystemReadings {
     /// Every call of `mach_host_self` takes another reference to the port, so there is only one.
     private static let host = mach_host_self()
@@ -85,8 +86,31 @@ nonisolated enum SystemReadings {
         var outgoing: Double
     }
 
+    /// Bytes through each network interface. The fields have 64 bits, but macOS fills only 32 of them and then starts
+    /// over, every 4 GB.
+    struct Interfaces: Equatable {
+        struct Counter: Equatable {
+            var incoming: UInt32
+            var outgoing: UInt32
+        }
+
+        var counters: [UInt16: Counter] = [:]
+
+        /// Bytes per second. After a long pause a counter may have started over more than once.
+        func rate(since old: Interfaces, seconds: Double) -> Rate? {
+            guard seconds > 0, seconds < 60 else { return nil }
+            var (incoming, outgoing) = (0.0, 0.0)
+            for (id, counter) in counters {
+                guard let before = old.counters[id] else { continue }
+                incoming += Double(counter.incoming &- before.incoming)
+                outgoing += Double(counter.outgoing &- before.outgoing)
+            }
+            return Rate(incoming: incoming / seconds, outgoing: outgoing / seconds)
+        }
+    }
+
     /// Wi-Fi and Ethernet. A VPN sends its data through one of them, so counting it too would count it twice.
-    static func network() -> Traffic? {
+    static func network() -> Interfaces? {
         var query: [Int32] = [CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0]
         var size = 0
         guard sysctl(&query, 6, nil, &size, nil, 0) == 0, size > 0 else { return nil }
@@ -94,7 +118,7 @@ nonisolated enum SystemReadings {
         size += 4096
         var bytes = [UInt8](repeating: 0, count: size)
         guard sysctl(&query, 6, &bytes, &size, nil, 0) == 0 else { return nil }
-        var total = Traffic()
+        var result = Interfaces()
         bytes.withUnsafeBytes { buffer in
             var offset = 0
             while offset + MemoryLayout<if_msghdr>.size <= size {
@@ -103,14 +127,15 @@ nonisolated enum SystemReadings {
                 if Int32(header.ifm_type) == RTM_IFINFO2, offset + MemoryLayout<if_msghdr2>.size <= size {
                     let message = buffer.loadUnaligned(fromByteOffset: offset, as: if_msghdr2.self)
                     if name(of: UInt32(message.ifm_index)).hasPrefix("en") {
-                        total.incoming += message.ifm_data.ifi_ibytes
-                        total.outgoing += message.ifm_data.ifi_obytes
+                        result.counters[message.ifm_index] = Interfaces.Counter(
+                            incoming: UInt32(truncatingIfNeeded: message.ifm_data.ifi_ibytes),
+                            outgoing: UInt32(truncatingIfNeeded: message.ifm_data.ifi_obytes))
                     }
                 }
                 offset += Int(header.ifm_msglen)
             }
         }
-        return total
+        return result
     }
 
     private static func name(of interface: UInt32) -> String {
@@ -139,6 +164,34 @@ nonisolated enum SystemReadings {
             total = Traffic(incoming: (total?.incoming ?? 0) + read, outgoing: (total?.outgoing ?? 0) + written)
         }
         return total
+    }
+
+    // MARK: Apps
+
+    struct AppUse: Equatable, Identifiable {
+        let id: pid_t
+        let name: String
+        let bundleID: String?
+        /// 1 is one whole core, as in Activity Monitor.
+        var processor: Double
+        var memory: UInt64
+    }
+
+    /// The processor time each open app has used so far, in seconds, and its memory.
+    @MainActor static func apps() -> [pid_t: (app: NSRunningApplication, seconds: Double, memory: UInt64)] {
+        var base = mach_timebase_info_data_t()
+        guard mach_timebase_info(&base) == KERN_SUCCESS, base.denom > 0 else { return [:] }
+        let tick = Double(base.numer) / Double(base.denom) / 1_000_000_000
+        var result: [pid_t: (app: NSRunningApplication, seconds: Double, memory: UInt64)] = [:]
+        for app in NSWorkspace.shared.runningApplications {
+            var task = proc_taskinfo()
+            let size = Int32(MemoryLayout<proc_taskinfo>.size)
+            guard proc_pidinfo(app.processIdentifier, PROC_PIDTASKINFO, 0, &task, size) == size else { continue }
+            result[app.processIdentifier] = (
+                app, Double(task.pti_total_user &+ task.pti_total_system) * tick, task.pti_resident_size
+            )
+        }
+        return result
     }
 
     // MARK: Space

@@ -6,6 +6,7 @@ import SwiftUI
 public struct SystemDashboard: View {
     private let droplet: SystemDroplet
     @State private var battery: BatteryState?
+    @State private var apps: [SystemReadings.AppUse]?
 
     public init(droplet: SystemDroplet) { self.droplet = droplet }
 
@@ -21,6 +22,9 @@ public struct SystemDashboard: View {
                     disk
                 }
                 GridRow {
+                    busiest.gridCellColumns(2)
+                }
+                GridRow {
                     power
                     rest
                 }
@@ -28,10 +32,54 @@ public struct SystemDashboard: View {
             .padding(Spacing.large)
         }
         .scrollIndicators(.never)
+        // Read only while this window is open.
+        .task(id: droplet.interval) { await watchApps() }
         .task {
             while !Task.isCancelled {
                 battery = BatteryState.current()
                 try? await Task.sleep(for: .seconds(30))
+            }
+        }
+    }
+
+    private func watchApps() async {
+        var (last, date) = (SystemReadings.apps(), ContinuousClock.now)
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(max(droplet.interval, 2)))
+            guard !Task.isCancelled else { return }
+            let (new, now) = (SystemReadings.apps(), ContinuousClock.now)
+            let seconds = date.duration(to: now) / .seconds(1)
+            apps = new.compactMap { id, use in
+                last[id].map {
+                    SystemReadings.AppUse(
+                        id: id, name: use.app.localizedName ?? "Unknown", bundleID: use.app.bundleIdentifier,
+                        processor: max(use.seconds - $0.seconds, 0) / seconds, memory: use.memory)
+                }
+            }
+            .sorted { ($1.processor, $0.name) < ($0.processor, $1.name) }
+            (last, date) = (new, now)
+        }
+    }
+
+    private var busiest: some View {
+        Card("Busiest apps", symbol: "app.badge", color: .indigo) {
+            EmptyView()
+        } content: {
+            if let apps, !apps.isEmpty {
+                ForEach(apps.prefix(5)) { app in
+                    HStack(spacing: Spacing.small) {
+                        Group { if let id = app.bundleID { AppIcon(bundleID: id) } }.frame(width: 18, height: 18)
+                        Text(app.name).lineLimit(1)
+                        Spacer(minLength: Spacing.small)
+                        Text(Self.memory(app.memory)).foregroundStyle(.secondary).frame(width: 90, alignment: .trailing)
+                        Text(SystemDroplet.percent(app.processor)).frame(width: 56, alignment: .trailing)
+                    }
+                    .font(.detail).monospacedDigit()
+                }
+                Text("100% is one whole core. Helper processes, such as browser tabs, are not included.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text(apps == nil ? "Measuring…" : "Not available").font(.detail).foregroundStyle(.secondary)
             }
         }
     }
@@ -100,7 +148,7 @@ public struct SystemDashboard: View {
         } content: {
             Row("Heat level", Self.explanation(droplet.heat), color: droplet.heat == .nominal ? .green : .orange)
             Row("Graphics", nil)
-            Text("Apple offers apps no way to read graphics use, degrees or what other apps use.")
+            Text("Apple offers apps no way to read graphics use or temperatures in degrees.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }

@@ -179,6 +179,12 @@ struct AppShellTests {
         #expect(new.rate(since: old, seconds: 2) == SystemReadings.Rate(incoming: 2000, outgoing: 0))
         #expect(old.rate(since: new, seconds: 2) == nil)
         #expect(new.rate(since: old, seconds: 0) == nil)
+        // A network counter starts over at 4 GB.
+        let before = SystemReadings.Interfaces(counters: [1: .init(incoming: .max - 99, outgoing: 0)])
+        let after = SystemReadings.Interfaces(
+            counters: [1: .init(incoming: 100, outgoing: 50), 2: .init(incoming: 9999, outgoing: 0)])
+        #expect(after.rate(since: before, seconds: 2) == SystemReadings.Rate(incoming: 100, outgoing: 25))
+        #expect(after.rate(since: before, seconds: 90) == nil)
         #expect(SystemPreferences.Value.scaled([0, 50_000]) == [0, 0.5])
         #expect(SystemPreferences.Value.scaled([200_000, 100_000]) == [1, 0.5])
         #expect(SystemDroplet.speed(.nan) == "0 KB/s")

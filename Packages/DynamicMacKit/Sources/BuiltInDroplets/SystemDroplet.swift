@@ -90,7 +90,7 @@ public final class SystemDroplet: Droplet {
 
     private struct Counters {
         var ticks: SystemReadings.Ticks?
-        var network: SystemReadings.Traffic?
+        var network: SystemReadings.Interfaces?
         var disk: SystemReadings.Traffic?
         var date: ContinuousClock.Instant
     }
