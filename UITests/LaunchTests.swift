@@ -10,7 +10,7 @@ final class LaunchTests: XCTestCase {
         let statusItem = app.statusItems.firstMatch
         XCTAssertTrue(statusItem.waitForExistence(timeout: 10))
         statusItem.click()
-        app.menuItems["Settings…"].click()
+        statusItem.menuItems["Settings…"].click()
         let storage = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Storage is ready'"))
         XCTAssertTrue(storage.firstMatch.waitForExistence(timeout: 10))
 
@@ -19,7 +19,7 @@ final class LaunchTests: XCTestCase {
         add(screenshot)
 
         statusItem.click()
-        app.menuItems["Quit DynamicMac"].click()
+        statusItem.menuItems["Quit DynamicMac"].click()
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
     }
 }
