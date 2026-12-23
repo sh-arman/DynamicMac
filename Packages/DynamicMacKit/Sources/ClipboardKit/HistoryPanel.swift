@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import DesignSystem
 import SwiftUI
 
 /// Shows the searchable history over the current app, without taking that app's place.
@@ -11,14 +12,15 @@ public final class HistoryPanel {
     private let panel: KeyPanel
     private let model: HistoryModel
 
-    public init(service: ClipboardService) {
+    public init(service: ClipboardService, appearance: AppearanceSettings) {
         let panel = KeyPanel()
         self.panel = panel
         let model = HistoryModel(service: service) { [weak panel] in panel?.orderOut(nil) }
         self.model = model
         let host = NSHostingView(
             rootView: HistoryView(model: model).frame(width: Self.size.width, height: Self.size.height)
-                .padding(Self.margin))
+                .padding(Self.margin)
+                .styled(by: appearance))
         host.sizingOptions = []
         panel.contentView = host
         panel.onKeyDown = { [weak self] in self?.handle($0) ?? false }

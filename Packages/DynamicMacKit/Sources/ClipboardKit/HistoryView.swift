@@ -20,12 +20,10 @@ struct HistoryView: View {
                 ClipDetail(clip: model.selected, model: model).frame(maxWidth: .infinity)
             }
             // Keeps long text readable over any wallpaper. The search and footer stay clear glass.
-            .background(Color(nsColor: .windowBackgroundColor).opacity(0.68))
+            .background(Color(nsColor: .windowBackgroundColor).opacity(0.45))
             Divider().opacity(0.5)
             footer
         }
-        .background(Color(nsColor: .windowBackgroundColor).opacity(0.3))
-        .clipShape(.rect(cornerRadius: Radius.panel, style: .continuous))
         .floatingSurface(in: .rect(cornerRadius: Radius.panel, style: .continuous))
         .task(id: model.request) { await model.load() }
         .onChange(of: model.openCount, initial: true) { isSearching = true }

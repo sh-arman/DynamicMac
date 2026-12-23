@@ -44,17 +44,38 @@ final class LaunchTests: XCTestCase {
         app.buttons["Tray"].click()
         Thread.sleep(forTimeInterval: 1)
         capture("7 Island tray")
+        app.buttons["Edit Island"].click()
+        Thread.sleep(forTimeInterval: 1)
+        capture("7 Island editor")
+        app.buttons["Remove Battery"].click()
+        XCTAssertTrue(app.buttons["Add Battery"].waitForExistence(timeout: 3))
         app.buttons["Close"].firstMatch.click()
 
         choose("Settings…", in: app)
+        let settings = app.windows["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
         for page in [
-            "General", "Island", "Clipboard", "Privacy", "Screenshots", "Droplets", "Shortcuts", "About",
+            "General", "Appearance", "Island", "Integrations", "Clipboard", "Screenshots", "Shortcuts", "Privacy",
+            "About", "Layout",
         ] {
-            let row = app.outlines.staticTexts[page].firstMatch
+            let row = settings.buttons[page].firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 5), page)
             row.click()
             Thread.sleep(forTimeInterval: 0.5)
             capture("8 Settings \(page)")
+        }
+
+        // Battery was removed above. Dragging it onto another feature brings it back.
+        let battery = settings.staticTexts["Battery"].firstMatch
+        battery.press(forDuration: 0.4, thenDragTo: settings.staticTexts["Timer"].firstMatch)
+        XCTAssertTrue(settings.buttons["Remove Battery"].waitForExistence(timeout: 3))
+
+        settings.buttons["Appearance"].firstMatch.click()
+        for (mode, backdrop) in [("Light", "Clear glass"), ("Dark", "Aurora")] {
+            settings.radioButtons[mode].click()
+            settings.buttons[backdrop].click()
+            Thread.sleep(forTimeInterval: 1)
+            capture("9 \(mode) \(backdrop)")
         }
 
         choose("Quit DynamicMac", in: app)

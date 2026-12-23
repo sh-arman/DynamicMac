@@ -16,6 +16,9 @@
 	<array>
 		<string>com.apple.Music</string>
 		<string>com.spotify.client</string>
+		<string>com.apple.Safari</string>
+		<string>com.google.Chrome</string>
+		<string>com.apple.mail</string>
 	</array>
 </dict>
 </plist>

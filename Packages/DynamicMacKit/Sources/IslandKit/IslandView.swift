@@ -21,9 +21,7 @@ struct IslandView: View {
             .contentShape(shape)
             .shadow(color: .black.opacity(phase == .compact ? 0 : 0.35), radius: 12, y: 6)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .environment(\.colorScheme, .dark)
-            // The standard blue is too dark on this background.
-            .tint(Color(red: 0.42, green: 0.71, blue: 1))
+            .styled(by: controller.appearance)
     }
 
     @ViewBuilder private var content: some View {
@@ -53,37 +51,33 @@ struct IslandView: View {
     }
 }
 
-/// Solid black where it meets the notch, darkened glass below, so white text stays readable on any wallpaper.
+/// Solid black where it meets the notch, and the user's glass below.
 private struct IslandBackdrop: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.look) private var look
     let shape: IslandShape
     let isOpen: Bool
     let headerHeight: CGFloat
 
     var body: some View {
         ZStack {
-            if isOpen, !reduceTransparency {
-                if #available(macOS 26, *) {
-                    Color.clear.glassEffect(.regular, in: shape)
-                } else {
-                    shape.fill(.ultraThinMaterial)
+            if isOpen {
+                Pane(shape: shape)
+                // White text needs some darkness behind it, however bright the wallpaper is.
+                if scheme == .dark, !reduceTransparency {
+                    shape.fill(.black.opacity(look.backdrop == .clear ? 0.34 : 0.18))
                 }
             }
             GeometryReader { proxy in
                 let solid = min(headerHeight / max(proxy.size.height, 1), 1)
-                let end = isOpen && !reduceTransparency ? 0.5 : 1
+                let fade = scheme == .dark ? 0.16 : 0.03
                 shape.fill(
                     LinearGradient(
                         stops: [
-                            .init(color: .black, location: solid * 0.9),
-                            .init(color: .black.opacity(max(end, 0.72)), location: min(solid + 0.2, 1)),
-                            .init(color: .black.opacity(end), location: 1),
+                            .init(color: .black, location: solid),
+                            .init(color: .black.opacity(isOpen ? 0 : 1), location: min(solid + fade, 1)),
                         ], startPoint: .top, endPoint: .bottom))
-            }
-            if isOpen {
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: [.white.opacity(0), .white.opacity(0.18)], startPoint: .top, endPoint: .bottom))
             }
         }
     }
@@ -130,7 +124,7 @@ private struct ExpandedIsland: View {
                 if let selected {
                     selected.makeView()
                 } else {
-                    HomePage(widgets: controller.registry.widgets)
+                    HomePage(controller: controller)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -158,6 +152,12 @@ private struct ExpandedIsland: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Color.clear.frame(width: controller.layout.notchWidth)
             HStack(spacing: 2) {
+                IconButton(
+                    controller.isEditing ? "Done" : "Edit Island",
+                    symbol: controller.isEditing ? "checkmark" : "slider.horizontal.3", isSelected: controller.isEditing
+                ) {
+                    if controller.isEditing { controller.isEditing = false } else { controller.edit() }
+                }
                 IconButton("Settings", symbol: "gearshape.fill") {
                     controller.close()
                     controller.openSettings()
@@ -168,29 +168,34 @@ private struct ExpandedIsland: View {
         }
         .padding(.horizontal, 14)
         .padding(.top, 2)
+        // The header is always black, like the notch.
+        .environment(\.colorScheme, .dark)
     }
 }
 
 private struct HomePage: View {
-    let widgets: [any Droplet]
+    let controller: IslandController
+
+    private var registry: DropletRegistry { controller.registry }
 
     var body: some View {
-        if widgets.isEmpty {
-            EmptyMessage(
-                "Nothing here yet", detail: "Turn on Droplets in Settings to see them here.", symbol: "square.grid.2x2")
+        if controller.isEditing {
+            ScrollView { LayoutEditor(registry: registry) }.scrollIndicators(.never)
+        } else if registry.widgets.isEmpty {
+            VStack(spacing: Spacing.small) {
+                Text("Home is empty").font(.headline)
+                Button("Add Features") { controller.edit() }.quietButton()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            let columns = Array(
-                repeating: GridItem(.flexible(), spacing: Spacing.small), count: min(max(widgets.count, 2), 3))
             ScrollView {
-                LazyVGrid(columns: columns, spacing: Spacing.small) {
-                    ForEach(widgets, id: \.info.id) { droplet in
+                WidgetGrid(spacing: Spacing.small, rowHeight: IslandLayout.widgetHeight) {
+                    ForEach(registry.widgets, id: \.info.id) { droplet in
                         droplet.makeView()
                             .padding(Spacing.medium)
-                            .frame(
-                                maxWidth: .infinity, minHeight: IslandLayout.widgetHeight,
-                                maxHeight: IslandLayout.widgetHeight, alignment: .topLeading
-                            )
-                            .cardSurface()
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .cardSurface(radius: 18)
+                            .layoutValue(key: WidgetGrid.Span.self, value: registry.span(of: droplet))
                     }
                 }
             }

@@ -1,4 +1,5 @@
 import AppKit
+import BuiltInDroplets
 import CaptureKit
 import ClipboardKit
 import DesignSystem
@@ -247,31 +248,171 @@ struct CapturePage: View {
     }
 }
 
-struct DropletsPage: View {
+struct LayoutPage: View {
     let registry: DropletRegistry
+    let island: IslandManager
 
     var body: some View {
         Section {
-            ForEach(registry.droplets, id: \.info.id) { droplet in
-                Toggle(
-                    isOn: Binding {
-                        registry.enabledIDs.contains(droplet.info.id)
-                    } set: {
-                        registry.setEnabled($0, droplet.info.id)
-                    }
-                ) {
-                    Label {
-                        Text(droplet.info.name)
-                        Text(droplet.info.summary)
-                    } icon: {
-                        Image(systemName: droplet.info.symbol)
-                    }
+            LayoutEditor(registry: registry).padding(.vertical, Spacing.tiny)
+        } footer: {
+            Text("Drag features to add, remove and reorder them. A feature that is not in the island does no work.")
+        }
+        Section {
+            LabeledContent("You can also arrange it in the island itself.") {
+                Button("Edit in Island") { island.edit() }
+            }
+        }
+    }
+}
+
+struct IntegrationsPage: View {
+    let registry: DropletRegistry
+    let integrations: AppContainer.Integrations
+
+    var body: some View {
+        section(integrations.calendar.info) { CalendarOptions(droplet: integrations.calendar) }
+        section(integrations.mail.info) { MailOptions(droplet: integrations.mail) }
+        section(integrations.music.info) { MusicOptions(droplet: integrations.music) }
+    }
+
+    private func section(_ info: DropletInfo, @ViewBuilder options: () -> some View) -> some View {
+        Section {
+            Toggle(
+                isOn: Binding {
+                    registry.enabledIDs.contains(info.id)
+                } set: {
+                    registry.setEnabled($0, info.id)
+                }
+            ) {
+                Label(info.id == "calendar" ? "Calendar and meetings" : info.name, systemImage: info.symbol)
+                    .font(.headline)
+            }
+            if registry.enabledIDs.contains(info.id) { options() }
+        }
+    }
+}
+
+struct AppearancePage: View {
+    @Bindable var appearance: AppearanceSettings
+    let island: IslandManager
+
+    var body: some View {
+        Section {
+            Picker("Mode", selection: $appearance.theme) {
+                Text("Match Mac").tag(Theme.system)
+                Text("Light").tag(Theme.light)
+                Text("Dark").tag(Theme.dark)
+            }
+            .pickerStyle(.segmented)
+            Toggle("Keep the island dark", isOn: $appearance.keepsIslandDark)
+                .onChange(of: appearance.keepsIslandDark) { island.settingsChanged() }
+        }
+        Section("Background") {
+            HStack(spacing: Spacing.medium) {
+                ForEach(Backdrop.allCases, id: \.self) { backdrop in
+                    BackdropTile(
+                        backdrop: backdrop, accent: appearance.accent, isSelected: appearance.backdrop == backdrop
+                    ) { appearance.backdrop = backdrop }
                 }
             }
+            .padding(.vertical, Spacing.tiny)
+            if appearance.backdrop != .solid {
+                Slider(value: $appearance.density, in: 0...0.9) {
+                    Text("Tint")
+                } minimumValueLabel: {
+                    Text("Clear").font(.caption)
+                } maximumValueLabel: {
+                    Text("Dense").font(.caption)
+                }
+            }
+        }
+        Section {
+            HStack(spacing: Spacing.medium) {
+                swatch("Mac accent color", color: .accentColor, hex: nil)
+                ForEach(AppearanceSettings.accents, id: \.hex) { accent in
+                    swatch(accent.name, color: Color(hex: accent.hex) ?? .accentColor, hex: accent.hex)
+                }
+                Spacer()
+                ColorPicker(
+                    "Custom",
+                    selection: Binding {
+                        appearance.accent
+                    } set: {
+                        appearance.accentHex = $0.hex
+                    }, supportsOpacity: false)
+            }
+        } header: {
+            Text("Color")
         } footer: {
-            Text(
-                "A Droplet that is off does no work. Calendar and Now Playing ask for permission when you first use them."
-            )
+            Text("macOS makes the backgrounds opaque when Reduce Transparency is on in Accessibility.")
+        }
+    }
+
+    private func swatch(_ name: String, color: Color, hex: String?) -> some View {
+        Button {
+            appearance.accentHex = hex
+        } label: {
+            Circle().fill(color.gradient).frame(width: 22, height: 22)
+                .overlay {
+                    if appearance.accentHex == hex {
+                        Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.white)
+                    }
+                }
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .help(name)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(appearance.accentHex == hex ? .isSelected : [])
+    }
+}
+
+/// A small picture of the background over a colorful wallpaper.
+private struct BackdropTile: View {
+    let backdrop: Backdrop
+    let accent: Color
+    let isSelected: Bool
+    let select: () -> Void
+
+    var body: some View {
+        Button(action: select) {
+            VStack(spacing: 6) {
+                ZStack {
+                    LinearGradient(
+                        colors: [.indigo, .pink, .orange], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(fill)
+                        .overlay {
+                            if backdrop == .aurora {
+                                Aurora(accent: accent).clipShape(.rect(cornerRadius: 8, style: .continuous))
+                            }
+                        }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.white.opacity(0.5))
+                        }
+                        .padding(10)
+                }
+                .frame(height: 64)
+                .clipShape(.rect(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), lineWidth: 3)
+                }
+                Text(backdrop.title).font(.caption).foregroundStyle(isSelected ? .primary : .secondary)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var fill: AnyShapeStyle {
+        switch backdrop {
+        case .clear: AnyShapeStyle(.white.opacity(0.14))
+        case .frosted: AnyShapeStyle(.regularMaterial)
+        case .aurora: AnyShapeStyle(.thinMaterial)
+        case .solid: AnyShapeStyle(Color(nsColor: .windowBackgroundColor))
         }
     }
 }
@@ -290,27 +431,44 @@ struct ShortcutsPage: View {
     }
 }
 
-struct AboutPage: View {
-    let container: AppContainer
+/// Shown on the About page. Fields that are `nil` stay hidden.
+private enum Creator {
+    static let name = "Arman"
+    static let email: String? = nil
+    static let links: [(title: String, symbol: String, address: String)] = [
+        ("GitHub", "chevron.left.forwardslash.chevron.right", "https://github.com/sh-arman")
+    ]
+}
 
+struct AboutPage: View {
     var body: some View {
         Section {
-            HStack(spacing: Spacing.medium) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
+            VStack(spacing: Spacing.small) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 112, height: 112)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading) {
-                    Text("DynamicMac").font(.title2.bold())
-                    Text(
-                        "Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")"
-                    )
-                    .foregroundStyle(.secondary)
+                Text("DynamicMac").font(.title.bold())
+                Text("Version \(version)").foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Spacing.small)
+        }
+        Section("Created by") {
+            Text(Creator.name).font(.headline)
+            ForEach(Creator.links, id: \.address) { link in
+                if let url = URL(string: link.address) {
+                    Link(destination: url) { Label(link.title, systemImage: link.symbol) }
                 }
             }
-            if let url = URL(string: "https://github.com/sh-arman/DynamicMac") {
-                Link("Source code on GitHub", destination: url)
+            if let email = Creator.email, let url = URL(string: "mailto:\(email)") {
+                Link(destination: url) { Label(email, systemImage: "envelope") }
             }
-        } footer: {
-            Text("Free and open source under the MIT license.")
         }
+        Section {
+            Text("DynamicMac never uses the network. What it stores stays on this Mac.").foregroundStyle(.secondary)
+        }
+    }
+
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–"
     }
 }

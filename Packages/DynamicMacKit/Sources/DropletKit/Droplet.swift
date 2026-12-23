@@ -13,13 +13,18 @@ public struct DropletInfo: Identifiable, Sendable, Hashable {
     public let symbol: String
     public let summary: String
     public let placement: Placement
+    /// Whether a widget takes two columns until the user changes it.
+    public let startsWide: Bool
 
-    public init(id: String, name: String, symbol: String, summary: String, placement: Placement) {
+    public init(
+        id: String, name: String, symbol: String, summary: String, placement: Placement, startsWide: Bool = false
+    ) {
         self.id = id
         self.name = name
         self.symbol = symbol
         self.summary = summary
         self.placement = placement
+        self.startsWide = startsWide
     }
 }
 

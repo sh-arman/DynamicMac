@@ -1,26 +1,35 @@
 import Foundation
 import Observation
 
-/// Owns the Droplets, and starts and stops them as the user turns them on and off.
+/// Owns the Droplets, starts and stops them, and remembers where the user put them.
 @Observable
 public final class DropletRegistry {
     public let droplets: [any Droplet]
     public private(set) var enabledIDs: Set<String>
+    public private(set) var order: [String]
+    public private(set) var wideIDs: Set<String>
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var isRunning = false
     private static let disabledKey = "disabledDroplets"
+    private static let orderKey = "dropletOrder"
+    private static let wideKey = "wideDroplets"
 
-    /// Droplets in `offByDefault` need a permission or are not for everyone.
-    public init(_ droplets: [any Droplet], offByDefault: Set<String> = [], defaults: UserDefaults) {
+    public init(_ droplets: [any Droplet], defaults: UserDefaults) {
         self.droplets = droplets
         self.defaults = defaults
-        let disabled = (defaults.array(forKey: Self.disabledKey) as? [String]).map(Set.init) ?? offByDefault
-        enabledIDs = Set(droplets.map(\.info.id)).subtracting(disabled)
+        let ids = droplets.map(\.info.id)
+        enabledIDs = Set(ids).subtracting(defaults.stringArray(forKey: Self.disabledKey) ?? [])
+        // Droplets that are new in this version go to the end.
+        let saved = defaults.stringArray(forKey: Self.orderKey)?.filter(ids.contains) ?? []
+        order = saved + ids.filter { !saved.contains($0) }
+        wideIDs = Set(
+            defaults.stringArray(forKey: Self.wideKey) ?? droplets.filter(\.info.startsWide).map(\.info.id))
     }
 
     public var pages: [any Droplet] { enabled(.page) }
     public var widgets: [any Droplet] { enabled(.widget) }
+    public var unused: [any Droplet] { ordered.filter { !enabledIDs.contains($0.info.id) } }
 
     /// The first Droplet with something to say wins, in registration order.
     public var status: CompactStatus? { active.lazy.compactMap(\.status).first }
@@ -47,9 +56,25 @@ public final class DropletRegistry {
         if isEnabled { droplet.start() } else { droplet.stop() }
     }
 
+    /// Puts a Droplet where another one is, and turns it on if it was off.
+    public func move(_ id: String, to target: String) {
+        guard id != target, let from = order.firstIndex(of: id), let to = order.firstIndex(of: target) else { return }
+        order.remove(at: from)
+        order.insert(id, at: to)
+        defaults.set(order, forKey: Self.orderKey)
+        setEnabled(true, id)
+    }
+
+    public func setWide(_ isWide: Bool, _ id: String) {
+        if isWide { wideIDs.insert(id) } else { wideIDs.remove(id) }
+        defaults.set(wideIDs.sorted(), forKey: Self.wideKey)
+    }
+
     private var active: [any Droplet] { droplets.filter { enabledIDs.contains($0.info.id) } }
 
+    private var ordered: [any Droplet] { order.compactMap { id in droplets.first { $0.info.id == id } } }
+
     private func enabled(_ placement: DropletInfo.Placement) -> [any Droplet] {
-        active.filter { $0.info.placement == placement }
+        ordered.filter { enabledIDs.contains($0.info.id) && $0.info.placement == placement }
     }
 }

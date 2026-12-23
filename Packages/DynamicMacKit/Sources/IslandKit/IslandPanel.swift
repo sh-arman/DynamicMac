@@ -16,7 +16,6 @@ final class IslandPanel: NSPanel {
         becomesKeyOnlyIfNeeded = true
         isMovable = false
         animationBehavior = .none
-        appearance = NSAppearance(named: .darkAqua)
         setAccessibilityLabel("DynamicMac island")
     }
 

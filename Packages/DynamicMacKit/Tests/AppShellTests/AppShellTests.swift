@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import DesignSystem
 import DropletKit
 import PersistenceKit
 import PlatformKit
@@ -146,5 +147,96 @@ struct AppShellTests {
         #expect(reloaded.shortcuts[.pause] == shortcut)
         #expect(reloaded.shortcuts[.history] == nil)
         #expect(reloaded.shortcuts[.island] == AppCommand.island.defaultShortcut)
+    }
+
+    @Test func dropletsKeepTheirPlace() {
+        final class Fake: Droplet {
+            let info: DropletInfo
+            init(_ id: String) {
+                info = DropletInfo(id: id, name: id, symbol: "star", summary: "", placement: .widget)
+            }
+            func start() {}
+            func stop() {}
+            func makeView() -> AnyView { AnyView(EmptyView()) }
+        }
+        let registry = DropletRegistry(["a", "b", "c"].map(Fake.init), defaults: defaults)
+        registry.move("a", to: "c")
+        #expect(registry.widgets.map(\.info.id) == ["b", "c", "a"])
+        registry.setEnabled(false, "a")
+        #expect(registry.unused.map(\.info.id) == ["a"])
+        // Dragging one back in turns it on.
+        registry.move("a", to: "b")
+        registry.setWide(true, "a")
+        let reloaded = DropletRegistry(["a", "b", "c", "new"].map(Fake.init), defaults: defaults)
+        #expect(reloaded.widgets.map(\.info.id) == ["a", "b", "c", "new"])
+        #expect(reloaded.wideIDs == ["a"])
+    }
+
+    @Test func joinsOnlyRealMeetingServices() throws {
+        let zoom = try #require(URL(string: "https://us02web.zoom.us/j/123"))
+        #expect(MeetingLink.find(in: nil, "Room 4", "Join: https://us02web.zoom.us/j/123 now") == zoom)
+        #expect(MeetingLink.find(in: nil, "https://meet.google.com/abc-defg-hij")?.host() == "meet.google.com")
+        for fake in ["https://zoom.us.example.com/j/1", "https://notzoom.us/j/1", "http://zoom.us/j/1"] {
+            #expect(MeetingLink.find(in: URL(string: fake), fake) == nil)
+        }
+    }
+
+    @Test func remindsOnceTheMeetingIsClose() {
+        let settings = CalendarSettings(defaults: defaults)
+        let now = Date.now
+        func event(in minutes: Double, meeting: Bool) -> CalendarDroplet.Event {
+            CalendarDroplet.Event(
+                id: "1", title: "Sample", start: now.addingTimeInterval(minutes * 60), isAllDay: false, color: .red,
+                meeting: meeting ? URL(string: "https://zoom.us/j/1") : nil)
+        }
+        #expect(CalendarDroplet.isDue(event(in: 4, meeting: true), now: now, settings: settings))
+        #expect(!CalendarDroplet.isDue(event(in: 6, meeting: true), now: now, settings: settings))
+        #expect(!CalendarDroplet.isDue(event(in: -1, meeting: true), now: now, settings: settings))
+        #expect(!CalendarDroplet.isDue(event(in: 4, meeting: false), now: now, settings: settings))
+        settings.reminderMinutes = 0
+        #expect(!CalendarDroplet.isDue(event(in: 4, meeting: true), now: now, settings: settings))
+    }
+
+    @Test func announcesOnlyNewMail() {
+        var notices = 0
+        let mail = MailDroplet(defaults: defaults) { _ in notices += 1 }
+        func message(_ id: String, account: String = "Work") -> MailDroplet.Message {
+            MailDroplet.Message(
+                id: id, subject: "Sample", sender: "\"Ada\" <a@example.com>", date: .now, account: account)
+        }
+        mail.update(total: 1, found: [message("1")])
+        #expect(notices == 0)
+        mail.update(total: 2, found: [message("1"), message("2")])
+        #expect(notices == 1)
+        #expect(mail.unread == 2)
+        mail.settings.hiddenAccounts = ["Work"]
+        mail.update(total: 3, found: [message("1"), message("2"), message("3")])
+        #expect(notices == 1)
+        #expect(mail.unread == 0)
+        #expect(message("a/b?c@d").url?.absoluteString == "message://%3Ca%2Fb%3Fc%40d%3E")
+        #expect(message("1").name == "Ada")
+    }
+
+    @Test func readsWhatAYouTubePageReports() {
+        let tab = MediaSource.Tab(window: 1, index: 2)
+        let live = #"{"title":"Song","artist":"Band","duration":null,"position":3.5,"playing":true}"#
+        let track = MediaSource.pageTrack(reply: live, pageTitle: "", tab: tab)
+        #expect(track?.title == "Song")
+        #expect(track?.duration == 0)
+        #expect(track?.isPlaying == true)
+        // Without permission for JavaScript only the title is known.
+        let title = MediaSource.pageTrack(reply: "", pageTitle: "(3) Clip - YouTube", tab: tab)
+        #expect(title?.title == "Clip")
+        #expect(title?.isControllable == false)
+        #expect(MediaSource.pageTrack(reply: "none", pageTitle: "Clip - YouTube", tab: tab) == nil)
+    }
+
+    @Test func appearanceIsRemembered() {
+        let settings = AppearanceSettings(defaults: defaults)
+        settings.backdrop = .aurora
+        settings.accentHex = "3B82F6"
+        #expect(AppearanceSettings(defaults: defaults).backdrop == .aurora)
+        #expect(AppearanceSettings(defaults: defaults).accent.hex == "3B82F6")
+        #expect(Color(hex: "nope") == nil)
     }
 }

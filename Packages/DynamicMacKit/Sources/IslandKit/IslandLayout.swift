@@ -23,8 +23,9 @@ nonisolated enum IslandPhase: Equatable, Sendable {
 
 /// Sizes and positions for one display, in AppKit screen coordinates.
 nonisolated struct IslandLayout: Equatable, Sendable {
-    static let pageHeight: CGFloat = 236
-    static let widgetHeight: CGFloat = 98
+    static let pageHeight: CGFloat = 264
+    static let widgetHeight: CGFloat = 116
+    static let editorHeight: CGFloat = 330
     static let sideWidth: CGFloat = 76
     /// Room around the open island for its shadow and the spring's overshoot.
     static let margin: CGFloat = 24
@@ -56,7 +57,7 @@ nonisolated struct IslandLayout: Equatable, Sendable {
         case .notice:
             return CGSize(width: min(max(notchWidth + 180, 420), limit), height: headerHeight + 84)
         case .expanded:
-            return CGSize(width: min(max(notchWidth + 440, 660), limit), height: headerHeight + contentHeight)
+            return CGSize(width: min(max(notchWidth + 500, 720), limit), height: headerHeight + contentHeight)
         }
     }
 

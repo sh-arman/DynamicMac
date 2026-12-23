@@ -11,9 +11,12 @@ final class IslandController {
     private(set) var visibleSize: CGSize
     private(set) var notice: IslandNotice?
     var page: String? { didSet { if page != oldValue { apply(machine) } } }
+    /// Whether Home shows the editor instead of the widgets.
+    var isEditing = false { didSet { if isEditing != oldValue { apply(machine) } } }
 
     let layout: IslandLayout
     let registry: DropletRegistry
+    let appearance: AppearanceSettings
     @ObservationIgnored let openSettings: () -> Void
 
     @ObservationIgnored private let panel = IslandPanel()
@@ -25,12 +28,13 @@ final class IslandController {
     @ObservationIgnored private var clickMonitor: Any?
 
     init(
-        layout: IslandLayout, registry: DropletRegistry, settings: IslandSettings,
+        layout: IslandLayout, registry: DropletRegistry, settings: IslandSettings, appearance: AppearanceSettings,
         openSettings: @escaping () -> Void, drop: @escaping (NSPasteboard) -> Bool
     ) {
         self.layout = layout
         self.registry = registry
         self.settings = settings
+        self.appearance = appearance
         self.openSettings = openSettings
         self.drop = drop
         visibleSize = layout.size(.compact, hasStatus: registry.status != nil)
@@ -63,6 +67,7 @@ final class IslandController {
     }
 
     func applySettings() {
+        panel.appearance = appearance.keepsIslandDark ? NSAppearance(named: .darkAqua) : nil
         panel.collectionBehavior =
             settings.showsInFullScreen
             ? [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
@@ -73,6 +78,13 @@ final class IslandController {
 
     func open(page: String?) {
         if let page { self.page = page }
+        change { $0.open() }
+    }
+
+    /// Stays open while the user rearranges it.
+    func edit() {
+        page = nil
+        isEditing = true
         change { $0.open() }
     }
 
@@ -97,6 +109,7 @@ final class IslandController {
     }
 
     func dragApproached() {
+        isEditing = false
         page = registry.pages.first { $0.info.id == Self.trayID }?.info.id ?? page
         change { $0.dragEntered() }
     }
@@ -170,15 +183,19 @@ final class IslandController {
             watchClicksOutside()
         } else {
             stopWatchingClicks()
+            isEditing = false
         }
         if next.phase != .notice { noticeTask?.cancel() }
     }
 
-    /// One row of widgets needs less room than a page.
+    /// Home is as tall as its widgets, up to two rows. More rows scroll.
     private var contentHeight: CGFloat {
-        let isPage = registry.pages.contains { $0.info.id == page }
-        return isPage || registry.widgets.count > 3
-            ? IslandLayout.pageHeight : IslandLayout.widgetHeight + 2 * Spacing.medium
+        if registry.pages.contains(where: { $0.info.id == page }) { return IslandLayout.pageHeight }
+        if isEditing { return IslandLayout.editorHeight }
+        let rows = WidgetGrid.rows(registry.widgets.map { registry.span(of: $0) }).count
+        return 2 * Spacing.medium
+            + WidgetGrid.height(
+                rows: min(max(rows, 1), 2), rowHeight: IslandLayout.widgetHeight, spacing: Spacing.small)
     }
 
     private func apply(_ next: IslandMachine) {
@@ -207,6 +224,8 @@ final class IslandController {
         withObservationTracking {
             _ = registry.status
             _ = registry.enabledIDs
+            _ = registry.wideIDs
+            _ = registry.order
         } onChange: { [weak self] in
             Task { @MainActor in self?.statusChanged() }
         }
@@ -217,4 +236,8 @@ final class IslandController {
         apply(machine)
         observeStatus()
     }
+}
+
+extension DropletRegistry {
+    func span(of droplet: any Droplet) -> Int { wideIDs.contains(droplet.info.id) ? 2 : 1 }
 }

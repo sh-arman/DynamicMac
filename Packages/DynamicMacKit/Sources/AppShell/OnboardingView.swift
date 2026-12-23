@@ -40,6 +40,9 @@ struct OnboardingView: View {
                     "The island", "Move the pointer to the top center of the screen to open it.",
                     "capsule.tophalf.filled")
                 feature("Clipboard history", "Press ⇧⌘V to search everything you copied.", "doc.on.clipboard")
+                feature(
+                    "Meetings, mail and music", "Connect them in the island or in Settings, under Integrations.",
+                    "link")
                 feature("File tray", "Drag files to the island and take them out anywhere.", "tray.and.arrow.down")
             }
             VStack(alignment: .leading, spacing: 6) {
@@ -69,6 +72,7 @@ struct OnboardingView: View {
         .padding(.horizontal, 44)
         .padding(.vertical, 28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { Pane(shape: .rect) }
     }
 
     private func feature(_ title: String, _ detail: String, _ symbol: String) -> some View {

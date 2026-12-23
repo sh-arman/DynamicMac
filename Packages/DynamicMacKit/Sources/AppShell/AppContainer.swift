@@ -3,6 +3,7 @@ import BuiltInDroplets
 import CaptureKit
 import ClipboardKit
 import CoreKit
+import DesignSystem
 import DropletKit
 import IslandKit
 import Observation
@@ -23,9 +24,17 @@ public final class AppContainer {
     let island: IslandManager
     let droplets: DropletRegistry
     let shortcuts: ShortcutModel
+    let appearance: AppearanceSettings
+    let integrations: Integrations
     /// `nil` when the database could not be opened. Everything that does not store data still works.
     let storage: Storage?
     let problem: (any UserFacingError)?
+
+    struct Integrations {
+        let calendar: CalendarDroplet
+        let mail: MailDroplet
+        let music: MusicDroplet
+    }
 
     struct Storage {
         let clipboard: ClipboardService
@@ -48,11 +57,22 @@ public final class AppContainer {
         self.loginItem = LoginItemModel(service: loginItem)
         onboarding = OnboardingModel(defaults: defaults)
 
+        let appearance = AppearanceSettings(defaults: defaults)
+        self.appearance = appearance
+
         let link = Link()
+        let integrations = Integrations(
+            calendar: CalendarDroplet(defaults: defaults) { link.island?.show($0) },
+            mail: MailDroplet(defaults: defaults) { link.island?.show($0) },
+            music: MusicDroplet(defaults: defaults))
+        self.integrations = integrations
+        let apps = AppsDroplet(defaults: defaults)
         var droplets: [any Droplet] = [
             TimerDroplet { link.notice("Time is up", "bell.fill", .orange) },
-            MusicDroplet(),
-            CalendarDroplet(),
+            integrations.calendar,
+            integrations.music,
+            integrations.mail,
+            apps,
             BatteryDroplet { link.notice($0, $1, $2) },
             AwakeDroplet(),
         ]
@@ -70,7 +90,7 @@ public final class AppContainer {
                 captureSettings: captureSettings,
                 screenshots: ScreenshotFolder(clipboard: clipboard, settings: captureSettings),
                 recognition: RecognitionQueue(clipboard: clipboard, settings: captureSettings),
-                history: HistoryPanel(service: clipboard))
+                history: HistoryPanel(service: clipboard, appearance: appearance))
             storage = opened
             let clipboardPage = ClipboardDroplet(service: clipboard) {
                 link.island?.close()
@@ -83,13 +103,23 @@ public final class AppContainer {
         }
         self.storage = storage
         self.problem = problem
-        self.droplets = DropletRegistry(droplets, offByDefault: ["calendar", "music"], defaults: defaults)
+        self.droplets = DropletRegistry(droplets, defaults: defaults)
         shortcuts = ShortcutModel(defaults: defaults)
         let tray = storage?.tray
+        let registry = self.droplets
         island = IslandManager(
-            registry: self.droplets, settings: IslandSettings(defaults: defaults),
+            registry: self.droplets, settings: IslandSettings(defaults: defaults), appearance: appearance,
             openSettings: { link.openSettings() },
-            drop: { tray?.accept($0) ?? false })
+            drop: { pasteboard in
+                // An app belongs with the other apps. Anything else goes to the tray.
+                let urls = pasteboard.readObjects(
+                    forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
+                if registry.enabledIDs.contains(apps.info.id), apps.add(urls as? [URL] ?? []) {
+                    link.island?.open(page: "home")
+                    return true
+                }
+                return tray?.accept(pasteboard) ?? false
+            })
         link.island = island
         link.openSettings = { [weak self] in self?.openSettings() }
         connectNotices()
@@ -123,6 +153,7 @@ public final class AppContainer {
     // MARK: Running
 
     public func start() {
+        appearance.apply()
         droplets.start()
         island.start()
         if let storage {
@@ -155,15 +186,18 @@ public final class AppContainer {
     }
 
     func openSettings() {
-        windows.show("Settings", size: CGSize(width: 780, height: 560)) { SettingsView(container: self) }
+        windows.show("Settings", size: CGSize(width: 860, height: 620)) {
+            SettingsView(container: self).styled(by: appearance)
+        }
     }
 
     func showOnboarding() {
-        windows.show("Welcome", size: CGSize(width: 560, height: 520)) {
+        windows.show("Welcome", size: CGSize(width: 600, height: 600)) {
             OnboardingView(container: self) { [weak self] in
                 self?.onboarding.finish()
                 self?.windows.close("Welcome")
             }
+            .styled(by: appearance)
         }
     }
 

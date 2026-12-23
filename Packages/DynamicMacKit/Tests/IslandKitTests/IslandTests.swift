@@ -110,4 +110,10 @@ struct IslandTests {
         let frame = CGRect(x: 0, y: 5000, width: 10, height: 10)
         #expect(panel.constrainFrameRect(frame, to: nil) == frame)
     }
+
+    @Test func widgetsFillRowsOfThreeColumns() {
+        #expect(WidgetGrid.rows([]).isEmpty)
+        #expect(WidgetGrid.rows([2, 1, 1, 1, 2]) == [0..<2, 2..<4, 4..<5])
+        #expect(WidgetGrid.rows([1, 1, 1]) == [0..<3])
+    }
 }

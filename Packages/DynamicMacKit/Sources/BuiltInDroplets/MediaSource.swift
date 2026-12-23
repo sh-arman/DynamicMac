@@ -1,0 +1,213 @@
+import AppKit
+
+/// An app that plays music or video.
+public enum MediaSource: String, CaseIterable, Identifiable, Sendable {
+    case music, spotify, safari, chrome
+
+    public var id: String { rawValue }
+
+    var bundleID: String {
+        switch self {
+        case .music: "com.apple.Music"
+        case .spotify: "com.spotify.client"
+        case .safari: "com.apple.Safari"
+        case .chrome: "com.google.Chrome"
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .music: "Music"
+        case .spotify: "Spotify"
+        case .safari: "Safari"
+        case .chrome: "Chrome"
+        }
+    }
+
+    var isBrowser: Bool { self == .safari || self == .chrome }
+
+    struct Track: Equatable {
+        var title: String
+        var artist: String
+        var duration: Double
+        var position: Double
+        var isPlaying: Bool
+        /// Where a browser plays it.
+        var tab: Tab?
+        /// `false` when the browser shows only the title of the page.
+        var isControllable = true
+    }
+
+    struct Tab: Equatable {
+        let window: Int
+        let index: Int
+    }
+
+    enum Command {
+        case playPause, next, previous
+        case seek(Double)
+    }
+
+    func track() -> Track? {
+        isBrowser ? browserTrack() : playerTrack()
+    }
+
+    func send(_ command: Command, to track: Track) {
+        if let tab = track.tab {
+            _ = runInPage(Self.pageScript(for: command), tab: tab)
+            return
+        }
+        let script =
+            switch command {
+            case .playPause: "playpause"
+            case .next: "next track"
+            case .previous: "previous track"
+            case .seek(let seconds): "set player position to \(Int(seconds))"
+            }
+        _ = Automation.run(script, in: bundleID)
+    }
+
+    /// Spotify only offers a web address, and this app never uses the network.
+    func artwork(of track: Track) -> NSImage? {
+        if let tab = track.tab {
+            guard track.isControllable, let address = runInPage(Self.frameScript, tab: tab)?.stringValue,
+                address.count < 400_000, address.hasPrefix("data:image/jpeg;base64,"),
+                let data = Data(base64Encoded: String(address.dropFirst("data:image/jpeg;base64,".count)))
+            else { return nil }
+            return NSImage(data: data)
+        }
+        guard self == .music else { return nil }
+        return Automation.run("return raw data of artwork 1 of current track", in: bundleID)
+            .flatMap { NSImage(data: $0.data) }
+    }
+
+    // MARK: Music and Spotify
+
+    private func playerTrack() -> Track? {
+        let result = Automation.run(
+            """
+            if player state is stopped then return {}
+            return {name of current track, artist of current track, duration of current track, player position, ¬
+                player state is playing}
+            """, in: bundleID)
+        guard let values = result?.items, values.count == 5 else { return nil }
+        // Spotify reports milliseconds, Music reports seconds.
+        return Track(
+            title: values[0].stringValue ?? "", artist: values[1].stringValue ?? "",
+            duration: values[2].doubleValue * (self == .spotify ? 0.001 : 1), position: values[3].doubleValue,
+            isPlaying: values[4].booleanValue)
+    }
+
+    // MARK: YouTube in a browser
+
+    /// Reads the addresses of the open tabs and looks inside YouTube pages only. Private Chrome windows are skipped.
+    /// Safari does not say which windows are private.
+    private func browserTrack() -> Track? {
+        let title = self == .chrome ? "title" : "name"
+        let isPrivate = self == .chrome ? "mode of window w is \"incognito\"" : "false"
+        let result = Automation.run(
+            """
+            set foundTabs to {}
+            repeat with w from 1 to count windows
+                try
+                    if not (\(isPrivate)) then
+                        set tabAddresses to URL of tabs of window w
+                        repeat with t from 1 to count tabAddresses
+                            set tabAddress to (item t of tabAddresses) as text
+                            if tabAddress starts with "https://www.youtube.com/watch" or ¬
+                                tabAddress starts with "https://music.youtube.com/" then
+                                set pageReply to ""
+                                try
+                                    set pageReply to \(scriptCall(Self.readScript, window: "w", tab: "t"))
+                                end try
+                                set end of foundTabs to {w, t, \(title) of tab t of window w, pageReply}
+                            end if
+                        end repeat
+                    end if
+                end try
+            end repeat
+            return foundTabs
+            """, in: bundleID)
+        let tracks = result?.items.compactMap(Self.browserTrack) ?? []
+        return tracks.first(where: \.isPlaying) ?? tracks.first(where: \.isControllable) ?? tracks.first
+    }
+
+    private static func browserTrack(_ row: NSAppleEventDescriptor) -> Track? {
+        let values = row.items
+        guard values.count == 4 else { return nil }
+        let tab = Tab(window: Int(values[0].int32Value), index: Int(values[1].int32Value))
+        return pageTrack(reply: values[3].stringValue ?? "", pageTitle: values[2].stringValue ?? "", tab: tab)
+    }
+
+    private struct PageReply: Decodable {
+        let title: String
+        let artist: String
+        let duration: Double?
+        let position: Double?
+        let playing: Bool
+    }
+
+    /// An empty reply means that the browser does not let other apps run JavaScript.
+    static func pageTrack(reply: String, pageTitle: String, tab: Tab) -> Track? {
+        guard reply != "none" else { return nil }
+        if let page = try? JSONDecoder().decode(PageReply.self, from: Data(reply.utf8)) {
+            return Track(
+                title: String(page.title.prefix(200)), artist: String(page.artist.prefix(200)),
+                duration: page.duration ?? 0, position: page.position ?? 0, isPlaying: page.playing, tab: tab)
+        }
+        let title = pageTitle.replacing(#/^\(\d+\)\s*/#, with: "")
+            .replacing(#/ - YouTube( Music)?$/#, with: "")
+        guard !title.isEmpty, !title.hasPrefix("YouTube") else { return nil }
+        return Track(
+            title: String(title.prefix(200)), artist: "YouTube", duration: 0, position: 0, isPlaying: false, tab: tab,
+            isControllable: false)
+    }
+
+    private func scriptCall(_ script: String, window: String, tab: String) -> String {
+        self == .chrome
+            ? "(execute tab \(tab) of window \(window) javascript \"\(script)\")"
+            : "(do JavaScript \"\(script)\" in tab \(tab) of window \(window))"
+    }
+
+    private func runInPage(_ script: String, tab: Tab) -> NSAppleEventDescriptor? {
+        Automation.run(
+            "return \(scriptCall(script, window: String(tab.window), tab: String(tab.index)))", in: bundleID)
+    }
+
+    // Tabs can move between two calls, so every script checks the page again. Single quotes only, because these
+    // sit inside AppleScript strings.
+    private static func page(_ body: String) -> String {
+        "(() => { if (!/^(www|music)\\\\.youtube\\\\.com$/.test(location.hostname)) return 'none'; "
+            + "const v = document.querySelector('video.html5-main-video') || document.querySelector('video'); "
+            + "if (!v) return 'none'; \(body) })()"
+    }
+
+    private static let readScript = page(
+        "if (!v.currentSrc) return 'none'; const m = navigator.mediaSession && navigator.mediaSession.metadata; "
+            + "return JSON.stringify({ title: (m && m.title) || document.title.replace(/ - YouTube( Music)?$/, ''), "
+            + "artist: (m && m.artist) || '', duration: v.duration, position: v.currentTime, "
+            + "playing: !v.paused && !v.ended });")
+
+    private static let frameScript = page(
+        "try { const c = document.createElement('canvas'); c.width = 160; c.height = 160; "
+            + "const s = Math.min(v.videoWidth, v.videoHeight); if (!s) return ''; c.getContext('2d').drawImage(v, "
+            + "(v.videoWidth - s) / 2, (v.videoHeight - s) / 2, s, s, 0, 0, 160, 160); "
+            + "return c.toDataURL('image/jpeg', 0.7); } catch (e) { return ''; }")
+
+    private static func pageScript(for command: Command) -> String {
+        switch command {
+        case .playPause: page("if (v.paused) v.play(); else v.pause(); return '';")
+        case .seek(let seconds): page("v.currentTime = \(Int(seconds)); return '';")
+        case .next:
+            page(
+                "const b = document.querySelector(location.hostname === 'music.youtube.com' "
+                    + "? 'ytmusic-player-bar .next-button' : '.ytp-next-button'); if (b) b.click(); return '';")
+        case .previous:
+            // A single YouTube video has no previous one, so it starts over.
+            page(
+                "const b = document.querySelector(location.hostname === 'music.youtube.com' "
+                    + "? 'ytmusic-player-bar .previous-button' : '.ytp-prev-button'); "
+                    + "if (b && b.offsetParent) b.click(); else v.currentTime = 0; return '';")
+        }
+    }
+}

@@ -1,4 +1,5 @@
 import AppKit
+import DesignSystem
 import SwiftUI
 
 /// Opens the app's ordinary windows. A menu bar app is never frontmost, so it has to step forward first.
@@ -25,8 +26,14 @@ final class WindowPresenter {
             styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: true)
         window.title = title
         window.isReleasedWhenClosed = false
+        // The content draws its own glass up to the edges.
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.isMovableByWindowBackground = true
         window.contentViewController = NSHostingController(
-            rootView: content.frame(width: size.width, height: size.height))
+            rootView: content.frame(width: size.width, height: size.height).ignoresSafeArea())
         window.setContentSize(size)
         window.center()
         return window

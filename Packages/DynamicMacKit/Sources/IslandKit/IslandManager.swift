@@ -1,4 +1,5 @@
 import AppKit
+import DesignSystem
 import DropletKit
 import Observation
 
@@ -46,6 +47,7 @@ public final class IslandManager: IslandPresenting {
     public let settings: IslandSettings
 
     @ObservationIgnored private let registry: DropletRegistry
+    @ObservationIgnored private let appearance: AppearanceSettings
     @ObservationIgnored private let openSettings: () -> Void
     @ObservationIgnored private let drop: (NSPasteboard) -> Bool
     @ObservationIgnored private var controllers: [UInt32: IslandController] = [:]
@@ -55,11 +57,12 @@ public final class IslandManager: IslandPresenting {
     @ObservationIgnored private var isRunning = false
 
     public init(
-        registry: DropletRegistry, settings: IslandSettings, openSettings: @escaping () -> Void,
-        drop: @escaping (NSPasteboard) -> Bool
+        registry: DropletRegistry, settings: IslandSettings, appearance: AppearanceSettings,
+        openSettings: @escaping () -> Void, drop: @escaping (NSPasteboard) -> Bool
     ) {
         self.registry = registry
         self.settings = settings
+        self.appearance = appearance
         self.openSettings = openSettings
         self.drop = drop
     }
@@ -103,6 +106,11 @@ public final class IslandManager: IslandPresenting {
         if current.machine.phase == .expanded { current.close() } else { current.open(page: nil) }
     }
 
+    /// Opens Home with the editor, where Droplets can be dragged in, out and around.
+    public func edit() {
+        current?.edit()
+    }
+
     /// Call after changing a setting that affects the window.
     public func settingsChanged() {
         guard isRunning else { return }
@@ -143,7 +151,8 @@ public final class IslandManager: IslandPresenting {
         }
         for (id, layout) in wanted where controllers[id] == nil {
             let controller = IslandController(
-                layout: layout, registry: registry, settings: settings, openSettings: openSettings, drop: drop)
+                layout: layout, registry: registry, settings: settings, appearance: appearance,
+                openSettings: openSettings, drop: drop)
             controllers[id] = controller
             controller.show()
         }
