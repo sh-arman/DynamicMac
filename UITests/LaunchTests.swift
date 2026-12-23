@@ -55,7 +55,8 @@ final class LaunchTests: XCTestCase {
         let settings = app.windows["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         for page in [
-            "General", "Appearance", "Island", "Integrations", "Clipboard", "Screenshots", "Shortcuts", "Privacy",
+            "General", "Appearance", "Shortcuts", "Island", "Clipboard", "Screenshots", "Calendar", "Mail",
+            "Now Playing", "Apple Music", "Spotify", "YouTube", "YouTube Music", "Safari", "Google Chrome", "Privacy",
             "About", "Layout",
         ] {
             let row = settings.buttons[page].firstMatch
@@ -73,6 +74,23 @@ final class LaunchTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         capture("8 Settings after drag")
         XCTAssertTrue(settings.buttons["Remove Battery"].waitForExistence(timeout: 3))
+
+        settings.buttons["About"].firstMatch.click()
+        settings.buttons["Privacy Policy…"].click()
+        let done = settings.sheets.buttons["Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 3))
+        capture("8 Settings privacy policy")
+        done.click()
+
+        // Without its icon the app keeps running, and its settings stay in reach.
+        settings.buttons["General"].firstMatch.click()
+        let icon = settings.switches["Show the icon in the menu bar"]
+        XCTAssertTrue(icon.waitForExistence(timeout: 3))
+        icon.click()
+        XCTAssertTrue(app.statusItems.firstMatch.waitForNonExistence(timeout: 5))
+        capture("8 Settings without menu bar icon")
+        icon.click()
+        XCTAssertTrue(app.statusItems.firstMatch.waitForExistence(timeout: 5))
 
         settings.buttons["Appearance"].firstMatch.click()
         for (mode, backdrop) in [("Light", "Clear glass"), ("Dark", "Aurora")] {

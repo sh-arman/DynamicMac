@@ -9,6 +9,7 @@ public typealias MusicSettings = PreferenceStore<MusicPreferences>
 
 public nonisolated struct MusicPreferences: Preferences {
     var sources = Set(MediaSource.allCases)
+    var skippedSites: Set<MediaSite> = []
     var showsBesideNotch = true
     var showsArtwork = true
 
@@ -16,6 +17,7 @@ public nonisolated struct MusicPreferences: Preferences {
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case sources = "mediaSources"
+        case skippedSites = "mediaSkippedSites"
         case showsBesideNotch = "mediaBesideNotch"
         case showsArtwork = "mediaArtwork"
     }
@@ -31,6 +33,9 @@ public final class MusicDroplet: Droplet {
     private(set) var source: MediaSource?
     private(set) var track: MediaSource.Track?
     private(set) var artwork: NSImage?
+    /// What each source has open.
+    private(set) var tracks: [MediaSource: MediaSource.Track] = [:]
+    private(set) var checkedAt: Date?
     private(set) var access: [MediaSource: Automation.Access] = [:]
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var isRefreshing = false
@@ -63,7 +68,8 @@ public final class MusicDroplet: Droplet {
     public func stop() {
         task?.cancel()
         task = nil
-        (source, track, artwork) = (nil, nil, nil)
+        (source, track, artwork, checkedAt) = (nil, nil, nil, nil)
+        tracks = [:]
     }
 
     public func makeView() -> AnyView { AnyView(MusicWidget(info: info, droplet: self)) }
@@ -82,6 +88,7 @@ public final class MusicDroplet: Droplet {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
+        let sites = MediaSite.allCases.filter { !settings.skippedSites.contains($0) }
         var found: [(source: MediaSource, track: MediaSource.Track)] = []
         for source in Self.available {
             guard Automation.isRunning(source.bundleID) else {
@@ -90,9 +97,14 @@ public final class MusicDroplet: Droplet {
             }
             let answer = await Automation.access(to: source.bundleID, asking: false)
             if access[source] != answer { access[source] = answer }
-            guard answer == .granted, settings.sources.contains(source), let track = source.track() else { continue }
+            guard answer == .granted, settings.sources.contains(source), let track = source.track(on: sites) else {
+                continue
+            }
             found.append((source, track))
         }
+        let tracks = Dictionary(uniqueKeysWithValues: found.map { ($0.source, $0.track) })
+        if tracks != self.tracks { self.tracks = tracks }
+        checkedAt = .now
         // What plays wins, then what was shown before.
         let current =
             found.first(where: \.track.isPlaying) ?? found.first { $0.source == source } ?? found.first
@@ -241,42 +253,5 @@ extension MediaSource {
         self == .chrome
             ? "For controls, turn on View > Developer > Allow JavaScript from Apple Events in Chrome."
             : "For controls, turn on Allow JavaScript from Apple Events in Safari's Developer settings."
-    }
-}
-
-/// The options for Now Playing in Settings.
-public struct MusicOptions: View {
-    private let droplet: MusicDroplet
-
-    public init(droplet: MusicDroplet) {
-        self.droplet = droplet
-    }
-
-    public var body: some View {
-        @Bindable var settings = droplet.settings
-        if MusicDroplet.available.isEmpty {
-            Text("This version cannot control other apps.").foregroundStyle(.secondary)
-        }
-        ForEach(MusicDroplet.available) { source in
-            AppRow(
-                bundleID: source.bundleID, name: source.name,
-                detail: source.isBrowser ? "YouTube and YouTube Music" : nil, access: droplet.access[source],
-                isOn: Binding {
-                    settings.sources.contains(source)
-                } set: {
-                    if $0 { settings.sources.insert(source) } else { settings.sources.remove(source) }
-                }
-            ) { await droplet.connect([source]) }
-        }
-        .task { await droplet.refresh() }
-        Toggle("Show the title beside the notch", isOn: $settings.showsBesideNotch)
-        Toggle("Show covers and video pictures", isOn: $settings.showsArtwork)
-        if MusicDroplet.available.contains(where: \.isBrowser) {
-            Text(
-                "To pause, skip and seek in a browser, allow it there once. In Chrome: View > Developer > Allow JavaScript from Apple Events. In Safari: Settings > Advanced > Show features for web developers, then Developer > Allow JavaScript from Apple Events. That setting lets every app you allow under Automation run scripts in your pages. DynamicMac only looks inside YouTube pages."
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
-        }
     }
 }

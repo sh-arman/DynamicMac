@@ -49,6 +49,7 @@ let package = Package(
                 "BuiltInDroplets", "CaptureKit", "ClipboardKit", "CoreKit", "DesignSystem", "DropletKit", "IslandKit",
                 "PersistenceKit", "PlatformKit", "TrayKit",
             ],
+            resources: [.process("Resources")],
             swiftSettings: mainActor
         ),
         .testTarget(

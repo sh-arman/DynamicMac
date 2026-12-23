@@ -70,6 +70,14 @@ public final class DropletRegistry {
         defaults.set(wideIDs.sorted(), forKey: Self.wideKey)
     }
 
+    /// Every Droplet in its original place and size.
+    public func reset() {
+        for droplet in droplets { setEnabled(true, droplet.info.id) }
+        for key in [Self.disabledKey, Self.orderKey, Self.wideKey] { defaults.removeObject(forKey: key) }
+        order = droplets.map(\.info.id)
+        wideIDs = Set(droplets.filter(\.info.startsWide).map(\.info.id))
+    }
+
     private var active: [any Droplet] { droplets.filter { enabledIDs.contains($0.info.id) } }
 
     private var ordered: [any Droplet] { order.compactMap { id in droplets.first { $0.info.id == id } } }

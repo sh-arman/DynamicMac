@@ -109,6 +109,64 @@ private nonisolated final class FakeKeyPoster: KeyPoster {
         #expect(await settle() == ["last"])
     }
 
+    @Test func skipsTheKindsTheUserTurnedOff() async throws {
+        service.settings.skippedKinds = [.url]
+        #expect(ClipboardSettings(defaults: defaults).skippedKinds == [.url])
+        service.refresh()
+        copy("https://example.com/page")
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(await settle() == ["last"])
+        // Asking for it by hand still works.
+        copy("https://example.com/other")
+        try await Task.sleep(for: .milliseconds(500))
+        service.saveNow()
+        #expect(await titles(after: "https://example.com/other").count == 2)
+    }
+
+    @Test func aFullHistoryMakesRoomForTheNewCopy() async throws {
+        let picture = Data(repeating: 7, count: 1_500_000)
+        for index in 0..<2 {
+            _ = try await service.store.save(
+                NewClip(
+                    kind: .text, contentHash: "\(index)", title: "\(index)", text: "",
+                    representations: [ClipRepresentation(itemIndex: 0, type: "t", data: picture + [UInt8(index)])]),
+                at: .now.addingTimeInterval(-60 + Double(index)))
+        }
+        #expect(await service.excess(days: 0, megabytes: 2) == 1)
+        #expect(await service.excess(days: 0, megabytes: 0) == 0)
+        service.settings.retentionDays = 0
+        service.settings.maxHistoryMegabytes = 2
+        service.refresh()
+        #expect(await settle() == ["last", "1"])
+    }
+
+    @Test func resettingSettingsNeverDeletesOrSavesMore() {
+        let settings = service.settings
+        settings.retentionDays = 0
+        settings.ignoredApps = ["com.example.bank"]
+        settings.skippedKinds = [.image]
+        settings.skipsSecrets = false
+        settings.pastesDirectly = true
+        service.pause(for: nil)
+        let restored = settings.values.restored
+        #expect(restored.isEnabled && restored.pausedUntil != nil)
+        #expect(restored.retentionDays == 0)
+        #expect(restored.ignoredApps == ["com.example.bank"])
+        #expect(restored.skippedKinds == [.image])
+        #expect(restored.skipsSecrets && !restored.pastesDirectly)
+    }
+
+    @Test func historyKeepsTheLastSearchOnlyWhenAsked() {
+        let model = HistoryModel(service: service) {}
+        model.query.text = "invoice"
+        model.reset()
+        #expect(model.query.text.isEmpty)
+        service.settings.keepsSearch = true
+        model.query.text = "invoice"
+        model.reset()
+        #expect(model.query.text == "invoice")
+    }
+
     @Test func copyingFromHistoryDoesNotCreateANewClip() async throws {
         service.refresh()
         copy("one")

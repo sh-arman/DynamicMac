@@ -1,5 +1,15 @@
 import AppKit
 
+/// A website the browsers are searched for.
+public nonisolated enum MediaSite: String, CaseIterable, Codable, Identifiable, Sendable {
+    case youTube, youTubeMusic
+
+    public var id: String { rawValue }
+    var name: String { self == .youTube ? "YouTube" : "YouTube Music" }
+    /// How the address of a page with a player starts.
+    var address: String { self == .youTube ? "https://www.youtube.com/watch" : "https://music.youtube.com/" }
+}
+
 /// An app that plays music or video.
 public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable, Sendable {
     case music, spotify, safari, chrome
@@ -34,6 +44,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         var isPlaying: Bool
         /// Where a browser plays it.
         var tab: Tab?
+        var site: MediaSite?
         /// `false` when the browser shows only the title of the page.
         var isControllable = true
     }
@@ -51,8 +62,8 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
 
 /// AppleScript runs on the main thread.
 @MainActor extension MediaSource {
-    func track() -> Track? {
-        isBrowser ? browserTrack() : playerTrack()
+    func track(on sites: [MediaSite]) -> Track? {
+        isBrowser ? browserTrack(on: sites) : playerTrack()
     }
 
     func send(_ command: Command, to track: Track) {
@@ -105,7 +116,9 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
 
     /// Reads the addresses of the open tabs and looks inside YouTube pages only. Private Chrome windows are skipped.
     /// Safari does not say which windows are private.
-    private func browserTrack() -> Track? {
+    private func browserTrack(on sites: [MediaSite]) -> Track? {
+        guard !sites.isEmpty else { return nil }
+        let isWanted = sites.map { "tabAddress starts with \"\($0.address)\"" }.joined(separator: " or ")
         let title = self == .chrome ? "title" : "name"
         let isPrivate = self == .chrome ? "mode of window w is \"incognito\"" : "false"
         let result = Automation.run(
@@ -117,13 +130,13 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
                         set tabAddresses to URL of tabs of window w
                         repeat with t from 1 to count tabAddresses
                             set tabAddress to (item t of tabAddresses) as text
-                            if tabAddress starts with "https://www.youtube.com/watch" or ¬
-                                tabAddress starts with "https://music.youtube.com/" then
+                            if \(isWanted) then
                                 set pageReply to ""
                                 try
                                     set pageReply to \(scriptCall(Self.readScript, window: "w", tab: "t"))
                                 end try
-                                set end of foundTabs to {w, t, \(title) of tab t of window w, pageReply}
+                                set end of foundTabs to {w, t, \(title) of tab t of window w, pageReply, ¬
+                                    tabAddress starts with "\(MediaSite.youTubeMusic.address)"}
                             end if
                         end repeat
                     end if
@@ -137,9 +150,11 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
 
     private static func browserTrack(_ row: NSAppleEventDescriptor) -> Track? {
         let values = row.items
-        guard values.count == 4 else { return nil }
+        guard values.count == 5 else { return nil }
         let tab = Tab(window: Int(values[0].int32Value), index: Int(values[1].int32Value))
-        return pageTrack(reply: values[3].stringValue ?? "", pageTitle: values[2].stringValue ?? "", tab: tab)
+        var track = pageTrack(reply: values[3].stringValue ?? "", pageTitle: values[2].stringValue ?? "", tab: tab)
+        track?.site = values[4].booleanValue ? .youTubeMusic : .youTube
+        return track
     }
 
     private struct PageReply: Decodable {

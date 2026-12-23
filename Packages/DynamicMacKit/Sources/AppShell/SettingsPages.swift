@@ -1,54 +1,8 @@
-import AppKit
-import BuiltInDroplets
 import CaptureKit
-import ClipboardKit
 import DesignSystem
 import DropletKit
 import IslandKit
-import PersistenceKit
 import SwiftUI
-import UniformTypeIdentifiers
-
-struct GeneralPage: View {
-    let container: AppContainer
-
-    var body: some View {
-        let login = container.loginItem
-        Section {
-            Toggle(
-                "Open at login",
-                isOn: Binding(get: { login.status != .disabled }, set: { login.setEnabled($0) }))
-            if login.status == .needsApproval {
-                LabeledContent("Allow DynamicMac in System Settings to finish.") {
-                    Button("Open System Settings") { login.openSystemSettings() }
-                }
-            }
-            if login.didFail {
-                Text("macOS did not accept this change. Move the app to Applications and try again.")
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .onAppear { login.refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            login.refresh()
-        }
-        Section("Storage") {
-            if let problem = container.problem {
-                StatusCard(
-                    title: problem.message, detail: problem.recovery, symbol: "exclamationmark.triangle.fill",
-                    tint: .orange)
-            } else {
-                StatusCard(
-                    title: "Storage is ready", detail: "Everything is stored on this Mac.",
-                    symbol: "checkmark.circle.fill", tint: .green)
-            }
-            LabeledContent("Data folder") {
-                Button("Show in Finder") { NSWorkspace.shared.open(container.dataDirectory) }
-            }
-        }
-        Section { Button("Show Welcome Screen") { container.showOnboarding() } }
-    }
-}
 
 struct IslandPage: View {
     let island: IslandManager
@@ -82,137 +36,6 @@ struct IslandPage: View {
     }
 }
 
-struct ClipboardPage: View {
-    let clipboard: ClipboardService
-    @State private var usage: (clips: Int, bytes: Int)?
-    @State private var newCategory = ""
-
-    var body: some View {
-        @Bindable var settings = clipboard.settings
-        Section {
-            Toggle("Save what I copy", isOn: $settings.isEnabled)
-                .onChange(of: settings.isEnabled) { clipboard.refresh() }
-            if clipboard.status == .blocked {
-                Text(
-                    "macOS is set to ask or refuse when DynamicMac reads the clipboard. To save copies automatically, allow it under Privacy & Security, Paste from Other Apps, in System Settings. Until then, use Save Current Copy Now in the menu."
-                )
-                .foregroundStyle(.secondary)
-                Button("Check Again") { clipboard.refresh() }
-            }
-            Toggle("Show a notice after each copy", isOn: $settings.showsNotices)
-        }
-        Section {
-            Toggle("Paste right away when I pick a clip", isOn: $settings.pastesDirectly)
-                .onChange(of: settings.pastesDirectly) { _, isOn in
-                    if isOn, !clipboard.canPaste { clipboard.requestPasteAccess() }
-                }
-            if settings.pastesDirectly, !clipboard.canPaste {
-                LabeledContent("Allow DynamicMac under Accessibility in System Settings.") {
-                    Button("Ask Again") { clipboard.requestPasteAccess() }
-                }
-            }
-        } footer: {
-            Text("Without this, picking a clip copies it and you press ⌘V yourself.")
-        }
-        Section("Keep") {
-            Picker("Remove clips after", selection: $settings.retentionDays) {
-                Text("1 day").tag(1)
-                Text("7 days").tag(7)
-                Text("30 days").tag(30)
-                Text("90 days").tag(90)
-                Text("1 year").tag(365)
-                Text("Never").tag(0)
-            }
-            .onChange(of: settings.retentionDays) { clipboard.purge() }
-            Picker("Largest item", selection: $settings.maxItemMegabytes) {
-                ForEach([10, 25, 50, 100], id: \.self) { Text("\($0) MB").tag($0) }
-            }
-            LabeledContent("In use") {
-                if let usage {
-                    Text("\(usage.clips) clips, \(Int64(usage.bytes).formatted(.byteCount(style: .file)))")
-                }
-            }
-            .task(id: clipboard.revision) { usage = try? await clipboard.store.usage() }
-        }
-        Section {
-            ForEach(clipboard.categories) { category in
-                LabeledContent(category.name) {
-                    Button("Delete", systemImage: "minus.circle") { Task { await clipboard.deleteCategory(category) } }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                }
-            }
-            TextField("New category", text: $newCategory)
-                .onSubmit {
-                    let name = newCategory
-                    newCategory = ""
-                    Task { await clipboard.addCategory(name) }
-                }
-        } header: {
-            Text("Categories")
-        } footer: {
-            Text(
-                "Pinned, favorite and categorized clips are never removed automatically. Deleting a category keeps its clips."
-            )
-        }
-    }
-}
-
-struct PrivacyPage: View {
-    let clipboard: ClipboardService
-    let dataDirectory: URL
-    @State private var isConfirming = false
-
-    var body: some View {
-        @Bindable var settings = clipboard.settings
-        Section {
-            Toggle("Skip text that looks like a password, key or card number", isOn: $settings.skipsSecrets)
-        } footer: {
-            Text(
-                "Copies that apps mark as private are always skipped. DynamicMac cannot recognize an ordinary password copied as plain text."
-            )
-        }
-        Section {
-            ForEach(settings.ignoredApps.sorted(by: { name($0) < name($1) }), id: \.self) { id in
-                LabeledContent(name(id)) {
-                    Button("Remove", systemImage: "minus.circle") { settings.ignoredApps.remove(id) }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                }
-            }
-            Button("Add App…", action: addApp)
-        } header: {
-            Text("Never save copies from")
-        }
-        Section {
-            Button("Erase Clipboard History…", role: .destructive) { isConfirming = true }
-                .confirmationDialog("Erase the whole clipboard history?", isPresented: $isConfirming) {
-                    Button("Erase Everything", role: .destructive) { Task { await clipboard.eraseAll() } }
-                } message: {
-                    Text("This includes pinned and favorite clips and saved screenshots. You cannot undo it.")
-                }
-        } footer: {
-            Text(
-                "The history is stored unencrypted in this Mac's user folder, like most apps' data. Turn on FileVault to protect it when the Mac is off. DynamicMac has no network access."
-            )
-        }
-    }
-
-    private func name(_ bundleID: String) -> String {
-        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)?.deletingPathExtension().lastPathComponent
-            ?? ClipboardPreferences.defaultIgnoredApps[bundleID] ?? bundleID
-    }
-
-    private func addApp() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.application]
-        panel.allowsMultipleSelection = true
-        panel.directoryURL = .applicationDirectory
-        guard panel.runModal() == .OK else { return }
-        clipboard.settings.ignoredApps.formUnion(panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier })
-    }
-}
-
 struct CapturePage: View {
     let settings: CaptureSettings
     let screenshots: ScreenshotFolder
@@ -237,8 +60,17 @@ struct CapturePage: View {
         }
         Section {
             Toggle("Make text in images searchable", isOn: $settings.recognizesText)
+            Picker("Language of the text", selection: $settings.language) {
+                Text("Automatic").tag(String?.none)
+                Divider()
+                ForEach(TextRecognizer.languages, id: \.self) { code in
+                    Text(Locale.current.localizedString(forIdentifier: code) ?? code).tag(Optional(code))
+                }
+            }
+        } header: {
+            Text("Text in images")
         } footer: {
-            Text("The text is read on this Mac.")
+            Text("The text is read on this Mac. The language also applies to Copy Text from Screen, and to new images.")
         }
         Section {
             Text("Use Copy Text from Screen in the menu, or its shortcut, and drag over any text you can see.")
@@ -266,33 +98,6 @@ struct LayoutPage: View {
     }
 }
 
-struct IntegrationsPage: View {
-    let registry: DropletRegistry
-    let integrations: AppContainer.Integrations
-
-    var body: some View {
-        section(integrations.calendar.info) { CalendarOptions(droplet: integrations.calendar) }
-        section(integrations.mail.info) { MailOptions(droplet: integrations.mail) }
-        section(integrations.music.info) { MusicOptions(droplet: integrations.music) }
-    }
-
-    private func section(_ info: DropletInfo, @ViewBuilder options: () -> some View) -> some View {
-        Section {
-            Toggle(
-                isOn: Binding {
-                    registry.enabledIDs.contains(info.id)
-                } set: {
-                    registry.setEnabled($0, info.id)
-                }
-            ) {
-                Label(info.id == "calendar" ? "Calendar and meetings" : info.name, systemImage: info.symbol)
-                    .font(.headline)
-            }
-            if registry.enabledIDs.contains(info.id) { options() }
-        }
-    }
-}
-
 struct ShortcutsPage: View {
     let model: ShortcutModel
 
@@ -304,56 +109,5 @@ struct ShortcutsPage: View {
         } footer: {
             Text("Shortcuts work in every app. Use ⌘ or ⌃ with another key.")
         }
-    }
-}
-
-/// Shown on the About page. Fields that are `nil` stay hidden.
-private enum Creator {
-    static let name = "Shajedul Hasan Arman"
-    static let email: String? = nil
-    static let links: [(title: String, symbol: String, address: String)] = [
-        ("LinkedIn", "person.crop.square", "https://www.linkedin.com/in/armanhasan98/"),
-        ("Website", "globe", "https://sh-arman.github.io/website/"),
-        ("GitHub", "chevron.left.forwardslash.chevron.right", "https://github.com/sh-arman"),
-    ]
-}
-
-struct AboutPage: View {
-    var body: some View {
-        Section {
-            VStack(spacing: Spacing.small) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 112, height: 112)
-                    .accessibilityHidden(true)
-                Text("DynamicMac").font(.pageTitle)
-                Text("Version \(version)").foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, Spacing.small)
-        }
-        Section("Creator") {
-            Text(Creator.name).font(.headline)
-            ForEach(Creator.links, id: \.address) { link in
-                if let url = URL(string: link.address) {
-                    Link(destination: url) { Label(link.title, systemImage: link.symbol) }
-                }
-            }
-            if let email = Creator.email, let url = URL(string: "mailto:\(email)") {
-                Link(destination: url) { Label(email, systemImage: "envelope") }
-            }
-        }
-        Section {
-            Text("DynamicMac never uses the network. What it stores stays on this Mac.").foregroundStyle(.secondary)
-        } footer: {
-            Text(
-                "DynamicMac is free, open source software under the MIT license. Anyone may use, study, change and share it."
-            )
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(.top, Spacing.small)
-        }
-    }
-
-    private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–"
     }
 }

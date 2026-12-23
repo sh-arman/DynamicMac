@@ -1,19 +1,40 @@
 import AppKit
+import BuiltInDroplets
 import DesignSystem
+import DropletKit
 import SwiftUI
 
 struct SettingsView: View {
     enum Page: String, CaseIterable, Identifiable {
         case general = "General"
         case appearance = "Appearance"
+        case shortcuts = "Shortcuts"
         case island = "Island"
         case layout = "Layout"
-        case integrations = "Integrations"
         case clipboard = "Clipboard"
         case capture = "Screenshots"
-        case shortcuts = "Shortcuts"
+        case calendar = "Calendar"
+        case mail = "Mail"
+        case nowPlaying = "Now Playing"
+        case music = "Apple Music"
+        case spotify = "Spotify"
+        case youTube = "YouTube"
+        case youTubeMusic = "YouTube Music"
+        case safari = "Safari"
+        case chrome = "Google Chrome"
         case privacy = "Privacy"
         case about = "About"
+
+        static let groups: [(title: String, pages: [Page])] = [
+            ("App", [.general, .appearance, .shortcuts]),
+            ("Island", [.island, .layout]),
+            ("Content", [.clipboard, .capture]),
+            (
+                "Integrations",
+                [.calendar, .mail, .nowPlaying, .music, .spotify, .youTube, .youTubeMusic, .safari, .chrome]
+            ),
+            ("Trust", [.privacy, .about]),
+        ]
 
         var id: String { rawValue }
 
@@ -21,12 +42,20 @@ struct SettingsView: View {
             switch self {
             case .general: "gearshape.fill"
             case .appearance: "paintbrush.fill"
+            case .shortcuts: "command"
             case .island: "capsule.tophalf.filled"
             case .layout: "square.grid.2x2.fill"
-            case .integrations: "link"
             case .clipboard: "doc.on.clipboard.fill"
             case .capture: "text.viewfinder"
-            case .shortcuts: "command"
+            case .calendar: "calendar"
+            case .mail: "envelope.fill"
+            case .nowPlaying: "play.fill"
+            case .music: "music.note"
+            case .spotify: "waveform"
+            case .youTube: "play.rectangle.fill"
+            case .youTubeMusic: "play.circle.fill"
+            case .safari: "safari.fill"
+            case .chrome: "globe"
             case .privacy: "hand.raised.fill"
             case .about: "info"
             }
@@ -34,32 +63,43 @@ struct SettingsView: View {
 
         var color: Color {
             switch self {
-            case .general: .gray
-            case .appearance: .pink
+            case .general, .about: .gray
+            case .appearance, .nowPlaying: .pink
+            case .shortcuts: .indigo
             case .island: .black
             case .layout: .orange
-            case .integrations: .green
-            case .clipboard: .blue
+            case .clipboard, .mail, .safari: .blue
             case .capture: .purple
-            case .shortcuts: .indigo
+            case .calendar, .music, .youTube, .youTubeMusic: .red
+            case .spotify, .chrome: .green
             case .privacy: .teal
-            case .about: .gray
             }
         }
     }
 
     let container: AppContainer
-    @State private var page = Page.general
+
+    private var page: Page { container.settingsPage }
 
     var body: some View {
         HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: Spacing.hair) {
-                ForEach(Page.allCases) { item in
-                    SidebarRow(page: item, isSelected: item == page) { page = item }
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spacing.hair) {
+                    ForEach(Page.groups, id: \.title) { group in
+                        Text(group.title)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.leading, Spacing.small)
+                            .padding(.top, group.title == Page.groups[0].title ? 0 : Spacing.small)
+                            .accessibilityAddTraits(.isHeader)
+                        ForEach(group.pages) { item in
+                            SidebarRow(page: item, isSelected: item == page) { container.settingsPage = item }
+                        }
+                    }
                 }
-                Spacer()
+                .padding(Spacing.small)
             }
-            .padding(Spacing.small)
+            .scrollIndicators(.never)
             .frame(width: 204)
             .cardSurface(radius: Radius.widget)
             .padding(Spacing.small)
@@ -82,29 +122,58 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var content: some View {
+        let (calendar, mail, music) = (
+            container.integrations.calendar, container.integrations.mail, container.integrations.music
+        )
         switch page {
         case .general: GeneralPage(container: container)
         case .appearance: AppearancePage(appearance: container.appearance, island: container.island)
+        case .shortcuts: ShortcutsPage(model: container.shortcuts)
         case .island: IslandPage(island: container.island)
         case .layout: LayoutPage(registry: container.droplets, island: container.island)
-        case .integrations: IntegrationsPage(registry: container.droplets, integrations: container.integrations)
         case .clipboard:
             if let storage = container.storage { ClipboardPage(clipboard: storage.clipboard) } else { unavailable }
-        case .privacy:
-            if let storage = container.storage {
-                PrivacyPage(clipboard: storage.clipboard, dataDirectory: container.dataDirectory)
-            } else {
-                unavailable
-            }
         case .capture:
             if let storage = container.storage {
                 CapturePage(settings: storage.captureSettings, screenshots: storage.screenshots)
             } else {
                 unavailable
             }
-        case .shortcuts: ShortcutsPage(model: container.shortcuts)
+        case .calendar: integration(calendar.info) { CalendarOptions(droplet: calendar) }
+        case .mail: integration(mail.info) { MailOptions(droplet: mail) }
+        case .nowPlaying: integration(music.info) { MusicOptions(droplet: music) }
+        case .music: integration(music.info) { SourceOptions(droplet: music, source: .music) }
+        case .spotify: integration(music.info) { SourceOptions(droplet: music, source: .spotify) }
+        case .youTube: integration(music.info) { SiteOptions(droplet: music, site: .youTube) }
+        case .youTubeMusic: integration(music.info) { SiteOptions(droplet: music, site: .youTubeMusic) }
+        case .safari: integration(music.info) { SourceOptions(droplet: music, source: .safari) }
+        case .chrome: integration(music.info) { SourceOptions(droplet: music, source: .chrome) }
+        case .privacy:
+            if let storage = container.storage {
+                PrivacyPage(container: container, storage: storage)
+            } else {
+                unavailable
+            }
         case .about: AboutPage()
         }
+    }
+
+    /// A service does no work and has no options while its module is not in the island.
+    @ViewBuilder private func integration(_ info: DropletInfo, @ViewBuilder options: () -> some View) -> some View {
+        let isUsed = container.droplets.enabledIDs.contains(info.id)
+        Section {
+            Toggle(
+                isOn: Binding {
+                    isUsed
+                } set: {
+                    container.droplets.setEnabled($0, info.id)
+                }
+            ) {
+                Text("Show \(info.name) in the island")
+                Text(info.summary)
+            }
+        }
+        if isUsed { options() }
     }
 
     private var unavailable: some View {

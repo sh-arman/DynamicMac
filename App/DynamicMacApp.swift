@@ -7,9 +7,7 @@ struct DynamicMacApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
-        MenuBarExtra("DynamicMac", systemImage: "capsule.tophalf.filled") {
-            MenuBarContent(container: delegate.container)
-        }
+        MenuBarScene(container: delegate.container)
     }
 }
 
@@ -21,6 +19,12 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         container.start()
+    }
+
+    /// Opening the app again leads to its settings, also when the menu bar icon is hidden.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        container.openSettings()
+        return false
     }
 
     /// Two copies would write to the same history. The sandbox does not let this one close the other.

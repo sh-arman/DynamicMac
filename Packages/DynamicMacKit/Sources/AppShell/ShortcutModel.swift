@@ -66,6 +66,14 @@ final class ShortcutModel {
         register(command)
     }
 
+    func reset() {
+        for command in AppCommand.allCases {
+            defaults.removeObject(forKey: Self.key(command))
+            shortcuts[command] = command.defaultShortcut
+        }
+        resume()
+    }
+
     /// Lets the user press a combination this app already uses while recording a new one.
     func suspend() {
         for command in AppCommand.allCases { center.set(nil, for: command.rawValue) {} }

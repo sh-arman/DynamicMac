@@ -5,7 +5,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension ClipKind {
-    var title: String {
+    public var title: String {
         switch self {
         case .text: "Text"
         case .richText: "Rich text"
@@ -17,7 +17,7 @@ extension ClipKind {
         }
     }
 
-    var symbol: String {
+    public var symbol: String {
         switch self {
         case .text: "text.alignleft"
         case .richText: "textformat"

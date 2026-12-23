@@ -19,6 +19,7 @@ public final class AppContainer {
     public static let temporaryDataArgument = "--temporary-data"
 
     let dataDirectory: URL
+    let general: GeneralSettings
     let loginItem: LoginItemModel
     let onboarding: OnboardingModel
     let island: IslandManager
@@ -26,6 +27,8 @@ public final class AppContainer {
     let shortcuts: ShortcutModel
     let appearance: AppearanceSettings
     let integrations: Integrations
+    /// The page the settings window shows.
+    var settingsPage = SettingsView.Page.general
     /// `nil` when the database could not be opened. Everything that does not store data still works.
     let storage: Storage?
     let problem: (any UserFacingError)?
@@ -54,6 +57,7 @@ public final class AppContainer {
         keyPoster: any KeyPoster = SystemKeyPoster()
     ) {
         self.dataDirectory = dataDirectory
+        general = GeneralSettings(defaults: defaults)
         self.loginItem = LoginItemModel(service: loginItem)
         onboarding = OnboardingModel(defaults: defaults)
 
@@ -168,7 +172,25 @@ public final class AppContainer {
             activity = SystemActivity { storage.clipboard.setAwake($0) }
         }
         shortcuts.start { [weak self] in self?.run($0) }
-        if !onboarding.isFinished { showOnboarding() }
+        if !onboarding.isFinished { showOnboarding() } else if general.opensSettingsAtLaunch { openSettings() }
+    }
+
+    /// Everything the user made stays: clips, files, favorite apps and the folder with screenshots.
+    func resetSettings() {
+        general.reset()
+        appearance.reset()
+        appearance.apply()
+        shortcuts.reset()
+        island.settings.reset()
+        island.settingsChanged()
+        droplets.reset()
+        integrations.calendar.settings.reset()
+        integrations.mail.settings.reset()
+        integrations.music.settings.reset()
+        guard let storage else { return }
+        storage.clipboard.settings.values = storage.clipboard.settings.restored
+        storage.captureSettings.recognizesText = true
+        storage.captureSettings.language = nil
     }
 
     func run(_ command: AppCommand) {
@@ -185,8 +207,8 @@ public final class AppContainer {
         }
     }
 
-    func openSettings() {
-        windows.show("Settings", size: CGSize(width: 860, height: 620)) {
+    public func openSettings() {
+        windows.show("Settings", size: CGSize(width: 880, height: 700)) {
             SettingsView(container: self).styled(by: appearance)
         }
     }
@@ -203,7 +225,7 @@ public final class AppContainer {
 
     private func captureScreenText() {
         guard textCapture == nil else { return }
-        let capture = ScreenTextCapture { [weak self] outcome in
+        let capture = ScreenTextCapture(language: storage?.captureSettings.language) { [weak self] outcome in
             guard let self else { return }
             textCapture = nil
             switch outcome {

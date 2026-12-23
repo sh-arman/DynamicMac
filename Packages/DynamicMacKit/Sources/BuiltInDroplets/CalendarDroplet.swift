@@ -52,16 +52,14 @@ public final class CalendarDroplet: Droplet {
         let calendars: [(id: String, name: String, color: Color)]
     }
 
-    enum Access { case unknown, denied, granted }
-
     let settings: CalendarSettings
-    private(set) var access = Access.unknown
+    private(set) var access = Automation.Access.undecided
     private(set) var events: [Event] = []
     private(set) var now = Date.now
     @ObservationIgnored private var store: EKEventStore?
     @ObservationIgnored private var observer: (any NSObjectProtocol)?
     @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private var loadedAt = Date.distantPast
+    private(set) var loadedAt = Date.distantPast
     @ObservationIgnored private var reminded: Set<String> = []
     @ObservationIgnored private let present: (IslandNotice) -> Void
 
@@ -109,6 +107,10 @@ public final class CalendarDroplet: Droplet {
     func requestAccess() async {
         _ = try? await EKEventStore().requestFullAccessToEvents()
         start()
+    }
+
+    static func openPrivacySettings() {
+        Automation.open("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
     }
 
     /// Every calendar on this Mac, by account.
@@ -183,7 +185,7 @@ public final class CalendarDroplet: Droplet {
         access =
             switch EKEventStore.authorizationStatus(for: .event) {
             case .fullAccess: .granted
-            case .notDetermined: .unknown
+            case .notDetermined: .undecided
             default: .denied
             }
     }
@@ -230,13 +232,13 @@ private struct CalendarWidget: View {
         VStack(alignment: .leading, spacing: Spacing.snug) {
             WidgetHeader(info: info)
             switch droplet.access {
-            case .unknown:
+            case .undecided, .notRunning:
                 Prompt("See your next events and join meetings.", symbol: "calendar.badge.plus") {
                     Button("Connect") { Task { await droplet.requestAccess() } }
                 }
             case .denied:
                 Prompt("Calendar access is off.", symbol: "calendar.badge.exclamationmark") {
-                    Button("Open Settings") { CalendarOptions.openPrivacySettings() }
+                    Button("Open Settings") { CalendarDroplet.openPrivacySettings() }
                 }
             case .granted:
                 if droplet.events.isEmpty {
@@ -272,95 +274,5 @@ private struct EventRow: View {
         let isToday = Calendar.current.isDateInToday(event.start)
         if event.isAllDay { return isToday ? "Today" : event.start.formatted(.dateTime.weekday()) }
         return event.start.formatted(isToday ? .dateTime.hour().minute() : .dateTime.weekday().hour().minute())
-    }
-}
-
-/// The options for calendars and meetings in Settings.
-public struct CalendarOptions: View {
-    private let droplet: CalendarDroplet
-
-    public init(droplet: CalendarDroplet) {
-        self.droplet = droplet
-    }
-
-    static func openPrivacySettings() {
-        Automation.open("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
-    }
-
-    public var body: some View {
-        @Bindable var settings = droplet.settings
-        Group {
-            switch droplet.access {
-            case .unknown:
-                LabeledContent("Not connected yet") {
-                    Button("Connect") { Task { await droplet.requestAccess() } }
-                }
-            case .denied:
-                LabeledContent("Turned off in System Settings") {
-                    Button("Allow…", action: Self.openPrivacySettings)
-                }
-            case .granted:
-                ForEach(droplet.sources) { source in
-                    DisclosureGroup(source.name) {
-                        ForEach(source.calendars, id: \.id) { calendar in
-                            Toggle(
-                                isOn: Binding {
-                                    !settings.hiddenCalendars.contains(calendar.id)
-                                } set: {
-                                    if $0 {
-                                        settings.hiddenCalendars.remove(calendar.id)
-                                    } else {
-                                        settings.hiddenCalendars.insert(calendar.id)
-                                    }
-                                }
-                            ) {
-                                Label {
-                                    Text(calendar.name)
-                                } icon: {
-                                    Circle().fill(calendar.color).frame(width: 10, height: 10)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Picker("Show", selection: $settings.days) {
-                Text("Today").tag(1)
-                Text("Today and tomorrow").tag(2)
-                Text("The next 7 days").tag(7)
-            }
-            Toggle("Show all-day events", isOn: $settings.showsAllDay)
-            Toggle("Show only events with a meeting link", isOn: $settings.showsOnlyMeetings)
-            Picker("Remind me", selection: $settings.reminderMinutes) {
-                Text("Never").tag(0)
-                Text("1 minute before").tag(1)
-                Text("5 minutes before").tag(5)
-                Text("10 minutes before").tag(10)
-                Text("15 minutes before").tag(15)
-            }
-            if settings.reminderMinutes > 0 {
-                Toggle("Remind me only about meetings", isOn: $settings.remindsOnlyMeetings)
-            }
-            Toggle("Count down beside the notch from 10 minutes before", isOn: $settings.showsCountdown)
-            AccountsButton()
-        }
-        .onChange(of: settings.hiddenCalendars) { droplet.load() }
-        .onChange(of: settings.days) { droplet.load() }
-        .onChange(of: settings.showsAllDay) { droplet.load() }
-        .onChange(of: settings.showsOnlyMeetings) { droplet.load() }
-    }
-}
-
-/// Google and Microsoft accounts are added to macOS, which signs in and syncs. This app never sees a password.
-struct AccountsButton: View {
-    var body: some View {
-        LabeledContent {
-            Button("Add Account…") {
-                Automation.open("x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension")
-            }
-        } label: {
-            Text("Google, Outlook and Exchange")
-            Text("Add the account to this Mac once. macOS signs in and keeps it in sync.")
-        }
     }
 }

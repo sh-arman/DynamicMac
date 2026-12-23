@@ -278,6 +278,50 @@ struct AppShellTests {
         #expect(values.look.island.backdrop == .solid)
     }
 
+    @Test func resetRestoresEverySettingAndKeepsContent() {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let container = makeContainer()
+        container.general.showsMenuBarIcon = false
+        container.appearance.theme = .dark
+        container.shortcuts.set(nil, for: .history)
+        container.island.settings.opensOnHover = false
+        container.droplets.setEnabled(false, "battery")
+        container.droplets.move("mail", to: "timer")
+        container.droplets.setWide(true, "timer")
+        container.integrations.mail.settings.minutes = 15
+        container.integrations.music.settings.skippedSites = [.youTube]
+        container.storage?.clipboard.settings.retentionDays = 0
+        container.storage?.captureSettings.language = "de-DE"
+        container.storage?.captureSettings.screenshotFolder = Data([1])
+        container.resetSettings()
+        // A second container reads what was saved, not what is in memory.
+        let again = makeContainer()
+        for container in [container, again] {
+            #expect(container.general.values == GeneralPreferences())
+            #expect(container.appearance.values == AppearancePreferences())
+            #expect(container.shortcuts.shortcuts[.history] == AppCommand.history.defaultShortcut)
+            #expect(container.island.settings.values == IslandPreferences())
+            #expect(container.droplets.unused.isEmpty)
+            #expect(container.droplets.order == container.droplets.droplets.map(\.info.id))
+            #expect(!container.droplets.wideIDs.contains("timer"))
+            #expect(container.integrations.mail.settings.values == MailPreferences())
+            #expect(container.integrations.music.settings.values == MusicPreferences())
+            #expect(container.storage?.clipboard.settings.retentionDays == 0)
+            #expect(container.storage?.captureSettings.language == nil)
+            #expect(container.storage?.captureSettings.screenshotFolder == Data([1]))
+        }
+    }
+
+    @Test func everySettingsPageHasOnePlace() {
+        #expect(SettingsView.Page.groups.flatMap(\.pages) == SettingsView.Page.allCases)
+    }
+
+    @Test func legalTextsComeWithTheApp() {
+        #expect(Document.privacy.paragraphs.count > 10)
+        let licenses = Document.licenses.paragraphs.joined()
+        #expect(licenses.contains("GRDB.swift") && licenses.contains("WITHOUT WARRANTY OF ANY KIND"))
+    }
+
     @Test func settingsOfOlderVersionsStillLoad() {
         // The names and types that version 0.2 saved, with one value that no longer makes sense.
         defaults.set("dark", forKey: "theme")

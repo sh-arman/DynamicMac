@@ -94,10 +94,28 @@ struct ClipStoreTests {
         let favorite = try await store.save(clip("favorite"), at: old)
         try await store.setPinned(true, pinned.id)
         try await store.setFavorite(true, favorite.id)
-        try await store.removeClips(olderThan: .now)
+        try await store.removeExpired(olderThan: .now, maxBytes: nil)
         let left = Set(try await store.clips(ClipQuery()).map(\.id))
         #expect(left == [pinned.id, favorite.id])
         #expect(!left.contains(plain.id))
+    }
+
+    @Test func sizeLimitRemovesTheOldestFirst() async throws {
+        var ids: [Int64] = []
+        for index in 0..<5 {
+            let data = Data(repeating: UInt8(index), count: 100_000)
+            let saved = try await store.save(
+                clip("\(index)", data: data), at: Date(timeIntervalSince1970: Double(index + 1)))
+            ids.append(saved.id)
+        }
+        // A pinned clip stays and leaves the whole limit to the others.
+        try await store.setPinned(true, ids[0])
+        #expect(try await store.expired(olderThan: nil, maxBytes: 500_000).isEmpty)
+        #expect(try await store.expired(olderThan: nil, maxBytes: 250_000).sorted() == [ids[1], ids[2]])
+        #expect(try await store.expired(olderThan: Date(timeIntervalSince1970: 2.5), maxBytes: nil) == [ids[1]])
+        try await store.removeExpired(olderThan: nil, maxBytes: 250_000)
+        #expect(Set(try await store.clips(ClipQuery()).map(\.id)) == [ids[0], ids[3], ids[4]])
+        #expect(blobFiles.count == 3)
     }
 
     @Test func sharedContentSurvivesUntilItsLastClipIsDeleted() async throws {

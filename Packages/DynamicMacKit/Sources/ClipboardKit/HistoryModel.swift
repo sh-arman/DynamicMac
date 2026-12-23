@@ -30,7 +30,7 @@ final class HistoryModel {
     var selected: Clip? { clips.first { $0.id == selectedID } }
 
     func reset() {
-        query = ClipQuery()
+        if !service.settings.keepsSearch { query = ClipQuery() }
         shouldSelectFirst = true
         selectedID = clips.first?.id
         openCount += 1

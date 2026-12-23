@@ -3,19 +3,27 @@ import Foundation
 import Vision
 
 /// Reads text in images on this Mac. Nothing is sent anywhere.
-nonisolated enum TextRecognizer {
-    @concurrent static func text(in data: Data) async throws -> String {
-        try recognize(VNImageRequestHandler(data: data))
-    }
-
-    @concurrent static func text(in image: CGImage) async throws -> String {
-        try recognize(VNImageRequestHandler(cgImage: image))
-    }
-
-    private static func recognize(_ handler: VNImageRequestHandler) throws -> String {
+public nonisolated enum TextRecognizer {
+    /// The languages this version of macOS can read.
+    public static var languages: [String] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
-        request.automaticallyDetectsLanguage = true
+        return (try? request.supportedRecognitionLanguages()) ?? []
+    }
+
+    @concurrent static func text(in data: Data, language: String?) async throws -> String {
+        try recognize(VNImageRequestHandler(data: data), language)
+    }
+
+    @concurrent static func text(in image: CGImage, language: String?) async throws -> String {
+        try recognize(VNImageRequestHandler(cgImage: image), language)
+    }
+
+    private static func recognize(_ handler: VNImageRequestHandler, _ language: String?) throws -> String {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.automaticallyDetectsLanguage = language == nil
+        if let language { request.recognitionLanguages = [language] }
         try handler.perform([request])
         return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
     }

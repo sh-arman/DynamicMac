@@ -3,7 +3,7 @@
 A native macOS app that turns the top of your screen into a small workspace. Everything stays on your Mac.
 
 - **Island:** opens from the notch, or floats at the top of a display without one.
-- **Clipboard history:** search text, links, images, files, code and colors. Pin, favorite and sort clips into categories.
+- **Clipboard history:** search text, links, images, files, code and colors. Pin, favorite and sort clips into categories. Choose which kinds are saved, for how long and how much.
 - **Text in images:** screenshots and pictures become searchable. Copy text from anything on screen.
 - **File tray:** drop files on the island and drag them out later. Your files are never moved.
 - **Now playing:** Music, Spotify, and YouTube and YouTube Music in Safari and Chrome, with play, skip and seek.
@@ -21,7 +21,7 @@ A native macOS app that turns the top of your screen into a small workspace. Eve
 | ⌃⌥I | Open the island |
 | ⌃⌥T | Copy text from the screen |
 
-Change them in Settings.
+Change them in Settings. If you hide the menu bar icon, open DynamicMac again from Applications to get to its settings.
 
 ## Privacy
 
@@ -38,7 +38,7 @@ Change them in Settings.
 | Calendar | You connect Calendar | Showing your next events and meeting links |
 | Automation | You connect Now Playing or Mail, for each app | Controlling Music, Spotify and YouTube pages, and reading the sender, subject and date of new mail |
 
-All of them are optional.
+All of them are optional. Settings, Privacy shows which ones are allowed. The full [privacy policy](Packages/DynamicMacKit/Sources/AppShell/Resources/PrivacyPolicy.md) is in the app too.
 
 ## Accounts and browsers
 

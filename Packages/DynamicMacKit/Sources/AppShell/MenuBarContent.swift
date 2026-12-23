@@ -2,14 +2,25 @@ import AppKit
 import ClipboardKit
 import SwiftUI
 
-public struct MenuBarContent: View {
+public struct MenuBarScene: Scene {
     private let container: AppContainer
 
     public init(container: AppContainer) {
         self.container = container
     }
 
-    public var body: some View {
+    public var body: some Scene {
+        @Bindable var general = container.general
+        MenuBarExtra(
+            "DynamicMac", systemImage: "capsule.tophalf.filled", isInserted: $general.showsMenuBarIcon
+        ) { MenuBarContent(container: container) }
+    }
+}
+
+private struct MenuBarContent: View {
+    let container: AppContainer
+
+    var body: some View {
         if let problem = container.problem {
             Text(problem.message)
             Divider()
@@ -42,11 +53,7 @@ private struct ClipboardMenu: View {
         case .paused:
             Button("Resume Clipboard History") { clipboard.resume() }
         case .watching:
-            Menu("Pause Clipboard History") {
-                Button("For 5 Minutes") { clipboard.pause(for: 300) }
-                Button("For 1 Hour") { clipboard.pause(for: 3600) }
-                Button("Until I Resume") { clipboard.pause(for: nil) }
-            }
+            PauseMenu("Pause Clipboard History", clipboard: clipboard)
         case .blocked:
             Text("macOS blocks clipboard reading")
         }

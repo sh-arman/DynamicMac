@@ -241,13 +241,35 @@ public actor ClipStore {
         try remove("id = ?", [id])
     }
 
-    /// Never removes pinned, favorite or categorized clips.
-    public func removeClips(olderThan date: Date) throws {
-        try remove(
-            """
-            last_copied_at < ? AND pin_order IS NULL AND is_favorite = 0
-                AND id NOT IN (SELECT clip_id FROM clip_category)
-            """, [date.timeIntervalSince1970])
+    /// The clips that go when the history is limited to an age, a size or both.
+    /// Pinned, favorite and categorized clips never go and do not count.
+    public func expired(olderThan date: Date?, maxBytes: Int?) throws -> [Int64] {
+        // Runs after every copy, so the usual case only adds up the sizes.
+        if date == nil, try usage().bytes <= maxBytes ?? .max { return [] }
+        return try pool.read { db in
+            try Int64.fetchAll(
+                db,
+                sql: """
+                    WITH candidate AS (
+                        SELECT id, last_copied_at, (
+                            SELECT coalesce(sum(byte_count), 0) FROM blob WHERE sha256 IN (
+                                SELECT blob_sha256 FROM clip_representation WHERE clip_id = clip.id
+                                UNION SELECT clip.thumbnail_sha256)
+                        ) AS bytes
+                        FROM clip WHERE pin_order IS NULL AND is_favorite = 0
+                            AND id NOT IN (SELECT clip_id FROM clip_category)
+                    ), counted AS (
+                        SELECT *, sum(bytes) OVER (ORDER BY last_copied_at DESC, id DESC) AS total FROM candidate
+                    )
+                    SELECT id FROM counted WHERE last_copied_at < ? OR total > ?
+                    """, arguments: [date?.timeIntervalSince1970 ?? 0, maxBytes ?? .max])
+        }
+    }
+
+    public func removeExpired(olderThan date: Date?, maxBytes: Int?) throws {
+        let ids = try expired(olderThan: date, maxBytes: maxBytes)
+        guard !ids.isEmpty else { return }
+        try remove("id IN (SELECT value FROM json_each(?))", ["[\(ids.map(String.init).joined(separator: ","))]"])
     }
 
     /// Removes every clip and everything on disk that could still contain one.

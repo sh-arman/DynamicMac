@@ -13,9 +13,11 @@ public final class ScreenTextCapture {
     }
 
     private var windows: [SelectionWindow] = []
+    private let language: String?
     private let onFinish: (Outcome) -> Void
 
-    public init(onFinish: @escaping (Outcome) -> Void) {
+    public init(language: String?, onFinish: @escaping (Outcome) -> Void) {
+        self.language = language
         self.onFinish = onFinish
     }
 
@@ -52,13 +54,13 @@ public final class ScreenTextCapture {
         Task {
             // Gives the window server time to remove the selection windows.
             try? await Task.sleep(for: .milliseconds(60))
-            onFinish(await Self.recognize(area, displayID: displayID, scale: scale))
+            onFinish(await Self.recognize(area, displayID: displayID, scale: scale, language: language))
         }
     }
 
-    @concurrent private nonisolated static func recognize(_ area: CGRect, displayID: UInt32, scale: CGFloat) async
-        -> Outcome
-    {
+    @concurrent private nonisolated static func recognize(
+        _ area: CGRect, displayID: UInt32, scale: CGFloat, language: String?
+    ) async -> Outcome {
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             guard let display = content.displays.first(where: { $0.displayID == displayID }) else { return .failed }
@@ -69,7 +71,7 @@ public final class ScreenTextCapture {
             configuration.showsCursor = false
             let image = try await SCScreenshotManager.captureImage(
                 contentFilter: SCContentFilter(display: display, excludingWindows: []), configuration: configuration)
-            let text = try await TextRecognizer.text(in: image)
+            let text = try await TextRecognizer.text(in: image, language: language)
             return text.isEmpty ? .nothingFound : .text(text)
         } catch {
             Log.app.error("Screen text capture failed: \(error.localizedDescription, privacy: .private)")

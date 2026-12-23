@@ -65,6 +65,9 @@ public final class MailDroplet: Droplet {
     private(set) var unread = 0
     private(set) var messages: [Message] = []
     private(set) var accounts: [String] = []
+    private(set) var checkedAt: Date?
+    /// Mail was open and allowed, but did not answer the last time.
+    private(set) var didFail = false
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var known: Set<String>?
     @ObservationIgnored private let present: (IslandNotice) -> Void
@@ -92,7 +95,7 @@ public final class MailDroplet: Droplet {
     public func stop() {
         task?.cancel()
         (task, known) = (nil, nil)
-        (unread, messages) = (0, [])
+        (unread, messages, checkedAt, didFail) = (0, [], nil, false)
     }
 
     public func makeView() -> AnyView { AnyView(MailWidget(info: info, droplet: self)) }
@@ -108,8 +111,11 @@ public final class MailDroplet: Droplet {
             return
         }
         access = await Automation.access(to: Self.bundleID, asking: false)
-        guard access == .granted, let result = Automation.run(Self.script, in: Self.bundleID)?.items, result.count == 3
-        else { return }
+        guard access == .granted else { return }
+        let result = Automation.run(Self.script, in: Self.bundleID)?.items ?? []
+        didFail = result.count != 3
+        guard !didFail else { return }
+        checkedAt = .now
         accounts = result[1].items.compactMap(\.stringValue)
         update(total: Int(result[0].int32Value), found: result[2].items.compactMap(Self.message))
     }
@@ -261,65 +267,5 @@ private struct MailWidget: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint("Opens the message in Mail")
-    }
-}
-
-/// The options for mail in Settings.
-public struct MailOptions: View {
-    private let droplet: MailDroplet
-
-    public init(droplet: MailDroplet) {
-        self.droplet = droplet
-    }
-
-    public var body: some View {
-        @Bindable var settings = droplet.settings
-        if MailDroplet.isAvailable {
-            LabeledContent {
-                switch droplet.access {
-                case .undecided: Button("Connect") { Task { await droplet.connect() } }
-                case .denied: Button("Allow…") { Automation.openPrivacySettings() }
-                case .notRunning, nil: Button("Open Mail") { Automation.launch(MailDroplet.bundleID) }
-                case .granted: Text("Connected").foregroundStyle(.secondary)
-                }
-            } label: {
-                HStack(spacing: Spacing.medium) {
-                    AppIcon(bundleID: MailDroplet.bundleID).frame(width: 28, height: 28).accessibilityHidden(true)
-                    Text("Mail app")
-                }
-            }
-            .task { await droplet.refresh() }
-            ForEach(droplet.accounts, id: \.self) { account in
-                Toggle(
-                    account,
-                    isOn: Binding {
-                        !settings.hiddenAccounts.contains(account)
-                    } set: {
-                        if $0 {
-                            settings.hiddenAccounts.remove(account)
-                        } else {
-                            settings.hiddenAccounts.insert(account)
-                        }
-                        Task { await droplet.refresh() }
-                    })
-            }
-            Picker("Check every", selection: $settings.minutes) {
-                Text("Minute").tag(1)
-                Text("2 minutes").tag(2)
-                Text("5 minutes").tag(5)
-                Text("15 minutes").tag(15)
-            }
-            Toggle("Show a notice for new mail", isOn: $settings.showsNotices)
-            Toggle("Show subjects", isOn: $settings.showsSubjects)
-            Toggle("Show the unread count beside the notch", isOn: $settings.showsBesideNotch)
-            AccountsButton()
-            Text(
-                "DynamicMac reads the sender, subject and date of the newest messages in the Mail app, never their text. The new Outlook app does not let other apps read its mail, so add the Outlook account to Mail instead."
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
-        } else {
-            Text("This version cannot read other apps.").foregroundStyle(.secondary)
-        }
     }
 }

@@ -143,16 +143,23 @@ public final class ClipboardService {
         Task {
             do {
                 let clip = try await Self.build(content, source: app, skipsSecrets: skipsSecrets)
-                guard eraseCount == self.eraseCount else { return }
-                onSave(try await store.save(clip, at: date))
-                problem = nil
-                await reload()
+                guard eraseCount == self.eraseCount, isManual || !settings.skippedKinds.contains(clip.kind) else {
+                    return
+                }
+                try await add(clip, at: date)
             } catch let reason as SkipReason {
                 if isManual { onMessage(Self.explanation(reason), "exclamationmark.circle") }
             } catch {
                 report(error, "Could not save the last copy. Check the free space on this Mac.")
             }
         }
+    }
+
+    private func add(_ clip: NewClip, at date: Date = .now) async throws {
+        onSave(try await store.save(clip, at: date))
+        problem = nil
+        if let maxBytes { try await store.removeExpired(olderThan: nil, maxBytes: maxBytes) }
+        await reload()
     }
 
     @concurrent private nonisolated static func build(
@@ -316,8 +323,7 @@ public final class ClipboardService {
             return
         }
         do {
-            onSave(try await store.save(clip))
-            await reload()
+            try await add(clip)
         } catch {
             report(error, "Could not save the screenshot.")
         }
@@ -341,9 +347,23 @@ public final class ClipboardService {
 
     public func purge() {
         lastPurge = .now
-        guard settings.retentionDays > 0 else { return }
-        let limit = Date.now.addingTimeInterval(-Double(settings.retentionDays) * 86_400)
-        Task { await change { try await $0.removeClips(olderThan: limit) } }
+        let (date, maxBytes) = (Self.oldestDate(days: settings.retentionDays), maxBytes)
+        guard date != nil || maxBytes != nil else { return }
+        Task { await change { try await $0.removeExpired(olderThan: date, maxBytes: maxBytes) } }
+    }
+
+    /// How many clips these limits would remove now.
+    public func excess(days: Int, megabytes: Int) async -> Int {
+        let (date, bytes) = (Self.oldestDate(days: days), Self.bytes(megabytes))
+        return (try? await store.expired(olderThan: date, maxBytes: bytes).count) ?? 0
+    }
+
+    private var maxBytes: Int? { Self.bytes(settings.maxHistoryMegabytes) }
+
+    private static func bytes(_ megabytes: Int) -> Int? { megabytes > 0 ? megabytes * 1_000_000 : nil }
+
+    private static func oldestDate(days: Int) -> Date? {
+        days > 0 ? Date.now.addingTimeInterval(-Double(days) * 86_400) : nil
     }
 
     private func change(_ work: @Sendable (ClipStore) async throws -> Void) async {
