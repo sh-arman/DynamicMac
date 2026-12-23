@@ -8,7 +8,7 @@ A native macOS app that turns the top of your screen into a small workspace. Eve
 - **File tray:** drop files on the island and drag them out later. Your files are never moved.
 - **Now playing:** Music, Spotify, and YouTube and YouTube Music in Safari and Chrome, with play, skip and seek.
 - **Calendar and mail:** your next events with a Join button and reminders, and unread mail, from the calendars and the Mail app of this Mac or straight from Gmail and Outlook.
-- **Main window:** the whole calendar by day, week, month or as a list, where you can add, change and delete events of this Mac. Notes with folders, tags, search and Markdown. A calculator that reads whole formulas. A system monitor.
+- **One window:** every feature and all settings are in it. The whole calendar by day, week, month or as a list, where you can add, change and delete events of this Mac. Notes with folders, tags, search and Markdown. A calculator that reads whole formulas. A system monitor.
 - **Command search:** finds every page, action and note from the keyboard, and works out formulas.
 - **Notifications:** new mail, meetings, downloads, timers and warnings, each open, beside the notch or off, with quiet hours.
 - **Focus timer and downloads:** focus and breaks in turn, and the progress of files on their way to a folder you pick.
@@ -52,7 +52,7 @@ All of them are optional. Settings, Privacy shows which ones are allowed. The fu
 
 - **Google, Outlook and Exchange:** add the account in System Settings, under Internet Accounts, and turn on Mail and Calendars. macOS signs in and syncs. DynamicMac never sees a password.
 - **The Outlook app:** the new Outlook has no way for other apps to read it, so its mail appears through the Mail app or after you sign in to Outlook here.
-- **YouTube:** the title shows right away. For controls in Chrome, add the extension that comes with the app: Settings, YouTube has the three steps. It runs on YouTube and YouTube Music only. In Safari, turn on Allow JavaScript from Apple Events in the Developer settings. DynamicMac reads the addresses of your tabs to find YouTube and looks inside no other page.
+- **YouTube:** the title shows right away. For controls in Chrome, add the extension that comes with the app: Music and Video, Set Up Controls has the three steps. It runs on YouTube and YouTube Music only. In Safari, turn on Allow JavaScript from Apple Events in the Developer settings. DynamicMac reads the addresses of your tabs to find YouTube and looks inside no other page.
 
 ## Build
 
