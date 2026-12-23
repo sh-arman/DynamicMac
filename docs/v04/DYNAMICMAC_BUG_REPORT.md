@@ -4,7 +4,7 @@
 
 | # | Bug | Root cause | Severity | Where it is handled |
 | --- | --- | --- | --- | --- |
-| 1 | The Mac gets hot | See the performance audit | Critical | Performance audit |
+| 1 | The Mac gets hot | Not proven. Without sound the app makes no measurable difference. Chrome, and builds and installs of this app, were the large loads. Video and the pinned island are not measured | Critical | Performance audit |
 | 2 | System Monitor, Cleaner and others open a second window | Settings and modules are two windows | Critical | Architecture A1 |
 | 3 | YouTube shows a Chrome icon, no video picture, no controls | The setup in Chrome is not finished, and it is too hard | Critical | Integration I4 |
 | 4 | Gmail and Outlook cannot be connected, and the page does not say why | No client IDs in build 21, and the rows are hidden. Google's ID has arrived since, Microsoft's has not | Critical | Integration I1 |
@@ -16,6 +16,7 @@
 | 10 | Mail is asked every 3 seconds as long as the pinned island shows its card | The card counts as "the user is looking" | Medium | Performance P3 |
 | 11 | Memory once reached 182 MB, with a peak of 280 MB | Not proven. Up to 200 drawn pictures are now limited to 24 MB. Build 20 still reached 285 MB, peak 409 MB, with many objects of Apple's text recognition: see Performance P8 | Medium | Performance audit |
 | 12 | Text over glass is reported as low in contrast on one page | The glass lets the desktop through | Low | Last milestone |
+| 13 | The settings window opens at every start | `openSettings` runs at the start | Low | Milestone 1 |
 
 For each: the current and expected behavior, the files, the fix and the test are in the linked section.
 
