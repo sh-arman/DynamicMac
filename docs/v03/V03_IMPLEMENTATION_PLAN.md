@@ -112,3 +112,15 @@ Built on 23 December 2026, version 0.3.0 (4).
 **Seen by a person:** nothing yet. **Untested:** smoothness at full speed on the real notch, swipes with real fingers, real players, processor time while the island opens.
 
 **Limits:** the moving bars show that something plays and do not measure sound. A new song appears up to 5 seconds late, because players are asked and do not tell. Where Home or a list scrolls, a swipe scrolls it, so swipe on the top strip there.
+
+## Milestone 3: result
+
+Built on 23 December 2026, version 0.3.0 (5).
+
+**New:** six presets, up to twelve saved ones, and Custom, which keeps the own arrangement while a preset is in use. Width, height, corners, spacing, waiting times, speed, position and distance from the top. Three widths for each card. A line shows where a dragged feature lands. Each change shows in the real island for a moment. New installations start with Balanced, and an existing arrangement stays as it is.
+
+**Run:** the package tests on the MacBook Pro, with every size and position on three displays. The UI walk applied a preset, went back to Custom and dragged a feature. Its last step, opening a menu, failed once without a known cause and is repeated with milestone 4.
+
+**Seen by a person:** nothing yet. **Untested:** a floating island at the left and right edge of a real display, VoiceOver actions.
+
+**Not in this milestone:** options for the Timer, Tray, Battery and Stay Awake cards. New modules arrive with their milestones.

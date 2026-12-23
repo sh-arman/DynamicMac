@@ -171,7 +171,9 @@ private struct TileDrop: DropDelegate {
     func validateDrop(info: DropInfo) -> Bool { dragged != nil }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        let side: HorizontalEdge? = isOn && dragged != id ? (info.location.x > width / 2 ? .trailing : .leading) : nil
+        // macOS can call this once more after the drop.
+        let isTarget = isOn && dragged != nil && dragged != id
+        let side: HorizontalEdge? = isTarget ? (info.location.x > width / 2 ? .trailing : .leading) : nil
         if edge != side { edge = side }
         return DropProposal(operation: .move)
     }

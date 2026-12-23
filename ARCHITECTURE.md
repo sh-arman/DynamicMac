@@ -67,6 +67,7 @@ GRDB 7 on SQLite, in the sandbox container at `Application Support/DynamicMac`, 
 - **`IslandMachine` decides.** Its states are idle, active, hovering, expanding, expanded, pinned, dragging and collapsing. Events go in, and size, page and timers follow. `IslandController.change` is the only place that applies a result, with at most one animation.
 - **`NoticeCenter` shows one notice at a time.** More important ones go first, the others wait until they were shown or have expired. Urgent notices, such as a finished timer or a meeting, also appear in an open island. Nothing is shown while the display sleeps.
 - **One body, three contents.** `IslandShape` draws the island, and its size, corners and top curves animate together. The closed, notice and open contents share one place and fade inside it. The cover of what plays moves between them.
+- **The layout is data.** `IslandPreset` holds the size, the spacing and the features. The settings and `DropletRegistry` hold what is in use, and a preset only writes to them. `IslandMetrics` limits every saved number before it reaches the window.
 - **Activities.** Each Droplet may have a `CompactStatus` with an importance. The closed island shows the first two, and a sideways swipe changes which one is in front.
 - **The moving bars are decoration.** They show that something plays and do not measure sound. Core Animation runs them outside the app.
 - It is a non-activating panel at the status bar level, so it does not take focus.

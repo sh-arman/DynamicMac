@@ -36,6 +36,8 @@ Record a result for each step. Nothing below is proved by CI.
 13. Swipe down on the island, then sideways, then up. It opens, changes the tab and closes. In the clipboard list, a swipe scrolls the list instead.
 14. Open the island while music plays. The small cover grows into the large one, without a jump or a second cover.
 15. Skip to the next song. Its cover and title appear for a moment. After turning that off in the Now Playing options, they do not.
+16. Choose each preset under Settings, Layout. The island shows it for a moment. Custom brings your own arrangement back, also after a restart.
+17. Drag a feature between two others. A line shows where it lands. Drag it to "Not in the island", then back.
 
 **Clipboard**
 
