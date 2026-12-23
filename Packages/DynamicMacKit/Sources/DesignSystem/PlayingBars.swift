@@ -17,7 +17,7 @@ public struct PlayingBars: NSViewRepresentable {
 
     public func updateNSView(_ view: BarsView, context: Context) {
         view.color = NSColor(color)
-        view.isMoving = isPlaying
+        view.isMoving = isPlaying && !reduceMotion
     }
 
     public final class BarsView: NSView {

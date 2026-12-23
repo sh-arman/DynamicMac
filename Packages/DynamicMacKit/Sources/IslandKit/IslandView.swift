@@ -155,7 +155,7 @@ private struct Emerge: Transition {
 
     func body(content: Content, phase: TransitionPhase) -> some View {
         content.animation(
-            (phase.isIdentity ? Animation.easeOut(duration: 2.2).delay(0.8) : .easeOut(duration: 1.4)).speed(speed)
+            (phase.isIdentity ? Animation.easeOut(duration: 0.22).delay(0.08) : .easeOut(duration: 0.14)).speed(speed)
         ) {
             $0.opacity(phase.isIdentity ? 1 : 0).blur(radius: phase.isIdentity ? 0 : 4)
         }
@@ -165,13 +165,16 @@ private struct Emerge: Transition {
 /// Solid black where it meets the notch, and the user's glass below.
 private struct IslandBackdrop: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.look) private var look
     let shape: IslandShape
     let isOpen: Bool
     let headerHeight: CGFloat
 
     var body: some View {
         ZStack(alignment: .top) {
-            if isOpen { IslandPane(shape: shape) }
+            if isOpen { Pane(shape: shape, fill: look.island) }
+            // Always here, because a view that comes in late would trail behind the growing body.
+            if scheme == .dark { Color(white: 0.11).opacity(look.islandShade) }
             shape.fill(.black.opacity(isOpen ? 0 : 1))
             // Never changes, so the menu bar cannot shine through while the rest fades.
             VStack(spacing: 0) {
