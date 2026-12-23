@@ -19,7 +19,7 @@ public nonisolated struct IslandPreset: Codable, Equatable, Identifiable, Sendab
     private static let common = ["clipboard", "tray", "notes", "screenText", "awake"]
 
     public static let balanced = IslandPreset(
-        name: "Balanced", modules: common + ["music", "calendar", "system", "timer", "battery"])
+        name: "Balanced", modules: common + ["music", "calendar", "system", "timer", "battery", "mail"])
 
     public static let builtIn = [
         IslandPreset(

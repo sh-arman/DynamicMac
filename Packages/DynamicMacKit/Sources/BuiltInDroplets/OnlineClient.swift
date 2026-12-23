@@ -14,8 +14,8 @@ nonisolated enum OnlineProvider: String, Codable, CaseIterable, Identifiable, Se
     /// Names the app to Google and Microsoft. It is not a secret, and there is none.
     var clientID: String {
         switch self {
-        case .gmail: ""
-        case .outlook: ""
+        case .gmail: "sample"
+        case .outlook: "sample"
         }
     }
 
