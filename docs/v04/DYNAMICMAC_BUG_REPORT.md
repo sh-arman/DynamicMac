@@ -16,7 +16,7 @@
 | 10 | Mail is asked every 3 seconds as long as the pinned island shows its card | The card counts as "the user is looking" | Medium | Performance P3 |
 | 11 | Memory once reached 182 MB, with a peak of 280 MB | Not proven. Up to 200 drawn pictures are now limited to 24 MB. Build 20 still reached 285 MB, peak 409 MB, with many objects of Apple's text recognition: see Performance P8 | Medium | Performance audit |
 | 12 | Text over glass is reported as low in contrast on one page | The glass lets the desktop through | Low | Last milestone |
-| 13 | The settings window opens at every start | `openSettings` runs at the start | Low | Milestone 1 |
+| 13 | The settings window opens at every start | No fault: the option "opensSettingsAtLaunch" in General does this. With one window it will open the main window instead | Low | Milestone 1 |
 
 For each: the current and expected behavior, the files, the fix and the test are in the linked section.
 
