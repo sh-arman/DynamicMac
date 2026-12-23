@@ -69,7 +69,7 @@ extension EnvironmentValues {
 public typealias AppearanceSettings = PreferenceStore<AppearancePreferences>
 
 public nonisolated struct AppearancePreferences: Preferences {
-    public static let standardDensity = 0.6
+    public static let standardDensity = 0.72
 
     public var theme = Theme.system
     /// Whether Custom is light or dark. Never `custom` itself.

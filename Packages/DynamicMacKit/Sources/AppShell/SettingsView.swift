@@ -60,11 +60,11 @@ struct SettingsView: View {
                 Spacer()
             }
             .padding(Spacing.small)
-            // Leaves room for the window buttons.
-            .padding(.top, 36)
             .frame(width: 204)
             .cardSurface(radius: Radius.widget)
             .padding(Spacing.small)
+            // Leaves room for the window buttons.
+            .padding(.top, Spacing.huge)
             VStack(alignment: .leading, spacing: 0) {
                 Text(page.rawValue)
                     .font(.pageTitle)

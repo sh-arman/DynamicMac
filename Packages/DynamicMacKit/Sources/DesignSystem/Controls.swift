@@ -196,6 +196,7 @@ public struct LevelSlider: View {
         } maximumValueLabel: {
             end(ends.high)
         }
+        .accessibilityLabel(title)
     }
 
     private func end(_ text: String) -> some View {
