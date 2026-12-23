@@ -128,7 +128,9 @@ public final class MailDroplet: Droplet {
     var source: String { sources.contains { $0.id == settings.source } ? settings.source : Self.everything }
 
     private var shown: [Inbox] {
-        source == Self.everything ? sources.compactMap { inboxes[$0.id] } : inboxes[source].map { [$0] } ?? []
+        guard source == Self.everything else { return inboxes[source].map { [$0] } ?? [] }
+        let ids = (settings.usesMailApp ? [Self.mailApp] : []) + settings.connected.map(\.id)
+        return ids.compactMap { inboxes[$0] }
     }
 
     var unread: Int { shown.reduce(0) { $0 + $1.unread } }
@@ -272,6 +274,8 @@ public final class MailDroplet: Droplet {
         if let saved = tokens[account.id], saved.expires > .now { return saved }
         guard let key = await vault.read(account.id) else { throw MailError.signedOut }
         let new = try await client.renew(key)
+        // Signing out has deleted the key, so it must not come back.
+        guard settings.connected.contains(account) else { throw MailError.cancelled }
         // Microsoft gives a new key with each renewal.
         if let next = new.refresh, next != key { _ = await vault.save(next, for: account.id) }
         tokens[account.id] = new

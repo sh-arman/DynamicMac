@@ -427,7 +427,7 @@ nonisolated extension Data {
     }
 
     init?(base64URL text: some StringProtocol) {
-        let text = text.replacing("-", with: "+").replacing("_", with: "/")
+        let text = String(text).replacing("-", with: "+").replacing("_", with: "/")
         self.init(base64Encoded: text + String(repeating: "=", count: (4 - text.count % 4) % 4))
     }
 }

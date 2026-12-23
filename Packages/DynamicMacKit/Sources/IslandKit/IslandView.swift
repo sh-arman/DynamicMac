@@ -27,7 +27,7 @@ struct IslandView: View {
     var body: some View {
         content
             .environment(\.sharesArtwork, true)
-            .environment(\.takeKeyboard) { [weak controller] in controller?.panel.makeKey() }
+            .environment(\.takeKeyboard, TakeKeyboardAction(window: controller.panel))
             .modifier(BodyWidth(width: controller.visibleSize.width))
             .frame(width: controller.visibleSize.width, height: controller.visibleSize.height, alignment: .top)
             .padding(.horizontal, flare)

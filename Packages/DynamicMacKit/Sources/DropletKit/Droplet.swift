@@ -137,9 +137,17 @@ public struct IslandNotice: Identifiable, Equatable {
     public static func == (left: IslandNotice, right: IslandNotice) -> Bool { left.id == right.id }
 }
 
+/// Gives the island the keyboard, for a text field that a button brings up. SwiftUI can compare this, unlike a closure.
+public struct TakeKeyboardAction: Equatable {
+    private weak var window: NSWindow?
+
+    public init(window: NSWindow? = nil) { self.window = window }
+
+    public func callAsFunction() { window?.makeKey() }
+}
+
 extension EnvironmentValues {
-    /// Gives the island the keyboard, for a text field that a button brings up.
-    @Entry public var takeKeyboard: () -> Void = {}
+    @Entry public var takeKeyboard = TakeKeyboardAction()
 }
 
 /// The part of the island other modules may use.
