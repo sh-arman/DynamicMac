@@ -62,7 +62,7 @@ public struct AppDatabase: Sendable {
     }
 
     /// Writes the log into the database, which overwrites what was deleted, and empties it.
-    private func foldLog() {
+    func foldLog() {
         do {
             _ = try pool.writeWithoutTransaction { try $0.checkpoint(.truncate) }
         } catch {

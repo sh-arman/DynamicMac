@@ -103,7 +103,7 @@ struct NoticeRow: View {
             Label {
                 Text(kind.title)
             } icon: {
-                Image(systemName: kind.symbol).foregroundStyle(kind.tint)
+                Image(systemName: kind.symbol).foregroundStyle(kind.tint).frame(width: 24)
             }
         }
     }

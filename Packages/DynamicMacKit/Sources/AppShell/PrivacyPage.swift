@@ -57,6 +57,15 @@ struct PrivacyPage: View {
                 "Titles and covers are read from players and YouTube tabs. Never saved.")
             reader(
                 container.tools.system.info, "Numbers about this Mac, and how busy the open apps are. Never saved.")
+            reader(
+                container.tools.downloads.info,
+                "Names of the files in the folder you pick under Downloads. Without a folder, nothing. Never saved.")
+            LabeledContent {
+                Button("Settings") { container.settingsPage = .capture }
+            } label: {
+                Text("Screenshots")
+                Text("New pictures in the folder you pick go to the clipboard history. Without a folder, nothing.")
+            }
             LabeledContent {
                 Button("Settings") { container.settingsPage = .notes }
             } label: {

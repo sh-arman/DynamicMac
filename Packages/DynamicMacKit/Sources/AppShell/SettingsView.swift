@@ -152,7 +152,7 @@ struct SettingsView: View {
         case .clipboard:
             if let storage = container.storage {
                 ClipboardPage(clipboard: storage.clipboard)
-                Section { NoticeRow(kind: .copy, container: container) }
+                notification(.copy)
             } else {
                 unavailable
             }
@@ -171,10 +171,12 @@ struct SettingsView: View {
         case .calculator: CalculatorPage(container: container, calculator: container.tools.calculator)
         case .tools:
             integration(container.tools.timer.info) {
-                Section { TimerOptions(droplet: container.tools.timer) }
+                TimerOptions(droplet: container.tools.timer)
+                notification(.timer)
             }
             integration(container.tools.battery.info) {
                 Section { BatteryOptions(droplet: container.tools.battery) }
+                notification(.battery)
             }
         case .system:
             let system = container.tools.system
@@ -185,11 +187,12 @@ struct SettingsView: View {
                     }
                 }
                 SystemOptions(droplet: system)
+                notification(.system)
             }
         case .capture:
             if let storage = container.storage {
                 CapturePage(settings: storage.captureSettings, screenshots: storage.screenshots)
-                Section { NoticeRow(kind: .screenshot, container: container) }
+                notification(.screenshot)
             } else {
                 unavailable
             }
@@ -197,22 +200,22 @@ struct SettingsView: View {
             let downloads = container.tools.downloads
             integration(downloads.info) {
                 DownloadsOptions(droplet: downloads)
-                Section { NoticeRow(kind: .download, container: container) }
+                notification(.download)
             }
         case .calendar:
             integration(calendar.info) {
                 CalendarOptions(droplet: calendar)
-                Section { NoticeRow(kind: .meeting, container: container) }
+                notification(.meeting)
             }
         case .mail:
             integration(mail.info) {
                 MailOptions(droplet: mail)
-                Section { NoticeRow(kind: .mail, container: container) }
+                notification(.mail)
             }
         case .music:
             integration(music.info) {
                 MusicOptions(droplet: music)
-                Section { NoticeRow(kind: .song, container: container) }
+                notification(.song)
             }
         case .youTube: integration(music.info) { YouTubeOptions(droplet: music) }
         case .privacy:
@@ -229,6 +232,10 @@ struct SettingsView: View {
             }
         case .about: AboutPage()
         }
+    }
+
+    private func notification(_ kind: NoticeKind) -> some View {
+        Section("Notification") { NoticeRow(kind: kind, container: container) }
     }
 
     /// A service does no work and has no options while its module is not in the island.

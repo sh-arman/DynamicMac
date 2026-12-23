@@ -254,6 +254,12 @@ final class LaunchTests: XCTestCase {
         app.buttons["Watch Folder"].click()
         XCTAssertTrue(settings.buttons["Stop"].waitForExistence(timeout: 5))
 
+        // Printed for a person to judge. The system's own controls bring up some of them.
+        try app.performAccessibilityAudit { issue in
+            print("AUDIT \(issue.compactDescription): \(issue.element?.debugDescription.prefix(160) ?? "")")
+            return true
+        }
+
         let partial = folder.appending(path: "sample.zip.crdownload")
         try Data("half".utf8).write(to: partial)
         let progress = Progress(totalUnitCount: 100)

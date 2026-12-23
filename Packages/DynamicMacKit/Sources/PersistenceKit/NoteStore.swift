@@ -64,7 +64,7 @@ public struct NoteStore: Sendable {
     }
 
     /// An empty note is not worth keeping, so this removes it.
-    public func save(_ note: Note) async throws {
+    @concurrent public func save(_ note: Note) async throws {
         guard !note.isEmpty else { return try await remove(note.id) }
         try await pool.write { db in
             try db.execute(
@@ -79,6 +79,8 @@ public struct NoteStore: Sendable {
                     note.changedAt.timeIntervalSince1970,
                 ])
         }
+        // The text from before an edit would stay readable in the log.
+        database.foldLog()
     }
 
     public func remove(_ id: UUID) async throws {

@@ -110,17 +110,24 @@ struct ClipboardPage: View {
                         .buttonStyle(.borderless)
                 }
             }
-            TextField("New category", text: $newCategory)
-                .onSubmit {
-                    let name = newCategory
-                    newCategory = ""
-                    Task { await clipboard.addCategory(name) }
-                }
+            HStack {
+                TextField("New category", text: $newCategory, prompt: Text("New category"))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(addCategory)
+                Button("Add", action: addCategory).disabled(newCategory.allSatisfy(\.isWhitespace))
+            }
         } header: {
             Text("Categories")
         } footer: {
             Text("Deleting a category keeps its clips.")
         }
+    }
+
+    private func addCategory() {
+        let name = newCategory
+        newCategory = ""
+        Task { await clipboard.addCategory(name) }
     }
 
     private func isSaved(_ kind: ClipKind) -> Binding<Bool> {

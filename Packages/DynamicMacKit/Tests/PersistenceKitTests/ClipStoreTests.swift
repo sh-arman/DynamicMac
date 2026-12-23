@@ -176,6 +176,19 @@ struct ClipStoreTests {
         #expect(try await store.usage().clips == 1)
     }
 
+    @Test func editingANoteLeavesNoTraceOnDisk() async throws {
+        let secret = "correct-horse-battery-staple"
+        let notes = NoteStore(database: database)
+        var note = Note(body: secret)
+        try await notes.save(note)
+        note.body = "harmless"
+        try await notes.save(note)
+        for file in try FileManager.default.subpathsOfDirectory(atPath: directory.path()) {
+            guard let data = try? Data(contentsOf: directory.appending(path: file)) else { continue }
+            #expect(data.range(of: Data(secret.utf8)) == nil, "\(file)")
+        }
+    }
+
     @Test func removesFilesLeftByACrash() async throws {
         let kept = try await store.save(clip("kept", data: Data(repeating: 2, count: 100_000)))
         try Data("orphan".utf8).write(to: directory.appending(path: "Blobs/orphan"))

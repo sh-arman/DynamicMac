@@ -93,6 +93,9 @@ final class NoticeCenter {
         waiting.removeAll { $0 == next }
         current = next
         if let kind = next.kind, !next.isSilent, settings.sounds.contains(kind) { play(settings.sound) }
+        if let kind = next.kind, NSWorkspace.shared.isVoiceOverEnabled {
+            AccessibilityNotification.Announcement(kind.summary(next.count)).post()
+        }
         task?.cancel()
         task = Task { [weak self] in
             if let isDone = next.isDone {

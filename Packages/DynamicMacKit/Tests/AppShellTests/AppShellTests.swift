@@ -384,7 +384,7 @@ struct AppShellTests {
         defer { timer.cancel() }
         downloads.add(["Sample report.pdf", "Holiday pictures.zip"].map { URL(filePath: "/tmp/\($0)") })
         // The other pages would ask players, mail or calendars of this Mac.
-        for page in [SettingsView.Page.notices, .downloads, .tools, .capture, .clipboard, .island] {
+        for page in [SettingsView.Page.notices, .downloads, .tools, .system, .capture, .clipboard, .island] {
             container.settingsPage = page
             let view = AnyView(SettingsView(container: container))
             try await draw(page.rawValue, CGSize(width: 880, height: 1300), view, container)
@@ -393,6 +393,41 @@ struct AppShellTests {
             let card = AnyView(view.padding().background(.black).colorScheme(.dark))
             try await draw(name, CGSize(width: 230, height: 130), card, container)
         }
+    }
+
+    /// Takes a minute, so it runs only with `DYNAMICMAC_MEASURE` set. Without the features that ask other apps.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["DYNAMICMAC_MEASURE"] != nil))
+    func openingAndClosingKeepsTheMemorySteady() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let container = makeContainer()
+        for id in ["music", "mail", "calendar"] { container.droplets.setEnabled(false, id) }
+        container.droplets.start()
+        container.island.start()
+        defer {
+            container.island.stop()
+            container.droplets.stop()
+        }
+        var readings: [Int] = []
+        for round in 0..<120 {
+            container.island.open(page: round % 3 == 0 ? "clipboard" : "home")
+            try await Task.sleep(for: .milliseconds(250))
+            container.island.close()
+            try await Task.sleep(for: .milliseconds(250))
+            if round % 20 == 19 { readings.append(Self.footprint()) }
+        }
+        print("Memory in MB after each 20 rounds: \(readings)")
+        #expect(readings[5] - readings[1] < 15)
+    }
+
+    private static func footprint() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        _ = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        return Int(info.phys_footprint / 1_048_576)
     }
 
     private func draw(_ name: String, _ size: CGSize, _ view: AnyView, _ container: AppContainer) async throws {

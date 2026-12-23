@@ -6,7 +6,7 @@ DynamicMac works on your Mac. It has no account, no ads and no statistics, and i
 
 ## What it saves
 
-What you copy, if you turned on the clipboard history, together with the name of the app you copied from and the time. New screenshots, if you chose a folder for them. If you chose a folder for downloads, the app reads the names of the files in it and does not save them. The text found in saved pictures. The files, texts and pictures you put in the tray. The notes you write. The last 50 results of the calculator, unless you turn that off. Your settings, with the addresses of the accounts you signed in to.
+What you copy, if you turned on the clipboard history, together with the name of the app you copied from and the time. New screenshots, if you chose a folder for them. The text found in saved pictures. The files, texts and pictures you put in the tray. The notes you write. The last 50 results of the calculator, unless you turn that off. Your settings, with the addresses of the accounts you signed in to.
 
 All of it is in the app's own folder in your user account. It is not encrypted by DynamicMac. FileVault protects it when your Mac is off.
 
@@ -14,7 +14,7 @@ The key to each account is in the Keychain of macOS. It is not your password.
 
 ## What it never saves
 
-Copies that other apps mark as private, and copies from the apps on your ignored list. Your mail, your events, what plays and how busy your Mac is. DynamicMac reads those while they are shown and forgets them when it quits.
+Copies that other apps mark as private, and copies from the apps on your ignored list. Your mail, your events, what plays, how busy your Mac is, and the names of the files in the folder you may choose for downloads. DynamicMac reads those while they are shown and forgets them when it quits.
 
 Text that looks like a password, key or card number is skipped unless you turn that off or save it yourself. This cannot recognize every secret.
 
