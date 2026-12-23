@@ -153,7 +153,7 @@ public enum MediaSource: String, CaseIterable, Identifiable, Sendable {
         if let page = try? JSONDecoder().decode(PageReply.self, from: Data(reply.utf8)) {
             return Track(
                 title: String(page.title.prefix(200)), artist: String(page.artist.prefix(200)),
-                duration: page.duration ?? 0, position: page.position ?? 0, isPlaying: page.playing, tab: tab)
+                duration: seconds(page.duration), position: seconds(page.position), isPlaying: page.playing, tab: tab)
         }
         let title = pageTitle.replacing(#/^\(\d+\)\s*/#, with: "")
             .replacing(#/ - YouTube( Music)?$/#, with: "")
@@ -161,6 +161,12 @@ public enum MediaSource: String, CaseIterable, Identifiable, Sendable {
         return Track(
             title: String(title.prefix(200)), artist: "YouTube", duration: 0, position: 0, isPlaying: false, tab: tab,
             isControllable: false)
+    }
+
+    /// A page can report anything, and a huge or missing number must not reach the arithmetic.
+    private static func seconds(_ value: Double?) -> Double {
+        guard let value, value.isFinite else { return 0 }
+        return min(max(value, 0), 1_000_000)
     }
 
     private func scriptCall(_ script: String, window: String, tab: String) -> String {

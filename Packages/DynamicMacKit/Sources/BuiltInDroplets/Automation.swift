@@ -15,6 +15,8 @@ enum Automation {
     }()
 
     private static var compiled: [String: NSAppleScript] = [:]
+    /// Apps that answered slowly. AppleScript blocks the main thread, so they get a rest.
+    private static var resting: [String: Date] = [:]
 
     static func isRunning(_ bundleID: String) -> Bool {
         !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty
@@ -34,7 +36,7 @@ enum Automation {
     /// Runs only scripts written in this module. The one thing ever added to them is a number.
     /// Sending a script to a closed app would open it, so this does nothing then.
     static func run(_ body: String, in bundleID: String) -> NSAppleEventDescriptor? {
-        guard isRunning(bundleID) else { return nil }
+        guard isRunning(bundleID), resting[bundleID, default: .distantPast] < .now else { return nil }
         let source = """
             with timeout of 2 seconds
             tell application id "\(bundleID)"
@@ -46,7 +48,9 @@ enum Automation {
         if compiled.count > 40 { compiled = [:] }
         compiled[source] = script
         var error: NSDictionary?
+        let start = ContinuousClock.now
         let result = script?.executeAndReturnError(&error)
+        if start.duration(to: .now) > .seconds(1) { resting[bundleID] = .now.addingTimeInterval(60) }
         return error == nil ? result : nil
     }
 

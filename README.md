@@ -6,9 +6,12 @@ A native macOS app that turns the top of your screen into a small workspace. Eve
 - **Clipboard history:** search text, links, images, files, code and colors. Pin, favorite and sort clips into categories.
 - **Text in images:** screenshots and pictures become searchable. Copy text from anything on screen.
 - **File tray:** drop files on the island and drag them out later. Your files are never moved.
-- **Droplets:** timer, battery, calendar, stay awake, and controls for Music and Spotify.
+- **Now playing:** Music, Spotify, and YouTube and YouTube Music in Safari and Chrome, with play, skip and seek.
+- **Calendar and mail:** your next events with a Join button and reminders, and unread mail from the Mail app.
+- **Your layout:** drag features in, out and around the island, and add the apps you use most.
+- **Your look:** light or dark, clear or frosted glass, and your own color.
 
-**Status:** version 0.1, for testing. Automated tests run on macOS 27. See [TESTING.md](TESTING.md) for what still needs a person and a real Mac.
+**Status:** version 0.2, for testing. Automated tests run on macOS 27. See [TESTING.md](TESTING.md) for what still needs a person and a real Mac.
 
 ## Shortcuts
 
@@ -32,10 +35,16 @@ Change them in Settings.
 | --- | --- | --- |
 | Accessibility | You turn on pasting right away | Pressing ⌘V for you |
 | Screen Recording | You copy text from the screen | Reading the area you select, once |
-| Calendar | You allow it in the Calendar Droplet | Showing your next events |
-| Automation | You turn on Now Playing | Controlling Music and Spotify |
+| Calendar | You connect Calendar | Showing your next events and meeting links |
+| Automation | You connect Now Playing or Mail, for each app | Controlling Music, Spotify and YouTube pages, and reading the sender, subject and date of new mail |
 
 All of them are optional.
+
+## Accounts and browsers
+
+- **Google, Outlook and Exchange:** add the account in System Settings, under Internet Accounts, and turn on Mail and Calendars. macOS signs in and syncs. DynamicMac never sees a password.
+- **The Outlook app:** the new Outlook has no way for other apps to read it, so its mail appears only through the Mail app.
+- **YouTube:** the title shows right away. For controls, turn on Allow JavaScript from Apple Events, in Chrome under View > Developer and in Safari in the Developer settings. DynamicMac reads the addresses of your tabs to find YouTube and looks inside no other page.
 
 ## Build
 

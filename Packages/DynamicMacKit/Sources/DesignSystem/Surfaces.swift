@@ -35,7 +35,7 @@ extension View {
     /// A secondary action on a floating surface.
     @ViewBuilder public func quietButton() -> some View {
         if #available(macOS 26, *) {
-            buttonStyle(.glass)
+            buttonStyle(.glass).foregroundStyle(.primary)
         } else {
             buttonStyle(.bordered)
         }

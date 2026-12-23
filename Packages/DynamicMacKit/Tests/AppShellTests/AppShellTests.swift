@@ -224,6 +224,9 @@ struct AppShellTests {
         #expect(track?.title == "Song")
         #expect(track?.duration == 0)
         #expect(track?.isPlaying == true)
+        let wild = #"{"title":"","artist":"","duration":1e300,"position":-5,"playing":true}"#
+        #expect(MediaSource.pageTrack(reply: wild, pageTitle: "", tab: tab)?.duration == 1_000_000)
+        #expect(MediaSource.pageTrack(reply: wild, pageTitle: "", tab: tab)?.position == 0)
         // Without permission for JavaScript only the title is known.
         let title = MediaSource.pageTrack(reply: "", pageTitle: "(3) Clip - YouTube", tab: tab)
         #expect(title?.title == "Clip")

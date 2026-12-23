@@ -56,7 +56,9 @@ jobs:
           EOF
           sleep 2
       - name: UI walk-through
-        run: xcodebuild test -project DynamicMac.xcodeproj -scheme DynamicMac -destination platform=macOS -resultBundlePath Launch.xcresult
+        run: |
+          swift test --package-path Packages/DynamicMacKit --filter AppShellTests 2>&1 | grep -E "error:|✘|Test run with"
+          xcodebuild test -project DynamicMac.xcodeproj -scheme DynamicMac -destination platform=macOS -resultBundlePath Launch.xcresult
       - name: Temporary screenshots
         if: ${{ !cancelled() }}
         run: |

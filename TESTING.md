@@ -7,7 +7,7 @@
 | Performance | Instruments | The targets in `IMPLEMENTATION_PLAN.md` |
 | Manual | The script below | Anything that depends on real windows, displays, permissions or other apps |
 
-Commands are in `CLAUDE.md`. CI runs formatting, package tests, the UI walk and a release build on macOS 27.
+Commands are in `CLAUDE.md`. CI runs formatting, package tests, the UI walk and a release build on macOS 27, on pull requests and when started by hand.
 
 ## Rules
 
@@ -47,10 +47,13 @@ Record a result for each step. Nothing below is proved by CI.
 
 **Droplets and system**
 
-1. Turn on Calendar and Now Playing. Each asks once and works after you allow it.
-2. Turn on Open at login, log out and in again.
-3. Move through settings and the history with VoiceOver.
-4. Leave the app running for 8 hours. Compare its memory and CPU with the targets.
+1. Connect Calendar, Mail and Now Playing. Each asks once and works after you allow it.
+2. Play a YouTube video in Chrome, then in Safari. The title shows. After allowing JavaScript from Apple Events, pause, skip and seek work.
+3. Create an event with a Zoom or Meet link that starts in 6 minutes. A reminder with Join appears.
+4. Drag an app from Finder to the island. It joins Apps and opens with a click.
+5. Turn on Open at login, log out and in again.
+6. Move through settings and the history with VoiceOver.
+7. Leave the app running for 8 hours. Compare its memory and CPU with the targets.
 
 ## Versions
 

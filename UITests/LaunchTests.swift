@@ -82,7 +82,7 @@ final class LaunchTests: XCTestCase {
             capture("9 \(mode) \(backdrop)")
         }
 
-        settings.switches["Keep the island dark"].click()
+        settings.switches.firstMatch.click()
         settings.radioButtons["Light"].click()
         choose("Open Island", in: app)
         Thread.sleep(forTimeInterval: 1)

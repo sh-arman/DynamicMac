@@ -62,6 +62,7 @@ public final class CalendarDroplet: Droplet {
     @ObservationIgnored private var store: EKEventStore?
     @ObservationIgnored private var observer: (any NSObjectProtocol)?
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var loadedAt = Date.distantPast
     @ObservationIgnored private var reminded: Set<String> = []
     @ObservationIgnored private let present: (IslandNotice) -> Void
 
@@ -90,7 +91,7 @@ public final class CalendarDroplet: Droplet {
         }
         task = Task { [weak self] in
             while !Task.isCancelled {
-                self?.load()
+                self?.tick()
                 try? await Task.sleep(for: .seconds(30))
             }
         }
@@ -100,6 +101,7 @@ public final class CalendarDroplet: Droplet {
         if let observer { NotificationCenter.default.removeObserver(observer) }
         task?.cancel()
         (observer, task, store) = (nil, nil, nil)
+        loadedAt = .distantPast
         events = []
     }
 
@@ -122,8 +124,19 @@ public final class CalendarDroplet: Droplet {
         }
     }
 
+    /// Reading events is the slow part, and macOS reports changes, so most ticks only move the clock.
+    private func tick() {
+        if Date.now.timeIntervalSince(loadedAt) > 300 {
+            load()
+        } else {
+            now = .now
+            remind()
+        }
+    }
+
     func load() {
         now = .now
+        loadedAt = now
         guard let store,
             let end = Calendar.current.date(
                 byAdding: .day, value: settings.days, to: Calendar.current.startOfDay(for: now))
@@ -139,6 +152,8 @@ public final class CalendarDroplet: Droplet {
         let found = store.events(matching: store.predicateForEvents(withStart: now, end: end, calendars: calendars))
         let next =
             found.filter { $0.status != .canceled && (settings.showsAllDay || !$0.isAllDay) }
+            .sorted { $0.startDate < $1.startDate }
+            .prefix(60)
             .map { event in
                 Event(
                     id: "\(event.eventIdentifier ?? "")\(event.startDate.timeIntervalSince1970)",

@@ -13,7 +13,7 @@ A module imports only modules below it.
 | `CaptureKit` | Text recognition, screenshot folder, copying text from the screen |
 | `ClipboardKit` | Watching, privacy filter, history window, clipboard tab |
 | `TrayKit` | Drag in and out, previews, tray tab |
-| `BuiltInDroplets` | Timer, music, calendar, battery, stay awake |
+| `BuiltInDroplets` | Timer, calendar and meetings, mail, now playing, apps, battery, stay awake |
 | `IslandKit` | Panel, notch geometry, states, displays |
 | `DropletKit` | Contract between a module and the island |
 | `PersistenceKit` | SQLite, migrations, search, content files |
@@ -68,6 +68,8 @@ The window is only as large as what is visible, so it never covers the menu bar 
 - The pasteboard has no change notification, so history needs polling.
 - macOS 15.4 and later can ask or deny when an app reads the pasteboard in the background.
 - macOS 27.3 has its own Live Activities in the menu bar. The app's window can sit beside them but cannot join them.
-- There is no public API for Now Playing across apps, the system volume display or the lock screen. Music and Spotify are controlled through their own scripting interface.
+- There is no public API for Now Playing across apps, the system volume display or the lock screen. Music, Spotify, Safari, Chrome and Mail are reached through their own scripting interfaces, with fixed scripts in `BuiltInDroplets`.
+- YouTube's buttons are found by their class names, which YouTube can change. Play, pause and seek use standard web APIs.
+- App Store: Apple rarely approves the `temporary-exception.apple-events` entitlement those interfaces need. `Automation.permittedApps` reads the entitlement at runtime, so a build without it hides now playing and mail, and everything else works.
 - WeatherKit needs a paid developer account, which would stop anyone from building the app from source, so there is no weather Droplet.
 - macOS does not announce new screenshots, so the user picks the folder to watch.
