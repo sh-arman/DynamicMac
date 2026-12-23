@@ -220,6 +220,19 @@ struct AppShellTests {
         #expect(message("1").name == "Ada")
     }
 
+    @Test func runsScriptsAwayFromTheMainThread() async {
+        for turn in 1...50 {
+            let value = await ScriptRunner.shared.execute("return {\(turn), \"a\", true, {}}")
+            #expect(value?.items.count == 4)
+            #expect(value?.items.first?.intValue == turn)
+            #expect(value?.items[1].stringValue == "a")
+            #expect(value?.items[2].booleanValue == true)
+            #expect(value?.items[3].items.isEmpty == true)
+        }
+        #expect(await ScriptRunner.shared.execute("error \"no\"") == nil)
+        #expect(await ScriptRunner.shared.execute("this is not a script") == nil)
+    }
+
     @Test func readsWhatAYouTubePageReports() {
         let tab = MediaSource.Tab(window: 1, index: 2)
         let live = #"{"title":"Song","artist":"Band","duration":null,"position":3.5,"playing":true}"#

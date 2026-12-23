@@ -146,10 +146,16 @@ struct IslandControllerTests {
     }
 
     /// The window is much larger than the island. Its empty part must not take clicks from the menu bar.
-    @Test func emptyPartOfTheWindowLetsClicksThrough() async throws {
+    /// The clearest glass must still take them.
+    @Test func onlyTheVisibleIslandTakesClicks() async throws {
         let screen = try #require(NSScreen.screens.first)
         let defaults = try #require(UserDefaults(suiteName: "IslandControllerTests.\(UUID().uuidString)"))
         let appearance = AppearanceSettings(defaults: defaults)
+        appearance.values.theme = .custom
+        appearance.values.customBase = .light
+        appearance.values.islandBackdrop = .clear
+        appearance.values.islandDensity = 0
+        appearance.values.keepsIslandDark = false
         let display = Display(
             id: 9, key: "test", name: "Test", frame: screen.frame, menuBarHeight: 24, notch: nil)
         let layout = IslandLayout(display: display, prefersPill: false)
@@ -169,6 +175,9 @@ struct IslandControllerTests {
         #expect(!isHit(below))
         controller.open(page: nil)
         await wait { isHit(below) }
+        // Between the edge and the first card there is only glass.
+        let open = layout.frame(for: controller.visibleSize)
+        await wait { isHit(CGPoint(x: open.minX + 6, y: open.midY)) }
         controller.close()
         await wait { !isHit(below) }
     }

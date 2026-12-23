@@ -49,6 +49,17 @@ final class LaunchTests: XCTestCase {
         capture("7 Island editor")
         app.buttons["Remove Battery"].click()
         XCTAssertTrue(app.buttons["Add Battery"].waitForExistence(timeout: 3))
+
+        // A click elsewhere closes the island, but not while it is pinned.
+        let elsewhere = app.buttons["Close"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 26))
+        app.buttons["Keep Open"].click()
+        elsewhere.click()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.buttons["Unpin"].exists)
+        app.buttons["Unpin"].click()
+        elsewhere.click()
+        XCTAssertTrue(app.buttons["Close"].firstMatch.waitForNonExistence(timeout: 3))
+        choose("Open Island", in: app)
         app.buttons["Close"].firstMatch.click()
 
         choose("Settings…", in: app)
