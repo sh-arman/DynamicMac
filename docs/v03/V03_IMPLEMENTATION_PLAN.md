@@ -234,3 +234,20 @@ Built on 23 December 2026, version 0.3.0 (18). The owner chose a cleaner of our 
 **Run:** package tests in a temporary folder with a stand-in for the Trash: links, changed files, open apps, forbidden places, cancelling. On the MacBook Pro, a sandboxed test app moved a file and a folder to the real Trash.
 
 **Seen by a person:** nothing yet. **Untested:** a real clean with folders allowed in the open panel, and access to them after a restart.
+
+## Milestone 12: state
+
+Started on 23 December 2026, version 0.3.0 (20). Not finished.
+
+**Memory:** the island, the settings and the main window opened many times in a test on the MacBook Pro: the first opening costs memory that macOS keeps, later ones add nothing. Drawn clipboard pictures now share 24 MB. Build 18 once reached 182 MB, with a peak of 280 MB, after 37 minutes of use. The cause is not found.
+
+| Installed app on the MacBook Pro | Processor, of one core | Memory |
+| --- | --- | --- |
+| Build 18 at rest | 0.24% | 82 MB |
+| Build 20, 32 minutes, sound in Chrome without the extension, windows hardly used | 2.5% | 80 MB, peak 85 MB |
+
+**Run:** the UI walk of all pages on a cloud Mac with build 19 passed. 181 of 182 package tests pass on the MacBook Pro. `onlyTheVisibleIslandTakesClicks` failed on builds 19 and 20 alike, after it had passed with build 19 the same day. It probably needs the desktop in front, not a full-screen app.
+
+**Not measured:** build 20 in silence, music playback with the extension, several activities, the open island, the open system monitor, hours of use.
+
+**Untested:** a clean by click, quiet hours and the Downloads card. Their steps in the UI walk had mistakes, which are fixed but have not run.
