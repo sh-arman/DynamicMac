@@ -5,11 +5,11 @@ import GRDB
 public actor ClipStore {
     private let pool: DatabasePool
     private let blobs: BlobStore
-    private let backupURL: URL
+    private let database: AppDatabase
 
     public init(database: AppDatabase) throws {
         pool = database.pool
-        backupURL = database.backupURL
+        self.database = database
         blobs = try BlobStore(directory: database.directory.appending(path: "Blobs"))
         // Rewrites the search index on delete, so removed text does not linger there. SQLite before 3.42 lacks it.
         try? pool.write { try $0.execute(sql: "INSERT INTO clip_fts(clip_fts, rank) VALUES ('secure-delete', 1)") }
@@ -280,9 +280,8 @@ public actor ClipStore {
             try db.execute(sql: "INSERT INTO clip_fts(clip_fts) VALUES ('rebuild')")
         }
         blobs.removeUnknownFiles(known: [])
-        try? FileManager.default.removeItem(at: backupURL)
         try pool.vacuum()
-        _ = try pool.writeWithoutTransaction { try $0.checkpoint(.truncate) }
+        database.removeTraces()
     }
 
     public func removeUnusedFiles() throws {
@@ -306,6 +305,7 @@ public actor ClipStore {
             return unused
         }
         blobs.removeFiles(unused)
+        database.removeTraces()
     }
 
     // MARK: Rows

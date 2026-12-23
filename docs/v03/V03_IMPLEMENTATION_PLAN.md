@@ -161,7 +161,7 @@ Built on 23 December 2026, version 0.3.0 (11). The owner put the system monitor 
 
 ## Milestone 8: result
 
-Built on 23 December 2026, version 0.3.0 (12).
+Built on 23 December 2026, version 0.3.0 (13).
 
 **Calculator:** its own parser with precedence, functions, percent and degrees or radians. No text is ever run as code, and long or deeply nested text is refused. History, undo, copy, keyboard, in the island and in the window.
 
@@ -173,7 +173,9 @@ Built on 23 December 2026, version 0.3.0 (12).
 
 **Command search:** ⌃⌥K finds every page and action and the notes, and works out formulas.
 
-**Run:** 156 package tests and a release build on the MacBook Pro. Two UI walks on a cloud Mac. One of them allowed the calendar and added, changed, found and deleted a real event in the empty calendar of that machine. It is not in the repository, because on a personal Mac it would write to a real calendar.
+**Also fixed, found in a check of the installed app:** a deleted clip or note could stay readable in the log file beside the database, and in the backup made by an update. Deleting now empties the log and removes the backup.
+
+**Run:** 157 package tests and a release build on the MacBook Pro. Two UI walks on a cloud Mac. One of them allowed the calendar and added, changed, found and deleted a real event in the empty calendar of that machine. It is not in the repository, because on a personal Mac it would write to a real calendar.
 
 **Seen by a person:** nothing yet. **Untested:** repeating events in a real calendar, calendars of iCloud, Google or Exchange accounts, VoiceOver, macOS before 27.
 

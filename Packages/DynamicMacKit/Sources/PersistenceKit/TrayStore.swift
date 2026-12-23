@@ -19,11 +19,13 @@ public struct TrayRecord: Sendable, Identifiable, Hashable {
 
 public struct TrayStore: Sendable {
     private let pool: DatabasePool
+    private let database: AppDatabase
     /// Holds files the app saved itself.
     public let directory: URL
 
     public init(database: AppDatabase) throws {
         pool = database.pool
+        self.database = database
         directory = database.directory.appending(path: "Tray")
         try FileManager.default.createDirectory(
             at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -66,8 +68,9 @@ public struct TrayStore: Sendable {
     }
 
     /// Removes the item from the tray. The user's own file is never touched.
-    public func remove(_ item: TrayRecord) async throws {
+    @concurrent public func remove(_ item: TrayRecord) async throws {
         try await pool.write { try $0.execute(sql: "DELETE FROM tray_item WHERE id = ?", arguments: [item.id]) }
+        database.removeTraces()
         if case .owned(let name) = item.location {
             try? FileManager.default.removeItem(at: Self.folder(of: name, in: directory))
         }

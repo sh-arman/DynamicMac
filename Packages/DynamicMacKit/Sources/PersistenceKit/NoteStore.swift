@@ -43,9 +43,11 @@ public struct Note: Sendable, Identifiable, Hashable {
 
 public struct NoteStore: Sendable {
     private let pool: DatabasePool
+    private let database: AppDatabase
 
     public init(database: AppDatabase) {
         pool = database.pool
+        self.database = database
     }
 
     public func notes() async throws -> [Note] {
@@ -80,10 +82,15 @@ public struct NoteStore: Sendable {
     }
 
     public func remove(_ id: UUID) async throws {
-        try await pool.write { try $0.execute(sql: "DELETE FROM note WHERE id = ?", arguments: [id.uuidString]) }
+        try await delete("id = ?", [id.uuidString])
     }
 
     public func removeAll() async throws {
-        try await pool.write { try $0.execute(sql: "DELETE FROM note") }
+        try await delete("1", [])
+    }
+
+    @concurrent private func delete(_ condition: String, _ arguments: StatementArguments) async throws {
+        try await pool.write { try $0.execute(sql: "DELETE FROM note WHERE \(condition)", arguments: arguments) }
+        database.removeTraces()
     }
 }

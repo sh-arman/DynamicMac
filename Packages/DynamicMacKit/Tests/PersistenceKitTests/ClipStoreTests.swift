@@ -159,6 +159,23 @@ struct ClipStoreTests {
         }
     }
 
+    @Test func deletingOneClipOrNoteLeavesNoTraceOnDisk() async throws {
+        let secret = "correct-horse-battery-staple"
+        let clip = try await store.save(clip(secret, app: "app.one"))
+        _ = try await store.save(self.clip("kept"))
+        let notes = NoteStore(database: database)
+        let note = Note(body: secret)
+        try await notes.save(note)
+        try Data(secret.utf8).write(to: directory.appending(path: AppDatabase.backupFileName))
+        try await store.delete(clip.id)
+        try await notes.remove(note.id)
+        for file in try FileManager.default.subpathsOfDirectory(atPath: directory.path()) {
+            guard let data = try? Data(contentsOf: directory.appending(path: file)) else { continue }
+            #expect(data.range(of: Data(secret.utf8)) == nil, "\(file)")
+        }
+        #expect(try await store.usage().clips == 1)
+    }
+
     @Test func removesFilesLeftByACrash() async throws {
         let kept = try await store.save(clip("kept", data: Data(repeating: 2, count: 100_000)))
         try Data("orphan".utf8).write(to: directory.appending(path: "Blobs/orphan"))

@@ -24,6 +24,8 @@ public struct AppDatabase: Sendable {
             var configuration = Configuration()
             // Overwrites deleted content, so an erased clip does not linger in the file.
             configuration.prepareDatabase { try $0.execute(sql: "PRAGMA secure_delete = ON") }
+            // Lets a checkpoint wait for a reader instead of giving up.
+            configuration.busyMode = .timeout(1)
             let file = directory.appending(path: fileName).path(percentEncoded: false)
             pool = try DatabasePool(path: file, configuration: configuration)
             (applied, isSuperseded) = try pool.read { db in
@@ -47,6 +49,24 @@ public struct AppDatabase: Sendable {
         } catch {
             throw .migrationFailed(reason: error.localizedDescription)
         }
-        return AppDatabase(pool: pool, directory: directory)
+        let database = AppDatabase(pool: pool, directory: directory)
+        // Makes up for one that did not finish before the app quit.
+        database.foldLog()
+        return database
+    }
+
+    /// Call after deleting. The change log beside the database and the backup can both still hold the old content.
+    func removeTraces() {
+        try? FileManager.default.removeItem(at: backupURL)
+        foldLog()
+    }
+
+    /// Writes the log into the database, which overwrites what was deleted, and empties it.
+    private func foldLog() {
+        do {
+            _ = try pool.writeWithoutTransaction { try $0.checkpoint(.truncate) }
+        } catch {
+            Log.persistence.error("Checkpoint: \(String(describing: error), privacy: .private)")
+        }
     }
 }

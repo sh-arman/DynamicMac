@@ -50,7 +50,7 @@ GRDB 7 on SQLite, in the sandbox container at `Application Support/DynamicMac`, 
 - `Schema.swift` holds append-only migrations. 
 - Search uses FTS5 with the trigram tokenizer, kept in step by triggers.
 - Content up to 64 KB is stored in the row. Larger content is a private file named by its SHA-256, written before its row.
-- Deleting overwrites the old bytes (`secure_delete`), and erasing also compacts the file and removes the backup.
+- Deleting overwrites the old bytes (`secure_delete`), empties the write-ahead log, which could still hold them, and removes the backup. Erasing everything also compacts the file.
 - Copied and dropped files are stored as read-only bookmarks. The app never copies, moves or changes them.
 - The file is not encrypted by the app. It relies on the sandbox, FileVault and the privacy filter.
 
