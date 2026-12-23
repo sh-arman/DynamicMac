@@ -260,8 +260,9 @@ final class IslandController {
             update()
         }
 
-        if machine.wait != old.machine.wait { startWaiting() }
-        guard machine.isOpen != old.machine.isOpen else { return }
+        let hasToggled = machine.isOpen != old.machine.isOpen
+        if hasToggled || machine.wait != old.machine.wait { startWaiting() }
+        guard hasToggled else { return }
         if machine.isOpen { watchClicksOutside() } else { stopWatchingClicks() }
         notices.advance()
     }
