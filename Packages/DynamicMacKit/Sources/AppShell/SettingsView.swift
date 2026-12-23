@@ -170,11 +170,11 @@ struct SettingsView: View {
             }
         case .calculator: CalculatorPage(container: container, calculator: container.tools.calculator)
         case .tools:
-            integration(container.tools.timer.info) {
+            integration(container.tools.timer.info, title: "Timer") {
                 TimerOptions(droplet: container.tools.timer)
                 notification(.timer)
             }
-            integration(container.tools.battery.info) {
+            integration(container.tools.battery.info, title: "Battery") {
                 Section { BatteryOptions(droplet: container.tools.battery) }
                 notification(.battery)
             }
@@ -239,7 +239,9 @@ struct SettingsView: View {
     }
 
     /// A service does no work and has no options while its module is not in the island.
-    @ViewBuilder private func integration(_ info: DropletInfo, @ViewBuilder options: () -> some View) -> some View {
+    @ViewBuilder private func integration(
+        _ info: DropletInfo, title: String = "", @ViewBuilder options: () -> some View
+    ) -> some View {
         let isUsed = container.droplets.enabledIDs.contains(info.id)
         Section {
             Toggle(
@@ -252,6 +254,8 @@ struct SettingsView: View {
                 Text("Show \(info.name) in the island")
                 Text(info.summary)
             }
+        } header: {
+            if !title.isEmpty { Text(title) }
         }
         if isUsed { options() }
     }

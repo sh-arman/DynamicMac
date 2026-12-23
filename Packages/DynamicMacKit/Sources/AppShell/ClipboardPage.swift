@@ -168,7 +168,7 @@ struct ClipboardPage: View {
 extension Text {
     /// "120 clips, 34 MB"
     init(_ clips: Int, _ bytes: Int) {
-        self.init("\(clips) clips, \(Int64(bytes).formatted(.byteCount(style: .file)))")
+        self.init("\(clips) clips, \(Int64(bytes).formatted(.byteCount(style: .file, spellsOutZero: false)))")
     }
 }
 

@@ -7,7 +7,7 @@ public struct TimerOptions: View {
 
     public var body: some View {
         @Bindable var settings = droplet.settings
-        Section("Timer") {
+        Section("Buttons on the card") {
             ForEach(settings.minutes.indices, id: \.self) { index in
                 Stepper(value: $settings.minutes[index], in: TimerPreferences.range) {
                     Text("Button \(index + 1): \(settings.minutes[index]) minutes")

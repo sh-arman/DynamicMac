@@ -140,7 +140,9 @@ struct StoragePage: View {
             LabeledContent("Clipboard history") { if let usage { Text(usage.clips, usage.bytes) } }
             LabeledContent("File tray") { Text("\(storage.tray.items.count) items") }
             LabeledContent("Notes") { Text(storage.notes.notes.count, format: .number) }
-            LabeledContent("All data") { if let total { Text(Int64(total), format: .byteCount(style: .file)) } }
+            LabeledContent("All data") {
+                if let total { Text(Int64(total), format: .byteCount(style: .file, spellsOutZero: false)) }
+            }
             LabeledContent("Data folder") {
                 Button("Show in Finder") { NSWorkspace.shared.open(container.dataDirectory) }
             }

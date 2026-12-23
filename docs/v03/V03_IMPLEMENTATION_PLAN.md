@@ -196,3 +196,19 @@ Built on 23 December 2026, version 0.3.0 (14).
 **Run:** the package tests and a release build on the MacBook Pro. A test there found that a new download had no name for the first half second, which is fixed.
 
 **Seen by a person:** nothing yet. **Untested:** the click-through of the new pages, which waits for one combined run near the end. Real downloads in Safari and Chrome from inside the sandbox, notices on the real notch, and sounds.
+
+## Milestone 11: result
+
+Built on 23 December 2026, version 0.3.0 (15).
+
+**Privacy:** the Privacy page and the policy cover downloads and screenshots. Text that was removed from a note while editing no longer stays in the log beside the database.
+
+**Accessibility:** VoiceOver says when a notice appears, without its content. Reduce Motion, Reduce Transparency and Increase Contrast were followed before.
+
+**Settings:** each feature page has its own Notification part. The focus timer and the categories are easier to find.
+
+**Open:** the owner has not said what "Developer Tools" and "AI Usage" in the brief should do, so they are not built. A pass with VoiceOver by a person. The audit of XCUITest runs with the combined UI walk near the end.
+
+**Run:** 169 package tests and a release build on the MacBook Pro. Opening and closing the island 120 times showed no steady growth in memory. At rest the app took about 0.35% of one core and 79 MB over 2 minutes.
+
+**Seen by a person:** nothing yet. **Untested:** the new pages by hand, light mode, VoiceOver, hours of use.
