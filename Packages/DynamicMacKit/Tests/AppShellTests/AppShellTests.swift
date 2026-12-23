@@ -374,6 +374,43 @@ struct AppShellTests {
         timer.cancel()
     }
 
+    /// Draws views off screen, with sample data only. Set `DYNAMICMAC_PICTURES` to a folder to look at them.
+    @Test func newPagesAndCardsDraw() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let container = makeContainer()
+        container.notices.hasQuietHours = true
+        let (timer, downloads) = (container.tools.timer, container.tools.downloads)
+        timer.beginFocus()
+        defer { timer.cancel() }
+        downloads.add(["Sample report.pdf", "Holiday pictures.zip"].map { URL(filePath: "/tmp/\($0)") })
+        // The other pages would ask players, mail or calendars of this Mac.
+        for page in [SettingsView.Page.notices, .downloads, .tools, .capture, .clipboard, .island] {
+            container.settingsPage = page
+            let view = AnyView(SettingsView(container: container))
+            try await draw(page.rawValue, CGSize(width: 880, height: 1300), view, container)
+        }
+        for (name, view) in [("Timer card", timer.makeView()), ("Downloads card", downloads.makeView())] {
+            let card = AnyView(view.padding().background(.black).colorScheme(.dark))
+            try await draw(name, CGSize(width: 230, height: 130), card, container)
+        }
+    }
+
+    private func draw(_ name: String, _ size: CGSize, _ view: AnyView, _ container: AppContainer) async throws {
+        let host = NSHostingView(rootView: view.styled(by: container.appearance))
+        host.frame = CGRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil }
+        try await Task.sleep(for: .milliseconds(200))
+        host.layoutSubtreeIfNeeded()
+        let image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: image)
+        guard let folder = ProcessInfo.processInfo.environment["DYNAMICMAC_PICTURES"] else { return }
+        try image.representation(using: .png, properties: [:])?.write(
+            to: URL(filePath: folder).appending(path: "\(name).png"))
+    }
+
     private func waitUntil(_ condition: () -> Bool) async {
         for _ in 0..<250 where !condition() { try? await Task.sleep(for: .milliseconds(20)) }
         #expect(condition())

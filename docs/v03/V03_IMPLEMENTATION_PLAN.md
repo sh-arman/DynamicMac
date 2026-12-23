@@ -192,3 +192,7 @@ Built on 23 December 2026, version 0.3.0 (14).
 **New:** a focus timer with breaks (Pomodoro). Downloads from a folder the user picks, with progress for apps that report it to macOS. A notice of its own for screenshots, with Copy. Announcements of new mail by account.
 
 **Limits:** updates of DynamicMac are not announced, because the app does not look for them on the internet. Cleanup progress comes with milestone 7. macOS does not tell the app when a Focus is on. Whether a meeting is in progress is known only from the calendar. No new permission, entitlement or dependency.
+
+**Run:** the package tests and a release build on the MacBook Pro. A test there found that a new download had no name for the first half second, which is fixed.
+
+**Seen by a person:** nothing yet. **Untested:** the click-through of the new pages, which waits for one combined run near the end. Real downloads in Safari and Chrome from inside the sandbox, notices on the real notch, and sounds.
