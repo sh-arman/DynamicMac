@@ -269,9 +269,9 @@ public final class AppContainer {
     /// The menu of the Dock icon.
     public func makeDockMenu() -> NSMenu {
         let menu = NSMenu()
-        if storage != nil { menu.addItem(ActionItem("Clipboard History") { [weak self] in self?.run(.history) }) }
-        menu.addItem(ActionItem("Open Island") { [weak self] in self?.run(.island) })
-        menu.addItem(ActionItem("Settings…") { [weak self] in self?.openSettings() })
+        if storage != nil { menu.addItem(ActionItem.make("Clipboard History") { [weak self] in self?.run(.history) }) }
+        menu.addItem(ActionItem.make("Open Island") { [weak self] in self?.run(.island) })
+        menu.addItem(ActionItem.make("Settings…") { [weak self] in self?.openSettings() })
         return menu
     }
 
@@ -314,17 +314,19 @@ public final class AppContainer {
     }
 }
 
-private final class ActionItem: NSMenuItem {
+private final class ActionItem: NSObject {
     private let run: () -> Void
 
-    init(_ title: String, run: @escaping () -> Void) {
-        self.run = run
-        super.init(title: title, action: #selector(choose), keyEquivalent: "")
-        target = self
-    }
+    private init(run: @escaping () -> Void) { self.run = run }
 
-    @available(*, unavailable)
-    required init(coder: NSCoder) { fatalError("Not used") }
+    static func make(_ title: String, run: @escaping () -> Void) -> NSMenuItem {
+        let target = ActionItem(run: run)
+        let item = NSMenuItem(title: title, action: #selector(choose), keyEquivalent: "")
+        item.target = target
+        // The menu item does not keep its target alive.
+        item.representedObject = target
+        return item
+    }
 
     @objc private func choose() { run() }
 }

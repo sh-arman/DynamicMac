@@ -39,6 +39,15 @@ Record a result for each step. Nothing below is proved by CI.
 16. Choose each preset under Settings, Layout. The island shows it for a moment. Custom brings your own arrangement back, also after a restart.
 17. Drag a feature between two others. A line shows where it lands. Drag it to "Not in the island", then back.
 
+**Settings**
+
+1. Turn the Dock icon off under Settings, General. The icon goes and the window stays. Turn it on again. One icon appears, and the menus at the top of the screen work.
+2. Right-click the Dock icon. Clipboard History, Open Island and Settings each work.
+3. Turn both icons off and quit from General. Open the app from Applications while it runs: settings appear.
+4. Change a timer button and turn off its sound. The card and the end of the timer follow.
+5. Set the tray to remove items after 1 day. After a day, unpinned items are gone and the original files are still there.
+6. Pause and resume the clipboard under Privacy.
+
 **Clipboard**
 
 1. Copy text, an image and a file in Safari, Notes, Finder and Xcode. Each appears once, with the right app.

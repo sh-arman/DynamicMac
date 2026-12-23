@@ -55,6 +55,13 @@ struct AppShellTests {
         #expect(!container.onboarding.isFinished)
     }
 
+    @Test func dockMenuItemsKeepTheirTargets() {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let menu = makeContainer().makeDockMenu()
+        #expect(menu.items.count == 3)
+        #expect(menu.items.allSatisfy { $0.target != nil && $0.target?.responds(to: $0.action) == true })
+    }
+
     @Test func reportsAnUnusableDataFolderInsteadOfCrashing() throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         try Data().write(to: directory)
