@@ -5,6 +5,7 @@ import SwiftUI
 /// Lets the user drag Droplets into, out of and around the island. Every drag also has a button.
 public struct LayoutEditor: View {
     private let registry: DropletRegistry
+    @Environment(\.look) private var look
     @State private var isOverShelf = false
 
     public init(registry: DropletRegistry) {
@@ -15,7 +16,7 @@ public struct LayoutEditor: View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
             group("Home", registry.widgets)
             group("Tabs", registry.pages)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Spacing.snug) {
                 caption("Not in the island")
                 if registry.unused.isEmpty {
                     Text("Drag a feature here to remove it")
@@ -28,7 +29,7 @@ public struct LayoutEditor: View {
             }
             .padding(Spacing.small)
             .background {
-                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                RoundedRectangle(cornerRadius: look.radius(Radius.card), style: .continuous)
                     .strokeBorder(
                         isOverShelf ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.2)),
                         style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
@@ -42,12 +43,12 @@ public struct LayoutEditor: View {
                 isOverShelf = $0
             }
         }
-        .animation(Motion.quick, value: registry.order)
-        .animation(Motion.quick, value: registry.enabledIDs)
+        .animation(look.motion.quick, value: registry.order)
+        .animation(look.motion.quick, value: registry.enabledIDs)
     }
 
     private func group(_ title: String, _ droplets: [any Droplet]) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Spacing.snug) {
             caption(title)
             tiles(droplets)
         }
@@ -58,7 +59,9 @@ public struct LayoutEditor: View {
     }
 
     private func tiles(_ droplets: [any Droplet]) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+        LazyVGrid(
+            columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.snug), count: 3), spacing: Spacing.snug
+        ) {
             ForEach(droplets, id: \.info.id) { DropletTile(info: $0.info, registry: registry) }
         }
     }
@@ -73,7 +76,7 @@ private struct DropletTile: View {
     private var isWide: Bool { registry.wideIDs.contains(info.id) }
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: Spacing.hair) {
             Image(systemName: info.symbol).foregroundStyle(.tint).frame(width: 22)
             Text(info.name).font(.callout).lineLimit(1).padding(.leading, Spacing.tiny)
             Spacer(minLength: 0)
@@ -88,9 +91,9 @@ private struct DropletTile: View {
                 symbol: isOn ? "minus.circle.fill" : "plus.circle.fill"
             ) { registry.setEnabled(!isOn, info.id) }
         }
-        .padding(.leading, 6)
+        .padding(.leading, Spacing.snug)
         .padding(.vertical, 5)
-        .cardSurface(isHighlighted: isTargeted, radius: 10)
+        .cardSurface(isHighlighted: isTargeted, radius: Radius.control)
         .contentShape(.rect)
         .draggable(info.id) {
             Label(info.name, systemImage: info.symbol).padding(Spacing.small)

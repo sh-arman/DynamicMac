@@ -93,7 +93,7 @@ private struct TimerWidget: View {
             WidgetHeader(info: timer.info)
             if timer.state == .idle {
                 Spacer(minLength: 0)
-                HStack(spacing: 6) {
+                HStack(spacing: Spacing.snug) {
                     ForEach([5, 15, 25, 60], id: \.self) { minutes in
                         Button("\(minutes)") { timer.begin(Double(minutes) * 60) }
                             .buttonStyle(.bordered)
@@ -102,11 +102,12 @@ private struct TimerWidget: View {
                             .accessibilityLabel("Start a \(minutes) minute timer")
                     }
                 }
-                Text("Minutes").font(.caption2).foregroundStyle(.tertiary)
+                Text("Minutes").font(.caption2).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
             } else {
                 HStack {
                     Text(TimerDroplet.format(timer.remaining))
-                        .font(.system(size: 28, weight: .semibold, design: .rounded))
+                        .font(.number)
                         .monospacedDigit()
                         .contentTransition(.numericText())
                     Spacer(minLength: 0)

@@ -49,17 +49,18 @@ private struct AppsWidget: View {
     let droplet: AppsDroplet
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Spacing.snug) {
             HStack {
                 WidgetHeader(info: info)
                 Spacer()
                 IconButton("Add Apps", symbol: "plus") { droplet.choose() }.frame(height: 14)
             }
             if droplet.apps.isEmpty {
-                Text("Drag apps here from Finder.").font(.caption).foregroundStyle(.secondary)
+                Prompt("Drag apps here from Finder.", symbol: "square.and.arrow.down.on.square")
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 32), spacing: 6)], spacing: 6) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 32), spacing: Spacing.snug)], spacing: Spacing.snug)
+                    {
                         ForEach(droplet.apps, id: \.self) { id in
                             Button {
                                 Automation.launch(id)

@@ -100,13 +100,13 @@ private struct ClipCard: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
+                .padding(.horizontal, Spacing.small)
+                .padding(.vertical, Spacing.snug)
             }
             .frame(width: 148)
             .frame(maxHeight: .infinity)
             .cardSurface(isHighlighted: isHovered)
-            .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
+            .rounded(Radius.card)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -133,17 +133,17 @@ private struct ClipCard: View {
                 ColorValue(clip.excerpt)?.color
                 Text(clip.title)
                     .font(.caption.monospaced())
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
+                    .padding(.horizontal, Spacing.snug)
+                    .padding(.vertical, Spacing.hair)
                     .background(.black.opacity(0.55), in: .capsule)
                     .padding(Spacing.small)
             }
         default:
             Text(clip.excerpt.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
-                .font(clip.kind == .code ? .system(size: 10, design: .monospaced) : .system(size: 11.5))
+                .font(clip.kind == .code ? .codeExcerpt : .excerpt)
                 .foregroundStyle(clip.kind == .url ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                 .multilineTextAlignment(.leading)
-                .padding([.horizontal, .top], 10)
+                .padding([.horizontal, .top], Spacing.small)
         }
     }
 }
@@ -161,7 +161,7 @@ public struct ClipNotice: View {
     public var body: some View {
         HStack(spacing: Spacing.medium) {
             ClipIcon(clip: clip, service: service, size: 46)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Spacing.hair) {
                 Text(clip.title).font(.headline).lineLimit(1)
                 Text(caption).font(.callout).foregroundStyle(.secondary).lineLimit(1)
             }

@@ -9,7 +9,10 @@ struct IslandView: View {
     private var layout: IslandLayout { controller.layout }
 
     private var shape: IslandShape {
-        let bottom: CGFloat = phase == .compact ? (layout.usesNotch ? 10 : layout.headerHeight / 2) : 28
+        let bottom =
+            phase == .compact
+            ? (layout.usesNotch ? 10 : layout.headerHeight / 2)
+            : controller.appearance.look.radius(Radius.panel)
         return IslandShape(topRadius: layout.usesNotch ? 0 : bottom, bottomRadius: bottom)
     }
 
@@ -19,7 +22,10 @@ struct IslandView: View {
             .background { IslandBackdrop(shape: shape, isOpen: phase != .compact, headerHeight: layout.headerHeight) }
             .clipShape(shape)
             .contentShape(shape)
-            .shadow(color: .black.opacity(phase == .compact ? 0 : 0.35), radius: 12, y: 6)
+            .shadow(
+                color: .black.opacity(phase == .compact ? 0 : min(0.35 * controller.appearance.look.shadow, 1)),
+                radius: 12, y: 6
+            )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .styled(by: controller.appearance)
     }
@@ -63,10 +69,10 @@ private struct IslandBackdrop: View {
     var body: some View {
         ZStack {
             if isOpen {
-                Pane(shape: shape)
+                Pane(shape: shape, fill: look.island)
                 // White text needs some darkness behind it, however bright the wallpaper is.
                 if scheme == .dark, !reduceTransparency {
-                    shape.fill(.black.opacity(look.backdrop == .clear ? 0.3 : 0.08))
+                    shape.fill(.black.opacity(look.island.backdrop == .clear ? 0.3 : 0.08))
                 }
             }
             GeometryReader { proxy in
@@ -105,13 +111,14 @@ private struct CompactIsland: View {
                 Color.clear
             }
         }
-        .font(.system(size: 12, weight: .semibold))
+        .font(.compact)
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
 private struct ExpandedIsland: View {
+    @Environment(\.look) private var look
     let controller: IslandController
 
     private var pages: [any Droplet] { controller.registry.pages }
@@ -131,7 +138,7 @@ private struct ExpandedIsland: View {
             .padding(Spacing.medium)
             .overlay {
                 if controller.machine.isDragging {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    RoundedRectangle(cornerRadius: look.radius(Radius.widget), style: .continuous)
                         .strokeBorder(.tint, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
                         .padding(Spacing.small)
                 }
@@ -141,7 +148,7 @@ private struct ExpandedIsland: View {
 
     private var header: some View {
         HStack(spacing: 0) {
-            HStack(spacing: 2) {
+            HStack(spacing: Spacing.hair) {
                 IconButton("Home", symbol: "house.fill", isSelected: selected == nil) { controller.page = nil }
                 ForEach(pages, id: \.info.id) { droplet in
                     IconButton(
@@ -151,7 +158,7 @@ private struct ExpandedIsland: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Color.clear.frame(width: controller.layout.notchWidth)
-            HStack(spacing: 2) {
+            HStack(spacing: Spacing.hair) {
                 IconButton(
                     controller.isEditing ? "Done" : "Edit Island",
                     symbol: controller.isEditing ? "checkmark" : "slider.horizontal.3", isSelected: controller.isEditing
@@ -167,7 +174,7 @@ private struct ExpandedIsland: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, 14)
-        .padding(.top, 2)
+        .padding(.top, Spacing.hair)
         // The header is always black, like the notch.
         .environment(\.colorScheme, .dark)
     }
@@ -194,7 +201,7 @@ private struct HomePage: View {
                         droplet.makeView()
                             .padding(Spacing.medium)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            .cardSurface(radius: 18)
+                            .cardSurface(radius: Radius.widget)
                             .layoutValue(key: WidgetGrid.Span.self, value: registry.span(of: droplet))
                     }
                 }

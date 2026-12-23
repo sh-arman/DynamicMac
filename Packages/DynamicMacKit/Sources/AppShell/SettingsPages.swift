@@ -67,9 +67,9 @@ struct IslandPage: View {
                 Picker(
                     display.name,
                     selection: Binding {
-                        settings.style(for: display.id)
+                        settings.values.style(for: display.id)
                     } set: {
-                        settings.setStyle($0, for: display.id)
+                        settings.values.setStyle($0, for: display.id)
                         island.settingsChanged()
                     }
                 ) {
@@ -200,7 +200,7 @@ struct PrivacyPage: View {
 
     private func name(_ bundleID: String) -> String {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)?.deletingPathExtension().lastPathComponent
-            ?? ClipboardSettings.defaultIgnoredApps[bundleID] ?? bundleID
+            ?? ClipboardPreferences.defaultIgnoredApps[bundleID] ?? bundleID
     }
 
     private func addApp() {
@@ -293,130 +293,6 @@ struct IntegrationsPage: View {
     }
 }
 
-struct AppearancePage: View {
-    @Bindable var appearance: AppearanceSettings
-    let island: IslandManager
-
-    var body: some View {
-        Section {
-            Picker("Mode", selection: $appearance.theme) {
-                Text("Match Mac").tag(Theme.system)
-                Text("Light").tag(Theme.light)
-                Text("Dark").tag(Theme.dark)
-            }
-            .pickerStyle(.segmented)
-            Toggle("Keep the island dark", isOn: $appearance.keepsIslandDark)
-                .onChange(of: appearance.keepsIslandDark) { island.settingsChanged() }
-        }
-        Section("Background") {
-            HStack(spacing: Spacing.medium) {
-                ForEach(Backdrop.allCases, id: \.self) { backdrop in
-                    BackdropTile(
-                        backdrop: backdrop, accent: appearance.accent, isSelected: appearance.backdrop == backdrop
-                    ) { appearance.backdrop = backdrop }
-                }
-            }
-            .padding(.vertical, Spacing.tiny)
-            if appearance.backdrop != .solid {
-                Slider(value: $appearance.density, in: 0...0.9) {
-                    Text("Tint")
-                } minimumValueLabel: {
-                    Text("Clear").font(.caption).foregroundStyle(Color.secondary)
-                } maximumValueLabel: {
-                    Text("Dense").font(.caption).foregroundStyle(Color.secondary)
-                }
-            }
-        }
-        Section {
-            HStack(spacing: Spacing.medium) {
-                swatch("Mac accent color", color: .accentColor, hex: nil)
-                ForEach(AppearanceSettings.accents, id: \.hex) { accent in
-                    swatch(accent.name, color: Color(hex: accent.hex) ?? .accentColor, hex: accent.hex)
-                }
-                Spacer()
-                ColorPicker(
-                    "Custom",
-                    selection: Binding {
-                        appearance.accent
-                    } set: {
-                        appearance.accentHex = $0.hex
-                    }, supportsOpacity: false)
-            }
-        } header: {
-            Text("Color")
-        } footer: {
-            Text("macOS makes the backgrounds opaque when Reduce Transparency is on in Accessibility.")
-        }
-    }
-
-    private func swatch(_ name: String, color: Color, hex: String?) -> some View {
-        Button {
-            appearance.accentHex = hex
-        } label: {
-            Circle().fill(color.gradient).frame(width: 22, height: 22)
-                .overlay {
-                    if appearance.accentHex == hex {
-                        Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.white)
-                    }
-                }
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .help(name)
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(appearance.accentHex == hex ? .isSelected : [])
-    }
-}
-
-/// A small picture of the background over a colorful wallpaper.
-private struct BackdropTile: View {
-    let backdrop: Backdrop
-    let accent: Color
-    let isSelected: Bool
-    let select: () -> Void
-
-    var body: some View {
-        Button(action: select) {
-            VStack(spacing: 6) {
-                ZStack {
-                    LinearGradient(
-                        colors: [.indigo, .pink, .orange], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(fill)
-                        .overlay {
-                            if backdrop == .aurora {
-                                Aurora(accent: accent).clipShape(.rect(cornerRadius: 8, style: .continuous))
-                            }
-                        }
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.white.opacity(0.5))
-                        }
-                        .padding(10)
-                }
-                .frame(height: 64)
-                .clipShape(.rect(cornerRadius: 12, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), lineWidth: 3)
-                }
-                Text(backdrop.title).font(.caption).foregroundStyle(isSelected ? .primary : .secondary)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private var fill: AnyShapeStyle {
-        switch backdrop {
-        case .clear: AnyShapeStyle(.white.opacity(0.14))
-        case .frosted: AnyShapeStyle(.regularMaterial)
-        case .aurora: AnyShapeStyle(.thinMaterial)
-        case .solid: AnyShapeStyle(Color(nsColor: .windowBackgroundColor))
-        }
-    }
-}
-
 struct ShortcutsPage: View {
     let model: ShortcutModel
 
@@ -448,7 +324,7 @@ struct AboutPage: View {
             VStack(spacing: Spacing.small) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 112, height: 112)
                     .accessibilityHidden(true)
-                Text("DynamicMac").font(.title.bold())
+                Text("DynamicMac").font(.pageTitle)
                 Text("Version \(version)").foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)

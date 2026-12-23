@@ -1,23 +1,22 @@
+import CoreKit
 import Foundation
-import Observation
 
-@Observable
-public final class ClipboardSettings {
+public typealias ClipboardSettings = PreferenceStore<ClipboardPreferences>
+
+public nonisolated struct ClipboardPreferences: Preferences {
     /// Off until the user agrees, because copies can contain anything.
-    public var isEnabled: Bool { didSet { defaults.set(isEnabled, forKey: "clipboardEnabled") } }
-    public var skipsSecrets: Bool { didSet { defaults.set(skipsSecrets, forKey: "clipboardSkipsSecrets") } }
-    public var showsNotices: Bool { didSet { defaults.set(showsNotices, forKey: "clipboardShowsNotices") } }
+    public var isEnabled = false
+    public var skipsSecrets = true
+    public var showsNotices = true
     /// Paste into the front app instead of only copying.
-    public var pastesDirectly: Bool { didSet { defaults.set(pastesDirectly, forKey: "clipboardPastesDirectly") } }
+    public var pastesDirectly = false
     /// Days to keep clips. Zero keeps them until the user deletes them.
-    public var retentionDays: Int { didSet { defaults.set(retentionDays, forKey: "clipboardRetentionDays") } }
-    public var maxItemMegabytes: Int { didSet { defaults.set(maxItemMegabytes, forKey: "clipboardMaxItemMegabytes") } }
-    public var ignoredApps: Set<String> {
-        didSet { defaults.set(ignoredApps.sorted(), forKey: "clipboardIgnoredApps") }
-    }
-    var pausedUntil: Date? { didSet { defaults.set(pausedUntil, forKey: "clipboardPausedUntil") } }
+    public var retentionDays = 30
+    public var maxItemMegabytes = 50
+    public var ignoredApps = Set(Self.defaultIgnoredApps.keys)
+    var pausedUntil: Date?
 
-    @ObservationIgnored private let defaults: UserDefaults
+    public init() {}
 
     /// Password managers. Most also mark their copies as private; this is a second safeguard.
     public static let defaultIgnoredApps = [
@@ -28,17 +27,14 @@ public final class ClipboardSettings {
         "com.dashlane.dashlanephonefinal": "Dashlane", "in.sinew.Enpass-Desktop": "Enpass",
     ]
 
-    public init(defaults: UserDefaults) {
-        self.defaults = defaults
-        isEnabled = defaults.bool(forKey: "clipboardEnabled")
-        skipsSecrets = defaults.object(forKey: "clipboardSkipsSecrets") as? Bool ?? true
-        showsNotices = defaults.object(forKey: "clipboardShowsNotices") as? Bool ?? true
-        pastesDirectly = defaults.bool(forKey: "clipboardPastesDirectly")
-        retentionDays = defaults.object(forKey: "clipboardRetentionDays") as? Int ?? 30
-        maxItemMegabytes = defaults.object(forKey: "clipboardMaxItemMegabytes") as? Int ?? 50
-        ignoredApps =
-            (defaults.array(forKey: "clipboardIgnoredApps") as? [String]).map(Set.init)
-            ?? Set(Self.defaultIgnoredApps.keys)
-        pausedUntil = defaults.object(forKey: "clipboardPausedUntil") as? Date
+    public enum CodingKeys: String, CodingKey, CaseIterable {
+        case isEnabled = "clipboardEnabled"
+        case skipsSecrets = "clipboardSkipsSecrets"
+        case showsNotices = "clipboardShowsNotices"
+        case pastesDirectly = "clipboardPastesDirectly"
+        case retentionDays = "clipboardRetentionDays"
+        case maxItemMegabytes = "clipboardMaxItemMegabytes"
+        case ignoredApps = "clipboardIgnoredApps"
+        case pausedUntil = "clipboardPausedUntil"
     }
 }

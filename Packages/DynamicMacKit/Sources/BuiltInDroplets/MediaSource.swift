@@ -1,7 +1,7 @@
 import AppKit
 
 /// An app that plays music or video.
-public enum MediaSource: String, CaseIterable, Identifiable, Sendable {
+public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable, Sendable {
     case music, spotify, safari, chrome
 
     public var id: String { rawValue }

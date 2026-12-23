@@ -1,35 +1,37 @@
 import AppKit
+import CoreKit
 import DesignSystem
 import DropletKit
 import Observation
 
-public enum IslandStyle: String, CaseIterable, Sendable {
+public nonisolated enum IslandStyle: String, CaseIterable, Sendable {
     /// From the notch where there is one, floating elsewhere.
     case automatic
     case floating
     case off
 }
 
-@Observable
-public final class IslandSettings {
-    public var opensOnHover: Bool { didSet { defaults.set(opensOnHover, forKey: "islandOpensOnHover") } }
-    public var showsInFullScreen: Bool { didSet { defaults.set(showsInFullScreen, forKey: "islandShowsInFullScreen") } }
-    public private(set) var styles: [String: String] { didSet { defaults.set(styles, forKey: "islandStyles") } }
+public typealias IslandSettings = PreferenceStore<IslandPreferences>
 
-    @ObservationIgnored private let defaults: UserDefaults
+public nonisolated struct IslandPreferences: Preferences {
+    public var opensOnHover = true
+    public var showsInFullScreen = false
+    /// The style of each display, by the key that survives unplugging.
+    var styles: [String: String] = [:]
 
-    public init(defaults: UserDefaults) {
-        self.defaults = defaults
-        opensOnHover = defaults.object(forKey: "islandOpensOnHover") as? Bool ?? true
-        showsInFullScreen = defaults.bool(forKey: "islandShowsInFullScreen")
-        styles = defaults.dictionary(forKey: "islandStyles") as? [String: String] ?? [:]
+    public init() {}
+
+    public enum CodingKeys: String, CodingKey, CaseIterable {
+        case opensOnHover = "islandOpensOnHover"
+        case showsInFullScreen = "islandShowsInFullScreen"
+        case styles = "islandStyles"
     }
 
     public func style(for displayKey: String) -> IslandStyle {
         styles[displayKey].flatMap(IslandStyle.init) ?? .automatic
     }
 
-    public func setStyle(_ style: IslandStyle, for displayKey: String) {
+    public mutating func setStyle(_ style: IslandStyle, for displayKey: String) {
         styles[displayKey] = style.rawValue
     }
 }
@@ -141,9 +143,9 @@ public final class IslandManager: IslandPresenting {
         displays = current.map { DisplayInfo(id: $0.key, name: $0.name, hasNotch: $0.notch != nil) }
 
         var wanted: [UInt32: IslandLayout] = [:]
-        for display in current where settings.style(for: display.key) != .off {
+        for display in current where settings.values.style(for: display.key) != .off {
             wanted[display.id] = IslandLayout(
-                display: display, prefersPill: settings.style(for: display.key) == .floating)
+                display: display, prefersPill: settings.values.style(for: display.key) == .floating)
         }
         for (id, controller) in controllers where wanted[id] != controller.layout {
             controller.tearDown()

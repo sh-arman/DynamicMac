@@ -201,19 +201,19 @@ final class IslandController {
     private func apply(_ next: IslandMachine) {
         let size = layout.size(next.phase, hasStatus: registry.status != nil, contentHeight: contentHeight)
         guard next != machine || size != visibleSize else { return }
-        let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let motion = appearance.look.motion.reduced(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
 
         // Give the content room first, animate inside it, then trim the window to what is visible.
         let union = CGSize(width: max(size.width, visibleSize.width), height: max(size.height, visibleSize.height))
         let roomiest: IslandPhase = next.phase == .compact ? machine.phase : next.phase
         panel.setFrame(layout.windowFrame(for: union, phase: roomiest), display: true)
-        withAnimation(Motion.island(reduced: reduced)) {
+        withAnimation(motion.island) {
             machine = next
             visibleSize = size
         }
         resizeTask?.cancel()
         resizeTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(reduced ? 180 : 520))
+            try? await Task.sleep(for: motion.settleTime)
             guard !Task.isCancelled, let self else { return }
             panel.setFrame(layout.windowFrame(for: visibleSize, phase: machine.phase), display: true)
         }

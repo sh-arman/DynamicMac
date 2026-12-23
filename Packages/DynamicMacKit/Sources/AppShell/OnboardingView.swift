@@ -35,7 +35,7 @@ struct OnboardingView: View {
                 Text("Your clipboard, files and quick tools, at the top of the screen.")
                     .foregroundStyle(.secondary)
             }
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: Spacing.large) {
                 feature(
                     "The island", "Move the pointer to the top center of the screen to open it.",
                     "capsule.tophalf.filled")
@@ -45,7 +45,7 @@ struct OnboardingView: View {
                     "link")
                 feature("File tray", "Drag files to the island and take them out anywhere.", "tray.and.arrow.down")
             }
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Spacing.snug) {
                 Toggle("Save what I copy", isOn: $savesClipboard).toggleStyle(.switch).font(.headline)
                 Text(
                     "Copies stay on this Mac, and the app never uses the network. Copies that apps mark as private are skipped, and so is text that looks like a key or a card number. An ordinary password copied as plain text can still be saved, so pause the history when you need to."
@@ -70,15 +70,15 @@ struct OnboardingView: View {
             .keyboardShortcut(.defaultAction)
         }
         .padding(.horizontal, 44)
-        .padding(.vertical, 28)
+        .padding(.vertical, Spacing.huge)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { Pane(shape: .rect) }
     }
 
     private func feature(_ title: String, _ detail: String, _ symbol: String) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: Spacing.medium) {
             Image(systemName: symbol).font(.title2).foregroundStyle(.tint).frame(width: 34).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Spacing.hair) {
                 Text(title).font(.headline)
                 Text(detail).foregroundStyle(.secondary)
             }

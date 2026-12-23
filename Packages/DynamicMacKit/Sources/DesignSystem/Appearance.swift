@@ -1,20 +1,14 @@
 import AppKit
-import Observation
+import CoreKit
 import SwiftUI
 
-public enum Theme: String, CaseIterable, Sendable {
+public nonisolated enum Theme: String, CaseIterable, Codable, Sendable {
     case system, light, dark
-
-    var appearance: NSAppearance? {
-        switch self {
-        case .system: nil
-        case .light: NSAppearance(named: .aqua)
-        case .dark: NSAppearance(named: .darkAqua)
-        }
-    }
+    /// The user's own values. The other modes ignore them, but do not forget them.
+    case custom
 }
 
-public nonisolated enum Backdrop: String, CaseIterable, Sendable {
+public nonisolated enum Backdrop: String, CaseIterable, Codable, Sendable {
     case clear, frosted, aurora, solid
 
     public var title: String {
@@ -27,18 +21,37 @@ public nonisolated enum Backdrop: String, CaseIterable, Sendable {
     }
 }
 
-/// How floating surfaces are drawn.
+/// How every surface of the app is drawn.
 public nonisolated struct Look: Equatable, Sendable {
-    public var backdrop = Backdrop.frosted
-    public var accent = Color.accentColor
-    /// 0 lets everything behind show through, 1 hides it.
-    public var density = 0.35
+    public struct Fill: Equatable, Sendable {
+        public var backdrop: Backdrop
+        /// 0 lets everything behind show through, 1 hides it.
+        public var density: Double
+        /// Colors the background. `nil` is neutral.
+        public var tint: Color?
 
-    public init(backdrop: Backdrop = .frosted, accent: Color = .accentColor, density: Double = 0.35) {
-        self.backdrop = backdrop
-        self.accent = accent
-        self.density = density
+        public init(
+            backdrop: Backdrop = .frosted, density: Double = AppearancePreferences.standardDensity, tint: Color? = nil
+        ) {
+            self.backdrop = backdrop
+            self.density = density
+            self.tint = tint
+        }
     }
+
+    public var window = Fill()
+    public var island = Fill()
+    public var accent = Color.accentColor
+    // Multiples of the standard strength.
+    public var surface = 1.0
+    public var border = 1.0
+    public var shadow = 1.0
+    public var corners = 1.0
+    public var motion = MotionLevel.full
+
+    public init() {}
+
+    public func radius(_ standard: CGFloat) -> CGFloat { standard * corners }
 }
 
 private nonisolated struct LookKey: EnvironmentKey {
@@ -53,43 +66,91 @@ extension EnvironmentValues {
 }
 
 /// The user's choices for every window of the app.
-@Observable
-public final class AppearanceSettings {
-    public var theme: Theme {
-        didSet {
-            defaults.set(theme.rawValue, forKey: "theme")
-            apply()
-        }
-    }
-    public var backdrop: Backdrop { didSet { defaults.set(backdrop.rawValue, forKey: "backdrop") } }
-    public var density: Double { didSet { defaults.set(density, forKey: "backdropDensity") } }
-    /// A hex color, or `nil` for the accent color of the Mac.
-    public var accentHex: String? { didSet { defaults.set(accentHex, forKey: "accentColor") } }
+public typealias AppearanceSettings = PreferenceStore<AppearancePreferences>
+
+public nonisolated struct AppearancePreferences: Preferences {
+    public static let standardDensity = 0.6
+
+    public var theme = Theme.system
+    /// Whether Custom is light or dark. Never `custom` itself.
+    public var customBase = Theme.system
+    public var backdrop = Backdrop.frosted
+    public var density = Self.standardDensity
+    /// Hex colors. `nil` is the Mac's accent color, and neutral for the two backgrounds.
+    public var accentHex: String?
+    public var tintHex: String?
+    public var islandTintHex: String?
+    /// `nil` is the same as the windows.
+    public var islandBackdrop: Backdrop?
+    public var islandDensity = Self.standardDensity
     /// Whether the open island is dark even when the rest of the app is light.
-    public var keepsIslandDark: Bool { didSet { defaults.set(keepsIslandDark, forKey: "islandStaysDark") } }
+    public var keepsIslandDark = true
+    public var surface = 1.0
+    public var border = 1.0
+    public var shadow = 1.0
+    public var corners = 1.0
+    public var motion = MotionLevel.full
 
     public static let accents: [(name: String, hex: String)] = [
         ("Blue", "3B82F6"), ("Violet", "7C5CFF"), ("Pink", "F0529C"), ("Orange", "FF8A3D"), ("Green", "2FBF71"),
         ("Teal", "19B5C8"),
     ]
 
-    @ObservationIgnored private let defaults: UserDefaults
+    public init() {}
 
-    public init(defaults: UserDefaults) {
-        self.defaults = defaults
-        theme = defaults.string(forKey: "theme").flatMap(Theme.init) ?? .system
-        backdrop = defaults.string(forKey: "backdrop").flatMap(Backdrop.init) ?? .frosted
-        density = defaults.object(forKey: "backdropDensity") as? Double ?? 0.35
-        accentHex = defaults.string(forKey: "accentColor")
-        keepsIslandDark = defaults.object(forKey: "islandStaysDark") as? Bool ?? true
+    public enum CodingKeys: String, CodingKey, CaseIterable {
+        case theme
+        case customBase = "customThemeBase"
+        case backdrop
+        case density = "backdropDensity"
+        case accentHex = "accentColor"
+        case tintHex = "backdropColor"
+        case islandTintHex = "islandBackdropColor"
+        case islandBackdrop
+        case islandDensity = "islandBackdropDensity"
+        case keepsIslandDark = "islandStaysDark"
+        case surface = "surfaceStrength"
+        case border = "borderStrength"
+        case shadow = "shadowStrength"
+        case corners = "cornerRoundness"
+        case motion = "motionLevel"
     }
 
     public var accent: Color { accentHex.flatMap(Color.init(hex:)) ?? .accentColor }
-    public var look: Look { Look(backdrop: backdrop, accent: accent, density: density) }
+
+    /// Light, dark, or the same as the Mac.
+    public var base: Theme { theme == .custom ? customBase : theme }
+
+    public var look: Look {
+        var look = Look()
+        look.accent = accent
+        look.window = Look.Fill(backdrop: backdrop, density: density)
+        look.island = look.window
+        guard theme == .custom else { return look }
+        look.window.tint = tintHex.flatMap(Color.init(hex:))
+        look.island = Look.Fill(
+            backdrop: islandBackdrop ?? backdrop, density: islandDensity,
+            tint: islandTintHex.flatMap(Color.init(hex:)))
+        look.surface = surface
+        look.border = border
+        look.shadow = shadow
+        look.corners = corners
+        look.motion = motion
+        return look
+    }
+}
+
+extension PreferenceStore where Values == AppearancePreferences {
+    public var look: Look { values.look }
 
     /// Changes every window at once, including the ones AppKit draws.
     public func apply() {
-        NSApplication.shared.appearance = theme.appearance
+        NSApplication.shared.appearance =
+            switch values.base {
+            case .light: NSAppearance(named: .aqua)
+            case .dark: NSAppearance(named: .darkAqua)
+            case .system, .custom: nil
+            }
     }
 }
 
@@ -102,15 +163,18 @@ extension View {
 
 private struct Styled: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let settings: AppearanceSettings
 
     func body(content: Content) -> some View {
-        content.environment(\.look, settings.look).tint(scheme == .dark ? settings.accent.lightened : settings.accent)
+        var look = settings.look
+        look.motion = look.motion.reduced(reduceMotion)
+        return content.environment(\.look, look).tint(scheme == .dark ? look.accent.lightened : look.accent)
     }
 }
 
 extension Color {
-    public init?(hex: String) {
+    public nonisolated init?(hex: String) {
         guard hex.count == 6, let value = UInt32(hex, radix: 16) else { return nil }
         self.init(
             .sRGB, red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255,

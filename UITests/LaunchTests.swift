@@ -82,6 +82,24 @@ final class LaunchTests: XCTestCase {
             capture("9 \(mode) \(backdrop)")
         }
 
+        settings.radioButtons["Custom"].click()
+        XCTAssertTrue(settings.sliders["Opacity"].firstMatch.waitForExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 1)
+        capture("9 Custom")
+        settings.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -2000)
+        Thread.sleep(forTimeInterval: 1)
+        let corners = settings.sliders["Corners"]
+        XCTAssertTrue(corners.waitForExistence(timeout: 3))
+        corners.adjust(toNormalizedSliderPosition: 0)
+        capture("9 Custom details")
+        settings.buttons["Restore Defaults…"].click()
+        let restore = settings.sheets.buttons["Restore Defaults"]
+        XCTAssertTrue(restore.waitForExistence(timeout: 3))
+        restore.click()
+        Thread.sleep(forTimeInterval: 1)
+        capture("9 Restored")
+        XCTAssertFalse(corners.exists)
+
         settings.switches.firstMatch.click()
         settings.radioButtons["Light"].click()
         choose("Open Island", in: app)

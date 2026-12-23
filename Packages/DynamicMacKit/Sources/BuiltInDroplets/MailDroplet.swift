@@ -1,26 +1,27 @@
 import AppKit
+import CoreKit
 import DesignSystem
 import DropletKit
 import Observation
 import SwiftUI
 
-@Observable
-public final class MailSettings {
-    var minutes: Int { didSet { defaults.set(minutes, forKey: "mailMinutes") } }
-    var hiddenAccounts: Set<String> { didSet { defaults.set(hiddenAccounts.sorted(), forKey: "mailHidden") } }
-    var showsNotices: Bool { didSet { defaults.set(showsNotices, forKey: "mailNotices") } }
-    var showsSubjects: Bool { didSet { defaults.set(showsSubjects, forKey: "mailSubjects") } }
-    var showsBesideNotch: Bool { didSet { defaults.set(showsBesideNotch, forKey: "mailBesideNotch") } }
+public typealias MailSettings = PreferenceStore<MailPreferences>
 
-    @ObservationIgnored private let defaults: UserDefaults
+public nonisolated struct MailPreferences: Preferences {
+    var minutes = 2
+    var hiddenAccounts: Set<String> = []
+    var showsNotices = true
+    var showsSubjects = true
+    var showsBesideNotch = false
 
-    init(defaults: UserDefaults) {
-        self.defaults = defaults
-        minutes = defaults.object(forKey: "mailMinutes") as? Int ?? 2
-        hiddenAccounts = Set(defaults.stringArray(forKey: "mailHidden") ?? [])
-        showsNotices = defaults.object(forKey: "mailNotices") as? Bool ?? true
-        showsSubjects = defaults.object(forKey: "mailSubjects") as? Bool ?? true
-        showsBesideNotch = defaults.bool(forKey: "mailBesideNotch")
+    public init() {}
+
+    public enum CodingKeys: String, CodingKey, CaseIterable {
+        case minutes = "mailMinutes"
+        case hiddenAccounts = "mailHidden"
+        case showsNotices = "mailNotices"
+        case showsSubjects = "mailSubjects"
+        case showsBesideNotch = "mailBesideNotch"
     }
 }
 
@@ -170,7 +171,7 @@ private struct MailNotice: View {
     var body: some View {
         HStack(spacing: Spacing.medium) {
             Image(systemName: "envelope.fill").font(.title2).foregroundStyle(.tint).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Spacing.hair) {
                 Text(title).font(.headline).lineLimit(1)
                 Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -189,7 +190,7 @@ private struct MailWidget: View {
     let droplet: MailDroplet
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Spacing.snug) {
             HStack {
                 WidgetHeader(info: info)
                 Spacer()
@@ -197,7 +198,7 @@ private struct MailWidget: View {
                     Text(droplet.unread, format: .number)
                         .font(.caption2.weight(.bold))
                         .monospacedDigit()
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, Spacing.snug)
                         .padding(.vertical, 1)
                         .background(.tint, in: .capsule)
                         .foregroundStyle(.white)
@@ -207,22 +208,27 @@ private struct MailWidget: View {
             switch droplet.access {
             case .granted:
                 if droplet.messages.isEmpty {
-                    Text(droplet.unread == 0 ? "No unread mail" : "Nothing new in the latest messages")
-                        .font(.callout).foregroundStyle(.secondary)
+                    Prompt(
+                        droplet.unread == 0 ? "No unread mail." : "Nothing new in the latest messages.",
+                        symbol: "checkmark.circle.fill")
                 }
                 ForEach(droplet.messages.prefix(3)) { row($0) }
             case .undecided:
-                Text("See unread mail from Gmail, Outlook and your other accounts.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Button("Connect") { Task { await droplet.connect() } }.quietButton().controlSize(.small)
+                Prompt("See unread mail from the accounts in the Mail app.", symbol: "envelope.badge.fill") {
+                    Button("Connect") { Task { await droplet.connect() } }
+                }
             case .denied:
-                Text("Mail access is off.").font(.caption).foregroundStyle(.secondary)
-                Button("Open Settings") { Automation.openPrivacySettings() }.quietButton().controlSize(.small)
+                Prompt("Mail access is off.", symbol: "lock.fill") {
+                    Button("Open Settings") { Automation.openPrivacySettings() }
+                }
             case .notRunning, nil:
-                Text(MailDroplet.isAvailable ? "Mail is closed." : "Not available in this version.")
-                    .font(.caption).foregroundStyle(.secondary)
-                if MailDroplet.isAvailable {
-                    Button("Open Mail") { Automation.launch(MailDroplet.bundleID) }.quietButton().controlSize(.small)
+                Prompt(
+                    MailDroplet.isAvailable ? "Mail is closed." : "Not available in this version.",
+                    symbol: "envelope.fill"
+                ) {
+                    if MailDroplet.isAvailable {
+                        Button("Open Mail") { Automation.launch(MailDroplet.bundleID) }
+                    }
                 }
             }
         }
@@ -238,7 +244,7 @@ private struct MailWidget: View {
         Button {
             if let url = message.url { NSWorkspace.shared.open(url) }
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: Spacing.snug) {
                 Text(message.name).fontWeight(.semibold).lineLimit(1).layoutPriority(1)
                 if droplet.settings.showsSubjects {
                     Text(message.subject).foregroundStyle(.secondary).lineLimit(1)

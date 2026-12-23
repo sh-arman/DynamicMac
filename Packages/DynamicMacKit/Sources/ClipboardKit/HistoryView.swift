@@ -20,11 +20,11 @@ struct HistoryView: View {
                 ClipDetail(clip: model.selected, model: model).frame(maxWidth: .infinity)
             }
             // Keeps long text readable over any wallpaper. The search and footer stay clear glass.
-            .background(Color(nsColor: .windowBackgroundColor).opacity(0.45))
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.4))
             Divider().opacity(0.5)
             footer
         }
-        .floatingSurface(in: .rect(cornerRadius: Radius.panel, style: .continuous))
+        .floatingSurface()
         .task(id: model.request) { await model.load() }
         .onChange(of: model.openCount, initial: true) { isSearching = true }
     }
@@ -55,7 +55,7 @@ struct HistoryView: View {
 
     private var filters: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 6) {
+            HStack(spacing: Spacing.snug) {
                 filter("All", "tray.full", .all)
                 filter("Pinned", "pin", .pinned)
                 filter("Favorites", "star", .favorites)
@@ -80,7 +80,9 @@ struct HistoryView: View {
     }
 
     @ViewBuilder private var list: some View {
-        if model.clips.isEmpty {
+        if !model.hasLoaded {
+            ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if model.clips.isEmpty {
             EmptyMessage(
                 model.query == ClipQuery() ? "No clips yet" : "Nothing found",
                 detail: model.query == ClipQuery()
@@ -89,7 +91,7 @@ struct HistoryView: View {
         } else {
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(spacing: 2) {
+                    LazyVStack(spacing: Spacing.hair) {
                         ForEach(Array(model.clips.enumerated()), id: \.element.id) { index, clip in
                             ClipRow(
                                 clip: clip, number: index < 9 ? index + 1 : nil,
@@ -113,7 +115,7 @@ struct HistoryView: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: Spacing.medium) {
             KeyHint("↩", service.settings.pastesDirectly && service.canPaste ? "Paste" : "Copy")
             KeyHint("⇧↩", "Plain text")
             KeyHint("⌘P", "Pin")
@@ -130,7 +132,7 @@ struct HistoryView: View {
             }
         }
         .padding(.horizontal, Spacing.large)
-        .padding(.vertical, 10)
+        .padding(.vertical, Spacing.small)
     }
 }
 
@@ -142,9 +144,9 @@ private struct ClipRow: View {
     @State private var isHovered = false
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Spacing.small) {
             ClipIcon(clip: clip, service: service)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Spacing.hair) {
                 Text(clip.title.isEmpty ? clip.kind.title : clip.title).lineLimit(1)
                 HStack(spacing: Spacing.tiny) {
                     if let source = clip.source { Text(source.name).lineLimit(1) }
@@ -165,11 +167,7 @@ private struct ClipRow: View {
         .imageScale(.small)
         .padding(.horizontal, Spacing.small)
         .padding(.vertical, 7)
-        .background(
-            isSelected ? AnyShapeStyle(.tint.opacity(0.28)) : AnyShapeStyle(.primary.opacity(isHovered ? 0.06 : 0)),
-            in: .rect(cornerRadius: 10, style: .continuous)
-        )
-        .contentShape(.rect)
+        .rowSurface(isSelected: isSelected, isHovered: isHovered)
         .onHover { isHovered = $0 }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
@@ -300,7 +298,7 @@ private struct ClipContent: View {
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFit()
-                    .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
+                    .rounded(Radius.small)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityLabel(clip.ocrText.isEmpty ? clip.title : "Image with text: \(clip.ocrText)")
             } else {
@@ -317,7 +315,7 @@ private struct ClipContent: View {
                     .frame(maxHeight: 74)
                     IconButton("Copy text in image", symbol: "text.viewfinder") { service.copyText(clip.ocrText) }
                 }
-                .padding(10)
+                .padding(Spacing.small)
                 .cardSurface()
             }
         }
@@ -327,10 +325,10 @@ private struct ClipContent: View {
     private var files: some View {
         VStack(spacing: Spacing.medium) {
             ClipThumbnail(clip: clip, service: service) {
-                Image(systemName: "doc.fill").font(.system(size: 52)).foregroundStyle(clip.kind.tint)
+                Image(systemName: "doc.fill").font(.largeSymbol).foregroundStyle(clip.kind.tint)
             }
             .frame(maxWidth: 260, maxHeight: 200)
-            .clipShape(.rect(cornerRadius: Radius.small, style: .continuous))
+            .rounded(Radius.small)
             Text(clip.excerpt)
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -344,10 +342,10 @@ private struct ClipContent: View {
 
     private var color: some View {
         VStack(spacing: Spacing.medium) {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(ColorValue(clip.excerpt)?.color ?? .clear)
-                .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.separator) }
+            (ColorValue(clip.excerpt)?.color ?? .clear)
                 .frame(width: 180, height: 180)
+                .rounded(Radius.widget)
+                .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
             Text(clip.title).font(.title3.monospaced()).textSelection(.enabled)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -355,7 +353,7 @@ private struct ClipContent: View {
 
     private var link: some View {
         VStack(spacing: Spacing.medium) {
-            Image(systemName: "link.circle.fill").font(.system(size: 52)).foregroundStyle(clip.kind.tint)
+            Image(systemName: "link.circle.fill").font(.largeSymbol).foregroundStyle(clip.kind.tint)
             Text(TextClassifier.webURL(clip.excerpt)?.host() ?? "Link").font(.title3.weight(.semibold))
             Text(clip.excerpt)
                 .font(.callout)
@@ -363,7 +361,7 @@ private struct ClipContent: View {
                 .textSelection(.enabled)
                 .lineLimit(5)
                 .multilineTextAlignment(.center)
-            Button("Open Link") { Task { await service.open(clip) } }
+            Button("Open Link") { Task { await service.open(clip) } }.quietButton()
         }
         .padding(Spacing.large)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

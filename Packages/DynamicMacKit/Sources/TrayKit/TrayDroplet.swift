@@ -47,7 +47,7 @@ private struct TrayView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: Spacing.hair) {
             Text(title).font(.headline)
             if let problem = service.problem {
                 Text(problem).font(.caption).foregroundStyle(.orange).padding(.leading, Spacing.small)
@@ -83,6 +83,7 @@ private struct TrayTile: View {
     let item: TrayItem
     let service: TrayService
     let preview: (TrayItem) -> Void
+    @Environment(\.look) private var look
     @State private var image: NSImage?
     @State private var isHovered = false
 
@@ -92,11 +93,11 @@ private struct TrayTile: View {
         VStack(spacing: Spacing.small) {
             Group {
                 if item.file == nil {
-                    Image(systemName: "questionmark.folder").font(.system(size: 34)).foregroundStyle(.orange)
+                    Image(systemName: "questionmark.folder").font(.largeSymbol).foregroundStyle(.orange)
                 } else if let image {
                     Image(nsImage: image).resizable().scaledToFit()
                 } else {
-                    Image(systemName: "doc").font(.system(size: 34)).foregroundStyle(.secondary)
+                    Image(systemName: "doc").font(.largeSymbol).foregroundStyle(.secondary)
                 }
             }
             .frame(width: 84, height: 84)
@@ -114,7 +115,8 @@ private struct TrayTile: View {
         .cardSurface(isHighlighted: isHovered || isSelected)
         .overlay {
             if isSelected {
-                RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(.tint, lineWidth: 2)
+                RoundedRectangle(cornerRadius: look.radius(Radius.card), style: .continuous).strokeBorder(
+                    .tint, lineWidth: 2)
             }
         }
         .overlay { TrayDragSource(item: item, service: service, preview: preview) }
@@ -122,7 +124,7 @@ private struct TrayTile: View {
             if isHovered {
                 IconButton("Remove", symbol: "xmark.circle.fill") { Task { await service.remove([item]) } }
             } else if item.record.isPinned {
-                Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.orange).padding(8)
+                Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.orange).padding(Spacing.small)
                     .accessibilityHidden(true)
             }
         }

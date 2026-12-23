@@ -65,7 +65,7 @@ struct ClipIcon: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(.rect(cornerRadius: size * 0.24, style: .continuous))
+        .rounded(size * 0.24)
         .accessibilityHidden(true)
     }
 }

@@ -16,7 +16,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "CoreKit", swiftSettings: strict),
-        .target(name: "DesignSystem", swiftSettings: mainActor),
+        .target(name: "DesignSystem", dependencies: ["CoreKit"], swiftSettings: mainActor),
         .target(
             name: "PersistenceKit",
             dependencies: ["CoreKit", .product(name: "GRDB", package: "GRDB.swift")],
@@ -24,7 +24,8 @@ let package = Package(
         ),
         .target(name: "PlatformKit", dependencies: ["CoreKit"], swiftSettings: strict),
         .target(name: "DropletKit", swiftSettings: mainActor),
-        .target(name: "IslandKit", dependencies: ["DesignSystem", "DropletKit"], swiftSettings: mainActor),
+        .target(
+            name: "IslandKit", dependencies: ["CoreKit", "DesignSystem", "DropletKit"], swiftSettings: mainActor),
         .target(
             name: "ClipboardKit",
             dependencies: ["CoreKit", "DesignSystem", "DropletKit", "PersistenceKit", "PlatformKit"],
@@ -40,7 +41,8 @@ let package = Package(
             dependencies: ["ClipboardKit", "CoreKit", "PersistenceKit", "PlatformKit"],
             swiftSettings: mainActor
         ),
-        .target(name: "BuiltInDroplets", dependencies: ["DesignSystem", "DropletKit"], swiftSettings: mainActor),
+        .target(
+            name: "BuiltInDroplets", dependencies: ["CoreKit", "DesignSystem", "DropletKit"], swiftSettings: mainActor),
         .target(
             name: "AppShell",
             dependencies: [
@@ -57,6 +59,9 @@ let package = Package(
         .testTarget(name: "IslandKitTests", dependencies: ["IslandKit"], swiftSettings: mainActor),
         .testTarget(name: "ClipboardKitTests", dependencies: ["ClipboardKit"], swiftSettings: mainActor),
         .testTarget(name: "TrayKitTests", dependencies: ["TrayKit"], swiftSettings: mainActor),
-        .testTarget(name: "AppShellTests", dependencies: ["AppShell", "BuiltInDroplets", "DesignSystem"], swiftSettings: mainActor),
+        .testTarget(
+            name: "AppShellTests",
+            dependencies: ["AppShell", "BuiltInDroplets", "ClipboardKit", "DesignSystem", "DropletKit", "IslandKit"],
+            swiftSettings: mainActor),
     ]
 )

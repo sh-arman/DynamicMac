@@ -105,13 +105,13 @@ private struct BatteryWidget: View {
             if let battery = droplet.battery {
                 HStack(spacing: Spacing.small) {
                     Text(battery.percent, format: .percent)
-                        .font(.system(size: 28, weight: .semibold, design: .rounded))
+                        .font(.number)
                         .monospacedDigit()
                     Image(systemName: battery.symbol).font(.title3).foregroundStyle(battery.tint)
                 }
                 Text(detail(battery)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             } else {
-                Text("This Mac has no battery").font(.callout).foregroundStyle(.secondary)
+                Prompt("This Mac has no battery.", symbol: "powerplug.fill")
             }
         }
         .accessibilityElement(children: .combine)

@@ -13,6 +13,7 @@ final class HistoryModel {
     var query = ClipQuery() { didSet { if query != oldValue { shouldSelectFirst = true } } }
     var selectedID: Int64?
     private(set) var clips: [Clip] = []
+    private(set) var hasLoaded = false
     /// Changes each time the window opens, so the search field takes the keyboard again.
     private(set) var openCount = 0
 
@@ -41,7 +42,10 @@ final class HistoryModel {
         guard !Task.isCancelled else { return }
         var query = query
         query.limit = 300
-        guard let found = try? await service.store.clips(query), !Task.isCancelled else { return }
+        let result = try? await service.store.clips(query)
+        guard !Task.isCancelled else { return }
+        hasLoaded = true
+        guard let found = result else { return }
         let oldIndex = clips.firstIndex { $0.id == selectedID }
         clips = found
         if shouldSelectFirst {

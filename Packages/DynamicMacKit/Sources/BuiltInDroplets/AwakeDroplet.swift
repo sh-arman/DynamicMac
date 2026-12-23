@@ -59,7 +59,7 @@ private struct AwakeWidget: View {
                     Button("Turn Off") { droplet.turnOff() }.controlSize(.small)
                 }
             } else {
-                HStack(spacing: 6) {
+                HStack(spacing: Spacing.snug) {
                     Button("30 min") { droplet.turnOn(for: 1800) }
                     Button("2 hr") { droplet.turnOn(for: 7200) }
                     Button("On") { droplet.turnOn(for: nil) }

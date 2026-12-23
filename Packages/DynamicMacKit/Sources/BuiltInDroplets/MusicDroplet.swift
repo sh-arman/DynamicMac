@@ -1,23 +1,23 @@
 import AppKit
+import CoreKit
 import DesignSystem
 import DropletKit
 import Observation
 import SwiftUI
 
-@Observable
-public final class MusicSettings {
-    var sources: Set<MediaSource> { didSet { defaults.set(sources.map(\.rawValue), forKey: "mediaSources") } }
-    var showsBesideNotch: Bool { didSet { defaults.set(showsBesideNotch, forKey: "mediaBesideNotch") } }
-    var showsArtwork: Bool { didSet { defaults.set(showsArtwork, forKey: "mediaArtwork") } }
+public typealias MusicSettings = PreferenceStore<MusicPreferences>
 
-    @ObservationIgnored private let defaults: UserDefaults
+public nonisolated struct MusicPreferences: Preferences {
+    var sources = Set(MediaSource.allCases)
+    var showsBesideNotch = true
+    var showsArtwork = true
 
-    init(defaults: UserDefaults) {
-        self.defaults = defaults
-        let saved = defaults.stringArray(forKey: "mediaSources")?.compactMap(MediaSource.init)
-        sources = Set(saved ?? MediaSource.allCases)
-        showsBesideNotch = defaults.object(forKey: "mediaBesideNotch") as? Bool ?? true
-        showsArtwork = defaults.object(forKey: "mediaArtwork") as? Bool ?? true
+    public init() {}
+
+    public enum CodingKeys: String, CodingKey, CaseIterable {
+        case sources = "mediaSources"
+        case showsBesideNotch = "mediaBesideNotch"
+        case showsArtwork = "mediaArtwork"
     }
 }
 
@@ -129,17 +129,17 @@ private struct MusicWidget: View {
                 }
                 .frame(maxHeight: .infinity)
             } else {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: Spacing.snug) {
                     WidgetHeader(info: info)
                     if !droplet.undecided.isEmpty {
-                        Text("Shows what plays in \(droplet.undecided.map(\.name).formatted(.list(type: .and))).")
-                            .font(.caption).foregroundStyle(.secondary)
-                        Button("Connect") { Task { await droplet.connect(droplet.undecided) } }
-                            .quietButton()
-                            .controlSize(.small)
+                        Prompt(
+                            "Shows what plays in \(droplet.undecided.map(\.name).formatted(.list(type: .and))).",
+                            symbol: "play.circle.fill"
+                        ) { Button("Connect") { Task { await droplet.connect(droplet.undecided) } } }
                     } else {
-                        Text(MusicDroplet.available.isEmpty ? "Not available in this version." : "Nothing is playing.")
-                            .font(.caption).foregroundStyle(.secondary)
+                        Prompt(
+                            MusicDroplet.available.isEmpty ? "Not available in this version." : "Nothing is playing.",
+                            symbol: "play.circle.fill")
                     }
                 }
             }
@@ -158,7 +158,7 @@ private struct MusicWidget: View {
 
     @ViewBuilder private func controls(_ track: MediaSource.Track) -> some View {
         SeekBar(position: track.position, duration: track.duration) { droplet.send(.seek($0)) }
-        HStack(spacing: 2) {
+        HStack(spacing: Spacing.hair) {
             IconButton("Previous", symbol: "backward.fill") { droplet.send(.previous) }
             IconButton(track.isPlaying ? "Pause" : "Play", symbol: track.isPlaying ? "pause.fill" : "play.fill") {
                 droplet.send(.playPause)
@@ -179,13 +179,13 @@ private struct MusicWidget: View {
             if let artwork = droplet.artwork {
                 Image(nsImage: artwork).resizable().scaledToFill()
             } else {
-                AppIcon(bundleID: source.bundleID).padding(10)
+                AppIcon(bundleID: source.bundleID).padding(Spacing.small)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(.primary.opacity(0.08))
             }
         }
         .frame(width: 76, height: 76)
-        .clipShape(.rect(cornerRadius: 14, style: .continuous))
+        .rounded(Radius.card)
         .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
         .accessibilityHidden(true)
     }

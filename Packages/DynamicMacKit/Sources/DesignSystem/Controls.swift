@@ -6,6 +6,7 @@ public struct IconButton: View {
     private let symbol: String
     private let isSelected: Bool
     private let action: () -> Void
+    @Environment(\.look) private var look
     @State private var isHovered = false
 
     public init(_ title: String, symbol: String, isSelected: Bool = false, action: @escaping () -> Void) {
@@ -18,7 +19,7 @@ public struct IconButton: View {
     public var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .medium))
+                .font(.control)
                 .frame(width: 28, height: 24)
                 .background(.primary.opacity(isSelected ? 0.18 : isHovered ? 0.1 : 0), in: .capsule)
                 .contentShape(.capsule)
@@ -26,7 +27,7 @@ public struct IconButton: View {
         .buttonStyle(.plain)
         .foregroundStyle(isSelected || isHovered ? .primary : .secondary)
         .onHover { isHovered = $0 }
-        .animation(Motion.quick, value: isHovered)
+        .animation(look.motion.quick, value: isHovered)
         .help(title)
         .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -84,7 +85,7 @@ public struct KeyHint: View {
                 .font(.caption.monospaced())
                 .padding(.horizontal, 5)
                 .padding(.vertical, 1)
-                .background(.primary.opacity(0.1), in: .rect(cornerRadius: 4))
+                .background(.primary.opacity(0.1), in: .rect(cornerRadius: Radius.badge))
             Text(title).font(.caption)
         }
         .foregroundStyle(.secondary)
@@ -118,5 +119,86 @@ public struct EmptyMessage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Says what a widget needs, with one action.
+public struct Prompt<Action: View>: View {
+    private let text: String
+    private let symbol: String
+    private let action: Action
+
+    public init(_ text: String, symbol: String, @ViewBuilder action: () -> Action = { EmptyView() }) {
+        self.text = text
+        self.symbol = symbol
+        self.action = action()
+    }
+
+    public var body: some View {
+        HStack(spacing: Spacing.medium) {
+            Image(systemName: symbol)
+                .font(.title2)
+                .foregroundStyle(.tint)
+                .frame(width: 32)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Spacing.snug) {
+                Text(text)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                action.quietButton()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+
+/// A white symbol on a color, as in System Settings.
+public struct SymbolTile: View {
+    private let symbol: String
+    private let color: Color
+
+    public init(_ symbol: String, color: Color) {
+        self.symbol = symbol
+        self.color = color
+    }
+
+    public var body: some View {
+        Image(systemName: symbol)
+            .font(.badge)
+            .foregroundStyle(.white)
+            .frame(width: 22, height: 22)
+            .background(color.gradient, in: .rect(cornerRadius: Radius.badge, style: .continuous))
+            .accessibilityHidden(true)
+    }
+}
+
+/// A slider with a name and words for its two ends.
+public struct LevelSlider: View {
+    private let title: String
+    private let ends: (low: String, high: String)
+    private let range: ClosedRange<Double>
+    @Binding private var value: Double
+
+    public init(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>, low: String, high: String) {
+        self.title = title
+        self.range = range
+        ends = (low, high)
+        _value = value
+    }
+
+    public var body: some View {
+        Slider(value: $value, in: range) {
+            Text(title)
+        } minimumValueLabel: {
+            end(ends.low)
+        } maximumValueLabel: {
+            end(ends.high)
+        }
+    }
+
+    private func end(_ text: String) -> some View {
+        Text(text).font(.caption).foregroundStyle(Color.secondary).frame(width: 44)
     }
 }

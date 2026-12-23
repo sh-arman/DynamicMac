@@ -1,7 +1,9 @@
 import AppKit
 import Carbon.HIToolbox
+import ClipboardKit
 import DesignSystem
 import DropletKit
+import IslandKit
 import PersistenceKit
 import PlatformKit
 import SwiftUI
@@ -234,12 +236,68 @@ struct AppShellTests {
         #expect(MediaSource.pageTrack(reply: "none", pageTitle: "Clip - YouTube", tab: tab) == nil)
     }
 
-    @Test func appearanceIsRemembered() {
+    @Test func everyAppearanceChoiceIsRememberedAndCanBeReset() {
         let settings = AppearanceSettings(defaults: defaults)
+        settings.theme = .custom
+        settings.customBase = .dark
         settings.backdrop = .aurora
+        settings.density = 0.2
         settings.accentHex = "3B82F6"
-        #expect(AppearanceSettings(defaults: defaults).backdrop == .aurora)
-        #expect(AppearanceSettings(defaults: defaults).accent.hex == "3B82F6")
+        settings.tintHex = "102030"
+        settings.islandTintHex = "405060"
+        settings.islandBackdrop = .solid
+        settings.islandDensity = 0.9
+        settings.keepsIslandDark = false
+        settings.surface = 1.5
+        settings.border = 0
+        settings.shadow = 0.5
+        settings.corners = 0.4
+        settings.motion = .subtle
+        let reloaded = AppearanceSettings(defaults: defaults)
+        #expect(reloaded.values == settings.values)
+        #expect(reloaded.values.accent.hex == "3B82F6")
+        reloaded.reset()
+        #expect(AppearanceSettings(defaults: defaults).values == AppearancePreferences())
         #expect(Color(hex: "nope") == nil)
+    }
+
+    @Test func onlyCustomUsesTheFineControls() {
+        var values = AppearancePreferences()
+        values.corners = 0.4
+        values.islandBackdrop = .solid
+        values.customBase = .dark
+        for theme in [Theme.system, .light, .dark] {
+            values.theme = theme
+            #expect(values.base == theme)
+            #expect(values.look.radius(10) == 10)
+            #expect(values.look.island == values.look.window)
+        }
+        values.theme = .custom
+        #expect(values.base == .dark)
+        #expect(values.look.radius(10) == 4)
+        #expect(values.look.island.backdrop == .solid)
+    }
+
+    @Test func settingsOfOlderVersionsStillLoad() {
+        // The names and types that version 0.2 saved, with one value that no longer makes sense.
+        defaults.set("dark", forKey: "theme")
+        defaults.set("mist", forKey: "backdrop")
+        defaults.set(true, forKey: "clipboardEnabled")
+        defaults.set(["com.example.one"], forKey: "clipboardIgnoredApps")
+        defaults.set(["music"], forKey: "mediaSources")
+        defaults.set(["screen": "off"], forKey: "islandStyles")
+        #expect(AppearanceSettings(defaults: defaults).theme == .dark)
+        #expect(AppearanceSettings(defaults: defaults).backdrop == .frosted)
+        #expect(ClipboardSettings(defaults: defaults).isEnabled)
+        #expect(ClipboardSettings(defaults: defaults).ignoredApps == ["com.example.one"])
+        #expect(MusicSettings(defaults: defaults).sources == [.music])
+        #expect(IslandSettings(defaults: defaults).values.style(for: "screen") == .off)
+    }
+
+    @Test func reduceMotionWinsOverTheMotionSetting() {
+        #expect(MotionLevel.full.reduced(true) == .subtle)
+        #expect(MotionLevel.off.reduced(true) == .off)
+        #expect(MotionLevel.full.reduced(false) == .full)
+        #expect(MotionLevel.off.island == nil)
     }
 }

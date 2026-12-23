@@ -1,34 +1,33 @@
 import AppKit
+import CoreKit
 import DesignSystem
 import DropletKit
 @preconcurrency import EventKit
 import Observation
 import SwiftUI
 
-@Observable
-public final class CalendarSettings {
-    var hiddenCalendars: Set<String> {
-        didSet { defaults.set(hiddenCalendars.sorted(), forKey: "calendarHidden") }
-    }
-    var days: Int { didSet { defaults.set(days, forKey: "calendarDays") } }
-    var showsAllDay: Bool { didSet { defaults.set(showsAllDay, forKey: "calendarAllDay") } }
-    var showsOnlyMeetings: Bool { didSet { defaults.set(showsOnlyMeetings, forKey: "calendarOnlyMeetings") } }
+public typealias CalendarSettings = PreferenceStore<CalendarPreferences>
+
+public nonisolated struct CalendarPreferences: Preferences {
+    var hiddenCalendars: Set<String> = []
+    var days = 2
+    var showsAllDay = false
+    var showsOnlyMeetings = false
     /// 0 is no reminder.
-    var reminderMinutes: Int { didSet { defaults.set(reminderMinutes, forKey: "calendarReminder") } }
-    var remindsOnlyMeetings: Bool { didSet { defaults.set(remindsOnlyMeetings, forKey: "calendarRemindMeetings") } }
-    var showsCountdown: Bool { didSet { defaults.set(showsCountdown, forKey: "calendarCountdown") } }
+    var reminderMinutes = 5
+    var remindsOnlyMeetings = true
+    var showsCountdown = true
 
-    @ObservationIgnored private let defaults: UserDefaults
+    public init() {}
 
-    init(defaults: UserDefaults) {
-        self.defaults = defaults
-        hiddenCalendars = Set(defaults.stringArray(forKey: "calendarHidden") ?? [])
-        days = defaults.object(forKey: "calendarDays") as? Int ?? 2
-        showsAllDay = defaults.bool(forKey: "calendarAllDay")
-        showsOnlyMeetings = defaults.bool(forKey: "calendarOnlyMeetings")
-        reminderMinutes = defaults.object(forKey: "calendarReminder") as? Int ?? 5
-        remindsOnlyMeetings = defaults.object(forKey: "calendarRemindMeetings") as? Bool ?? true
-        showsCountdown = defaults.object(forKey: "calendarCountdown") as? Bool ?? true
+    public enum CodingKeys: String, CodingKey, CaseIterable {
+        case hiddenCalendars = "calendarHidden"
+        case days = "calendarDays"
+        case showsAllDay = "calendarAllDay"
+        case showsOnlyMeetings = "calendarOnlyMeetings"
+        case reminderMinutes = "calendarReminder"
+        case remindsOnlyMeetings = "calendarRemindMeetings"
+        case showsCountdown = "calendarCountdown"
     }
 }
 
@@ -211,7 +210,7 @@ private struct EventNotice: View {
     var body: some View {
         HStack(spacing: Spacing.medium) {
             Capsule().fill(event.color).frame(width: 4, height: 38)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Spacing.hair) {
                 Text(event.title).font(.headline).lineLimit(1)
                 Text("Starts \(event.start, format: .relative(presentation: .numeric))")
                     .font(.callout)
@@ -228,18 +227,20 @@ private struct CalendarWidget: View {
     let droplet: CalendarDroplet
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Spacing.snug) {
             WidgetHeader(info: info)
             switch droplet.access {
             case .unknown:
-                Text("See your next events and join meetings.").font(.caption).foregroundStyle(.secondary)
-                Button("Connect") { Task { await droplet.requestAccess() } }.quietButton().controlSize(.small)
+                Prompt("See your next events and join meetings.", symbol: "calendar.badge.plus") {
+                    Button("Connect") { Task { await droplet.requestAccess() } }
+                }
             case .denied:
-                Text("Calendar access is off.").font(.caption).foregroundStyle(.secondary)
-                Button("Open Settings") { CalendarOptions.openPrivacySettings() }.quietButton().controlSize(.small)
+                Prompt("Calendar access is off.", symbol: "calendar.badge.exclamationmark") {
+                    Button("Open Settings") { CalendarOptions.openPrivacySettings() }
+                }
             case .granted:
                 if droplet.events.isEmpty {
-                    Text("Nothing coming up").font(.callout).foregroundStyle(.secondary)
+                    Prompt("Nothing coming up.", symbol: "calendar.badge.checkmark")
                 }
                 ForEach(droplet.events.prefix(3)) { EventRow(event: $0) }
             }
@@ -252,7 +253,7 @@ private struct EventRow: View {
     let event: CalendarDroplet.Event
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Spacing.snug) {
             Capsule().fill(event.color).frame(width: 3, height: 16)
             Text(time).foregroundStyle(.secondary).monospacedDigit()
             Text(event.title).lineLimit(1)

@@ -53,26 +53,23 @@ struct SettingsView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Spacing.hair) {
                 ForEach(Page.allCases) { item in
                     SidebarRow(page: item, isSelected: item == page) { page = item }
                 }
                 Spacer()
             }
-            .padding(10)
+            .padding(Spacing.small)
             // Leaves room for the window buttons.
             .padding(.top, 36)
             .frame(width: 204)
-            .background(.primary.opacity(0.05), in: .rect(cornerRadius: 20, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.14))
-            }
-            .padding(10)
+            .cardSurface(radius: Radius.widget)
+            .padding(Spacing.small)
             VStack(alignment: .leading, spacing: 0) {
                 Text(page.rawValue)
-                    .font(.title.bold())
+                    .font(.pageTitle)
                     .padding(.horizontal, Spacing.large)
-                    .padding(.top, 26)
+                    .padding(.top, Spacing.huge)
                     .accessibilityAddTraits(.isHeader)
                 Form { content }
                     .formStyle(.grouped)
@@ -123,23 +120,14 @@ private struct SidebarRow: View {
 
     var body: some View {
         Button(action: select) {
-            HStack(spacing: 9) {
-                Image(systemName: page.symbol)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 22, height: 22)
-                    .background(page.color.gradient, in: .rect(cornerRadius: 6, style: .continuous))
-                    .accessibilityHidden(true)
+            HStack(spacing: Spacing.small) {
+                SymbolTile(page.symbol, color: page.color)
                 Text(page.rawValue)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .background(
-                isSelected ? AnyShapeStyle(.tint.opacity(0.3)) : AnyShapeStyle(.primary.opacity(isHovered ? 0.07 : 0)),
-                in: .rect(cornerRadius: 10, style: .continuous)
-            )
-            .contentShape(.rect)
+            .padding(.horizontal, Spacing.small)
+            .padding(.vertical, Spacing.snug)
+            .rowSurface(isSelected: isSelected, isHovered: isHovered)
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
