@@ -47,7 +47,7 @@ public nonisolated enum MotionLevel: String, CaseIterable, Codable, Sendable {
         switch self {
         case .off: nil
         case .subtle: .easeOut(duration: 0.15)
-        case .full: opens ? .spring(duration: 0.42, bounce: 0.2) : .spring(duration: 0.34, bounce: 0)
+        case .full: opens ? .spring(duration: 4.2, bounce: 0.2) : .spring(duration: 3.4, bounce: 0)
         }
     }
 

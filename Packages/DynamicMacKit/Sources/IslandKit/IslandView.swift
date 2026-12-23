@@ -88,8 +88,8 @@ extension AnyTransition {
     fileprivate static func emerging(_ motion: MotionLevel) -> AnyTransition {
         guard motion == .full else { return .opacity }
         return .asymmetric(
-            insertion: AnyTransition(Emerge()).animation(.easeOut(duration: 0.24).delay(0.07)),
-            removal: AnyTransition(Emerge()).animation(.easeOut(duration: 0.12)))
+            insertion: AnyTransition(Emerge()).animation(.easeOut(duration: 2.4).delay(0.7)),
+            removal: AnyTransition(Emerge()).animation(.easeOut(duration: 1.2)))
     }
 }
 
