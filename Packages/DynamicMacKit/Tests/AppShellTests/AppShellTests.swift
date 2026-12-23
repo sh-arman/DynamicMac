@@ -59,7 +59,7 @@ struct AppShellTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let menu = makeContainer().makeDockMenu()
         #expect(menu.items.count == 3)
-        #expect(menu.items.allSatisfy { $0.target != nil && $0.target?.responds(to: $0.action) == true })
+        #expect(menu.items.allSatisfy { ($0.target as? NSObject)?.responds(to: $0.action) == true })
     }
 
     @Test func reportsAnUnusableDataFolderInsteadOfCrashing() throws {
