@@ -1,25 +1,94 @@
+import AppKit
 import XCTest
 
+/// One walk through the whole app on throwaway data and a private pasteboard.
 final class LaunchTests: XCTestCase {
-    @MainActor func testOpensSettingsFromTheMenuBarAndQuits() {
-        continueAfterFailure = false
+    @MainActor func testMainPaths() throws {
+        let pasteboard = NSPasteboard(name: .init("DynamicMac.UITests.\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
         let app = XCUIApplication()
-        app.launchArguments = ["--temporary-data"]
+        app.launchArguments = ["--temporary-data", pasteboard.name.rawValue]
         app.launch()
 
+        let start = app.buttons["Get Started"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        capture("1 Welcome")
+        start.click()
+
+        for write in try samples() {
+            pasteboard.clearContents()
+            write(pasteboard)
+            Thread.sleep(forTimeInterval: 1)
+        }
+        capture("2 Copy notice")
+
+        choose("Clipboard History", in: app)
+        let search = app.textFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        capture("3 History")
+        search.typeText("meeting")
+        Thread.sleep(forTimeInterval: 1)
+        capture("4 Search")
+        app.typeKey(.return, modifierFlags: [])
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(pasteboard.string(forType: .string), "The meeting moved to Friday at 10.")
+
+        choose("Open Island", in: app)
+        let clipboard = app.buttons["Clipboard"]
+        XCTAssertTrue(clipboard.waitForExistence(timeout: 5))
+        capture("5 Island home")
+        clipboard.click()
+        Thread.sleep(forTimeInterval: 1)
+        capture("6 Island clipboard")
+        app.buttons["Tray"].click()
+        Thread.sleep(forTimeInterval: 1)
+        capture("7 Island tray")
+        app.buttons["Close"].firstMatch.click()
+
+        choose("Settings…", in: app)
+        for page in ["General", "Island", "Clipboard", "Privacy", "Droplets", "Shortcuts", "About"] {
+            let row = app.outlines.staticTexts[page].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), page)
+            row.click()
+            Thread.sleep(forTimeInterval: 0.5)
+            capture("8 Settings \(page)")
+        }
+
+        choose("Quit DynamicMac", in: app)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+    }
+
+    @MainActor private func choose(_ item: String, in app: XCUIApplication) {
         let statusItem = app.statusItems.firstMatch
         XCTAssertTrue(statusItem.waitForExistence(timeout: 10))
         statusItem.click()
-        statusItem.menuItems["Settings…"].click()
-        let storage = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Storage is ready'"))
-        XCTAssertTrue(storage.firstMatch.waitForExistence(timeout: 10))
+        statusItem.menuItems[item].click()
+    }
 
-        let screenshot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
+    @MainActor private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
 
-        statusItem.click()
-        statusItem.menuItems["Quit DynamicMac"].click()
-        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+    private func samples() throws -> [(NSPasteboard) -> Void] {
+        let image = NSImage(size: NSSize(width: 600, height: 360), flipped: false) { rect in
+            NSGradient(colors: [.systemIndigo, .systemTeal])?.draw(in: rect, angle: 35)
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: NSFont.boldSystemFont(ofSize: 54), .foregroundColor: NSColor.white,
+            ]
+            ("Quarterly plan" as NSString).draw(at: NSPoint(x: 90, y: 150), withAttributes: attributes)
+            return true
+        }
+        let tiff = try XCTUnwrap(image.tiffRepresentation)
+        return [
+            { $0.setString("The meeting moved to Friday at 10.", forType: .string) },
+            { $0.setString("#6A4DF5", forType: .string) },
+            { $0.setString("func area(of side: Double) -> Double {\n    side * side\n}", forType: .string) },
+            { $0.setData(tiff, forType: .tiff) },
+            { $0.setString("https://developer.apple.com/design/", forType: .string) },
+        ]
     }
 }

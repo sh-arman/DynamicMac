@@ -116,10 +116,11 @@ struct ClipStoreTests {
         _ = try await store.save(clip("large", data: Data(String(repeating: secret, count: 5000).utf8)))
         try await store.eraseAll()
         #expect(try await store.usage() == (0, 0))
-        let files = try #require(FileManager.default.enumerator(at: directory, includingPropertiesForKeys: nil))
-        for case let file as URL in files {
-            guard let data = try? Data(contentsOf: file) else { continue }
-            #expect(data.range(of: Data(secret.utf8)) == nil, "\(file.lastPathComponent)")
+        let files = try FileManager.default.subpathsOfDirectory(atPath: directory.path())
+        #expect(!files.isEmpty)
+        for file in files {
+            guard let data = try? Data(contentsOf: directory.appending(path: file)) else { continue }
+            #expect(data.range(of: Data(secret.utf8)) == nil, "\(file)")
         }
     }
 

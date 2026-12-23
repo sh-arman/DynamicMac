@@ -22,14 +22,7 @@ jobs:
         run: xcrun swift-format lint --strict --recursive App Packages/DynamicMacKit/Sources Packages/DynamicMacKit/Tests UITests
       - name: Unit and integration tests
         run: swift test --package-path Packages/DynamicMacKit
-      - name: Platform probes
-        run: |
-          ./Probes/build.sh --no-open
-          echo probe | pbcopy
-          perl -e 'alarm 60; exec @ARGV' Probes/.build/Probe.app/Contents/MacOS/Probe --auto
       - name: Launch test
-        env:
-          TEST_RUNNER_PROBE_APP: ${{ github.workspace }}/Probes/.build/Probe.app
         run: xcodebuild test -project DynamicMac.xcodeproj -scheme DynamicMac -destination platform=macOS -resultBundlePath Launch.xcresult
       - name: Universal release build
         run: xcodebuild build -project DynamicMac.xcodeproj -scheme DynamicMac -configuration Release -destination generic/platform=macOS -derivedDataPath DerivedData

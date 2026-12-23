@@ -113,11 +113,12 @@ public final class AppContainer {
                 pasteboard: .general, loginItem: SystemLoginItem())
         }
         let name = "DynamicMac.\(UUID().uuidString)"
-        let container = AppContainer(
+        // A UI test passes the name of its own pasteboard after the argument.
+        let pasteboard = arguments.last.flatMap { $0 == temporaryDataArgument ? nil : $0 } ?? name
+        return AppContainer(
             dataDirectory: URL.temporaryDirectory.appending(path: name),
-            defaults: UserDefaults(suiteName: name) ?? .standard, pasteboard: NSPasteboard(name: .init(name)),
+            defaults: UserDefaults(suiteName: name) ?? .standard, pasteboard: NSPasteboard(name: .init(pasteboard)),
             loginItem: SystemLoginItem())
-        return container
     }
 
     // MARK: Running
