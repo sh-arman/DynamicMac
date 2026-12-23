@@ -48,7 +48,7 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: Spacing.snug) {
                 Toggle("Save what I copy", isOn: $savesClipboard).toggleStyle(.switch).font(.headline)
                 Text(
-                    "Copies stay on this Mac, and the app never uses the network. Copies that apps mark as private are skipped, and so is text that looks like a key or a card number. An ordinary password copied as plain text can still be saved, so pause the history when you need to."
+                    "Copies stay on this Mac. Copies that apps mark as private are skipped, and so is text that looks like a key or a card number. An ordinary password copied as plain text can still be saved, so pause the history when you need to."
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)

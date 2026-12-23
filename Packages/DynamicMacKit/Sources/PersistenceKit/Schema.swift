@@ -97,6 +97,18 @@ enum Schema {
                     );
                     """)
         }
+        migrator.registerMigration("v3-notes") { db in
+            try db.execute(
+                sql: """
+                    CREATE TABLE note (
+                      id TEXT PRIMARY KEY,
+                      body TEXT NOT NULL CHECK (length(body) > 0),
+                      is_pinned INTEGER NOT NULL DEFAULT 0 CHECK (is_pinned IN (0,1)),
+                      created_at REAL NOT NULL,
+                      changed_at REAL NOT NULL
+                    );
+                    """)
+        }
         return migrator
     }
 }

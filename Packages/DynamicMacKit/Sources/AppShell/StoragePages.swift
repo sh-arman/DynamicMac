@@ -1,6 +1,7 @@
 import AppKit
 import DesignSystem
 import IslandKit
+import NotesKit
 import SwiftUI
 import TrayKit
 
@@ -40,6 +41,54 @@ struct TrayPage: View {
     }
 }
 
+struct NotesPage: View {
+    let container: AppContainer
+    let notes: NotesService
+
+    var body: some View {
+        @Bindable var settings = notes.settings
+        Section {
+            Toggle(
+                isOn: Binding {
+                    container.droplets.enabledIDs.contains("notes")
+                } set: {
+                    container.droplets.setEnabled($0, "notes")
+                }
+            ) {
+                Text("Show Notes in the island")
+                Text("Turning this off keeps your notes.")
+            }
+            Picker("Order", selection: $settings.order) { ForEach(NoteOrder.allCases) { Text($0.rawValue).tag($0) } }
+            Picker("Text size", selection: $settings.size) { ForEach(NoteSize.allCases) { Text($0.rawValue).tag($0) } }
+                .pickerStyle(.segmented)
+        } footer: {
+            Text("Pinned notes always come first.")
+        }
+        Section {
+            LabeledContent("Saved notes") { Text(notes.notes.count, format: .number) }
+            DeleteNotesButton(notes: notes)
+        } footer: {
+            Text("Notes are saved as you type, only on this Mac. They are not encrypted, so don't keep passwords here.")
+        }
+    }
+}
+
+private struct DeleteNotesButton: View {
+    let notes: NotesService
+    @State private var isConfirming = false
+
+    var body: some View {
+        Button("Delete All Notes…", role: .destructive) { isConfirming = true }
+            .disabled(notes.notes.isEmpty)
+            .task { await notes.load() }
+            .confirmationDialog("Delete all notes?", isPresented: $isConfirming) {
+                Button("Delete All Notes", role: .destructive) { Task { await notes.removeAll() } }
+            } message: {
+                Text("Pinned notes are deleted too. This cannot be undone.")
+            }
+    }
+}
+
 struct StoragePage: View {
     let container: AppContainer
     let storage: AppContainer.Storage
@@ -51,6 +100,7 @@ struct StoragePage: View {
         Section {
             LabeledContent("Clipboard history") { if let usage { Text(usage.clips, usage.bytes) } }
             LabeledContent("File tray") { Text("\(storage.tray.items.count) items") }
+            LabeledContent("Notes") { Text(storage.notes.notes.count, format: .number) }
             LabeledContent("All data") { if let total { Text(Int64(total), format: .byteCount(style: .file)) } }
             LabeledContent("Data folder") {
                 Button("Show in Finder") { NSWorkspace.shared.open(container.dataDirectory) }
@@ -69,6 +119,7 @@ struct StoragePage: View {
         Section {
             EraseHistoryButton(clipboard: clipboard)
             ClearTrayButton(tray: storage.tray)
+            DeleteNotesButton(notes: storage.notes)
         } header: {
             Text("Delete")
         } footer: {

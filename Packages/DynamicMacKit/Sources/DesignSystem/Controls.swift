@@ -186,7 +186,7 @@ public struct Prompt<Action: View>: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
-                action.quietButton()
+                HStack(spacing: Spacing.snug) { action }.quietButton()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

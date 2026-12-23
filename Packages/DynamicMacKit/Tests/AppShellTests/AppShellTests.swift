@@ -58,7 +58,7 @@ struct AppShellTests {
     @Test func dockMenuItemsKeepTheirTargets() {
         defer { try? FileManager.default.removeItem(at: directory) }
         let menu = makeContainer().makeDockMenu()
-        #expect(menu.items.count == 3)
+        #expect(menu.items.count == 4)
         #expect(menu.items.allSatisfy { ($0.target as? NSObject)?.responds(to: $0.action) == true })
     }
 
@@ -328,6 +328,111 @@ struct AppShellTests {
         #expect(mail.unread == 0)
         #expect(message("a/b?c@d").url?.absoluteString == "message://%3Ca%2Fb%3Fc%40d%3E")
         #expect(message("1").name == "Ada")
+    }
+
+    @Test func showsTheChosenMailAndCountsNoMessageTwice() {
+        var notices = 0
+        let mail = MailDroplet(defaults: defaults) { _ in notices += 1 }
+        let account = MailAccount(provider: .gmail, address: "a@example.com")
+        mail.settings.connected = [account]
+        func message(_ id: String, _ age: Double) -> MailDroplet.Message {
+            MailDroplet.Message(
+                id: id, subject: "Sample", sender: "Ada", date: .now.addingTimeInterval(-age),
+                account: account.address, page: account.page)
+        }
+        mail.update(account.id, total: 40, found: [message("1", 5), message("2", 1)])
+        #expect(mail.messages.map(\.id) == ["2", "1"])
+        #expect(mail.unread == 40)
+        #expect(notices == 0)
+        mail.update(account.id, total: 41, found: [message("3", 0), message("2", 1)])
+        #expect(notices == 1)
+        mail.settings.source = account.id
+        #expect(mail.source == account.id)
+        mail.resetSettings()
+        #expect(mail.settings.connected == [account])
+        mail.settings.connected = []
+        mail.settings.source = account.id
+        #expect(mail.source == MailDroplet.everything)
+        #expect(mail.messages.isEmpty)
+    }
+
+    @Test func signInFollowsTheStandard() throws {
+        // The example in RFC 7636.
+        #expect(
+            MailSignIn.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+                == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+        #expect(MailSignIn.random().count == 43 && MailSignIn.random() != MailSignIn.random())
+        let client = MailClient(provider: .gmail, clientID: "1-a.apps.googleusercontent.com") { _ in (Data(), 0) }
+        let page = try #require(client.signInPage(state: "s", challenge: "c")?.absoluteString)
+        #expect(page.contains("redirect_uri=com.googleusercontent.apps.1-a%3A%2Foauth&"))
+        #expect(page.contains("code_challenge_method=S256") && page.contains("gmail.metadata&"))
+        let answer = { try #require(URL(string: "scheme:/oauth?" + $0)) }
+        #expect(try MailClient.code(in: answer("code=x%2Fy&state=s"), state: "s") == "x/y")
+        #expect(throws: MailError.unreadable) { try MailClient.code(in: answer("code=x&state=other"), state: "s") }
+        #expect(throws: MailError.unreadable) { try MailClient.code(in: answer("code=x"), state: "s") }
+        #expect(throws: MailError.cancelled) {
+            try MailClient.code(in: answer("error=access_denied&state=s"), state: "s")
+        }
+    }
+
+    @Test func readsUnreadMailFromBothProviders() async throws {
+        let load: MailClient.Load = { request in
+            let url = try #require(request.url)
+            #expect(url.scheme == "https" && MailClient.hosts.contains(url.host() ?? ""))
+            let answer =
+                switch url.path() {
+                case "/token", "/common/oauth2/v2.0/token": #"{"access_token":"a","expires_in":3600}"#
+                case "/gmail/v1/users/me/labels/INBOX": #"{"messagesUnread":7}"#
+                case "/gmail/v1/users/me/messages": #"{"messages":[{"id":"g1"}]}"#
+                case "/gmail/v1/users/me/messages/g1":
+                    #"{"id":"g1","internalDate":"1700000000000","payload":{"headers":[{"name":"From","value":"Ada <a@example.com>"},{"name":"Subject","value":"Hi"},{"name":"Message-Id","value":"<m1@example.com>"}]}}"#
+                case "/v1.0/me/mailFolders/inbox": #"{"unreadItemCount":3}"#
+                case "/v1.0/me/mailFolders/inbox/messages":
+                    #"{"value":[{"id":"o1","subject":"Hi","from":{"emailAddress":{"name":"Ada"}},"receivedDateTime":"2023-11-14T22:13:20Z","internetMessageId":"<m1@example.com>","webLink":"https://outlook.live.com/x"}]}"#
+                default: "{}"
+                }
+            return (Data(answer.utf8), 200)
+        }
+        for (provider, unread) in [(MailProvider.gmail, 7), (.outlook, 3)] {
+            let client = MailClient(provider: provider, clientID: "id", load: load)
+            let account = MailAccount(provider: provider, address: "a@example.com")
+            let found = try await client.inbox(try await client.renew("key"), of: account, known: [])
+            #expect(found.unread == unread)
+            let message = try #require(found.messages.first)
+            #expect(message.id == "m1@example.com" && message.name == "Ada" && message.subject == "Hi")
+            #expect(message.date == Date(timeIntervalSince1970: 1_700_000_000))
+            #expect(message.url?.scheme == "https")
+        }
+    }
+
+    @Test func aCancelledKeyAsksForANewSignIn() async {
+        let refused = MailClient(provider: .outlook, clientID: "id") { _ in
+            (Data(#"{"error":"invalid_grant"}"#.utf8), 400)
+        }
+        await #expect(throws: MailError.signedOut) { try await refused.renew("old") }
+        let broken = MailClient(provider: .outlook, clientID: "id") { _ in (Data(), 503) }
+        await #expect(throws: MailError.refused(503)) { try await broken.renew("old") }
+    }
+
+    @Test func calendarShowsWholeWeeks() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        calendar.firstWeekday = 1
+        func day(_ month: Int, _ day: Int) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: 12)))
+        }
+        let month = CalendarDroplet.days(of: .month, around: try day(12, 23), calendar: calendar)
+        #expect(month.count == 35)
+        #expect(month.first == calendar.startOfDay(for: try day(11, 29)))
+        // Clocks change in this week, and every day still counts once.
+        let week = CalendarDroplet.days(of: .week, around: try day(11, 1), calendar: calendar)
+        #expect(week.map { calendar.component(.day, from: $0) } == [1, 2, 3, 4, 5, 6, 7])
+        let midnight = calendar.startOfDay(for: try day(12, 24))
+        let evening = CalendarDroplet.Event(
+            id: "1", title: "Sample", start: midnight.addingTimeInterval(-3600), end: midnight, isAllDay: false,
+            color: .red, meeting: nil)
+        #expect(CalendarDroplet.events([evening], on: try day(12, 23), calendar: calendar).count == 1)
+        #expect(CalendarDroplet.events([evening], on: try day(12, 24), calendar: calendar).isEmpty)
     }
 
     @Test func runsScriptsAwayFromTheMainThread() async {

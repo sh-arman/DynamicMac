@@ -124,9 +124,12 @@ nonisolated enum SystemReadings {
             while offset + MemoryLayout<if_msghdr>.size <= size {
                 let header = buffer.loadUnaligned(fromByteOffset: offset, as: if_msghdr.self)
                 guard header.ifm_msglen > 0 else { break }
-                if Int32(header.ifm_type) == RTM_IFINFO2, offset + MemoryLayout<if_msghdr2>.size <= size {
+                // The name follows the message as a sockaddr_dl: its length is at byte 5, and it starts at byte 8.
+                let address = offset + MemoryLayout<if_msghdr2>.size
+                let end = min(offset + Int(header.ifm_msglen), size)
+                if Int32(header.ifm_type) == RTM_IFINFO2, address + 10 <= end {
                     let message = buffer.loadUnaligned(fromByteOffset: offset, as: if_msghdr2.self)
-                    if name(of: UInt32(message.ifm_index)).hasPrefix("en") {
+                    if buffer[address + 5] > 2, buffer[address + 8..<address + 10].elementsEqual("en".utf8) {
                         result.counters[message.ifm_index] = Interfaces.Counter(
                             incoming: UInt32(truncatingIfNeeded: message.ifm_data.ifi_ibytes),
                             outgoing: UInt32(truncatingIfNeeded: message.ifm_data.ifi_obytes))
@@ -136,12 +139,6 @@ nonisolated enum SystemReadings {
             }
         }
         return result
-    }
-
-    private static func name(of interface: UInt32) -> String {
-        var name = [CChar](repeating: 0, count: Int(IF_NAMESIZE))
-        guard if_indextoname(interface, &name) != nil else { return "" }
-        return String(decoding: name.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
     }
 
     /// Read and written on all disks.

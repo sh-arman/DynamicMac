@@ -13,6 +13,7 @@ struct SettingsView: View {
         case layout = "Layout"
         case clipboard = "Clipboard"
         case fileTray = "File Tray"
+        case notes = "Notes"
         case capture = "Screenshots"
         case tools = "Timer and Battery"
         case system = "System Monitor"
@@ -27,11 +28,8 @@ struct SettingsView: View {
         static let groups: [(title: String, pages: [Page])] = [
             ("App", [.general, .appearance, .shortcuts]),
             ("Island", [.island, .layout]),
-            ("Content", [.clipboard, .fileTray, .capture, .tools, .system]),
-            (
-                "Integrations",
-                [.calendar, .mail, .music, .youTube]
-            ),
+            ("Content", [.clipboard, .fileTray, .notes, .capture, .tools, .system]),
+            ("Integrations", [.calendar, .mail, .music, .youTube]),
             ("Trust", [.privacy, .storage, .about]),
         ]
 
@@ -46,6 +44,7 @@ struct SettingsView: View {
             case .layout: "square.grid.2x2.fill"
             case .clipboard: "doc.on.clipboard.fill"
             case .fileTray: "tray.full.fill"
+            case .notes: "note.text"
             case .capture: "text.viewfinder"
             case .tools: "timer"
             case .system: "gauge.with.dots.needle.33percent"
@@ -66,6 +65,7 @@ struct SettingsView: View {
             case .shortcuts: .indigo
             case .island: .black
             case .layout, .tools: .orange
+            case .notes: .yellow
             case .clipboard, .fileTray, .mail: .blue
             case .capture: .purple
             case .calendar, .youTube: .red
@@ -145,6 +145,12 @@ struct SettingsView: View {
         case .fileTray:
             if let storage = container.storage {
                 TrayPage(container: container, tray: storage.tray)
+            } else {
+                unavailable
+            }
+        case .notes:
+            if let storage = container.storage {
+                NotesPage(container: container, notes: storage.notes)
             } else {
                 unavailable
             }

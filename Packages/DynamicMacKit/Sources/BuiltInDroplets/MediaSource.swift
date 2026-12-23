@@ -131,7 +131,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         _ = await Automation.run(script, in: bundleID)
     }
 
-    /// Spotify only offers a web address, and this app never uses the network.
+    /// Spotify only offers a web address, and this app goes online only for mail.
     func artwork(of track: Track) async -> NSImage? {
         if let tab = track.tab {
             guard track.isControllable, let address = await runInPage(Self.frameScript, tab: tab)?.stringValue,

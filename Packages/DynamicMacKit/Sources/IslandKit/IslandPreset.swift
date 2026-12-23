@@ -16,7 +16,7 @@ public nonisolated struct IslandPreset: Codable, Equatable, Identifiable, Sendab
 
     public var id: String { name }
 
-    private static let common = ["clipboard", "tray", "screenText", "awake"]
+    private static let common = ["clipboard", "tray", "notes", "screenText", "awake"]
 
     public static let balanced = IslandPreset(
         name: "Balanced", modules: common + ["music", "calendar", "system", "timer", "battery"])

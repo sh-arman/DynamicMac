@@ -18,12 +18,13 @@ public struct DropletInfo: Identifiable, Sendable, Hashable {
     public let placement: Placement
     /// Whether a widget takes two columns until the user changes it.
     public let startsWide: Bool
-    /// The height of a narrow widget, in units of the grid. A wide one takes at most two.
+    /// The height of a narrow widget, in units of the grid.
     public let units: Int
+    public let wideUnits: Int
 
     public init(
         id: String, name: String, symbol: String, summary: String, placement: Placement, startsWide: Bool = false,
-        units: Int = 2
+        units: Int = 2, wideUnits: Int = 2
     ) {
         self.id = id
         self.name = name
@@ -32,9 +33,10 @@ public struct DropletInfo: Identifiable, Sendable, Hashable {
         self.placement = placement
         self.startsWide = startsWide
         self.units = units
+        self.wideUnits = min(units, wideUnits)
     }
 
-    public nonisolated func units(columns: Int) -> Int { columns > 1 ? min(units, 2) : units }
+    public nonisolated func units(columns: Int) -> Int { columns > 1 ? wideUnits : units }
 }
 
 /// What the closed island shows beside the notch.
@@ -133,6 +135,11 @@ public struct IslandNotice: Identifiable, Equatable {
     }
 
     public static func == (left: IslandNotice, right: IslandNotice) -> Bool { left.id == right.id }
+}
+
+extension EnvironmentValues {
+    /// Gives the island the keyboard, for a text field that a button brings up.
+    @Entry public var takeKeyboard: () -> Void = {}
 }
 
 /// The part of the island other modules may use.

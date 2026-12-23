@@ -16,8 +16,23 @@ struct PrivacyPage: View {
         let clipboard = storage.clipboard
         @Bindable var settings = clipboard.settings
         Section {
-            fact("No internet access", "Nothing you see here leaves this Mac.", "network.slash")
-            fact("No account", "DynamicMac stores no passwords or sign-ins.", "person.crop.circle.badge.xmark")
+            let online = container.integrations.mail.onlineServices
+            if online.isEmpty {
+                fact(
+                    "Nothing goes online",
+                    "DynamicMac uses the internet only after you sign in to Gmail or Outlook here.",
+                    "network.slash")
+            } else {
+                fact(
+                    "Online only for your mail",
+                    "It talks to \(online.formatted(.list(type: .and))) and nobody else. Your copies, files, notes and events never leave this Mac.",
+                    "envelope.badge.shield.half.filled")
+            }
+            fact(
+                "No passwords",
+                "You sign in on the page of Google or Microsoft. The key to the account is in your Keychain.",
+                "key.fill")
+            fact("No tracking", "No ads, no statistics and no account with DynamicMac.", "eye.slash.fill")
         }
         Section {
             LabeledContent {
@@ -33,12 +48,22 @@ struct PrivacyPage: View {
             reader(
                 container.integrations.calendar.info,
                 "Coming events are read for the island and its reminders. Never saved.")
-            reader(container.integrations.mail.info, "Senders and subjects are read from the Mail app. Never saved.")
+            reader(
+                container.integrations.mail.info,
+                "Senders and subjects of unread mail are read from the accounts you connect. Never saved.")
             reader(
                 container.integrations.music.info,
                 "Titles and covers are read from players and YouTube tabs. Never saved.")
+            reader(
+                container.tools.system.info, "Numbers about this Mac, and how busy the open apps are. Never saved.")
+            LabeledContent {
+                Button("Settings") { container.settingsPage = .notes }
+            } label: {
+                Text("Notes")
+                Text("What you write is saved on this Mac until you delete it.")
+            }
         } header: {
-            Text("What DynamicMac reads")
+            Text("What DynamicMac reads and keeps")
         } footer: {
             Text("Turning one off stops all reading at once.")
         }
@@ -73,16 +98,7 @@ struct PrivacyPage: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             check()
         }
-        Section("Never save copies from") {
-            ForEach(settings.ignoredApps.sorted(by: { name($0) < name($1) }), id: \.self) { id in
-                LabeledContent(name(id)) {
-                    Button("Remove", systemImage: "minus.circle") { settings.ignoredApps.remove(id) }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                }
-            }
-            Button("Add App…", action: addApp)
-        }
+        IgnoredApps(settings: settings)
         Section { DocumentButton(.privacy) }
     }
 
@@ -112,18 +128,69 @@ struct PrivacyPage: View {
         canPaste = storage.clipboard.canPaste
         canReadScreen = CGPreflightScreenCaptureAccess()
     }
+}
 
-    private func name(_ bundleID: String) -> String {
-        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)?.deletingPathExtension().lastPathComponent
+/// The apps whose copies are never saved. The ones on this Mac come first, and the rest fold away.
+private struct IgnoredApps: View {
+    let settings: ClipboardSettings
+
+    var body: some View {
+        let apps = settings.ignoredApps.map { (id: $0, name: Self.name($0), isInstalled: Self.url($0) != nil) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        let (installed, missing) = (apps.filter(\.isInstalled), apps.filter { !$0.isInstalled })
+        Section {
+            if !installed.isEmpty { grid(installed.map { ($0.id, $0.name) }) }
+            if !missing.isEmpty {
+                DisclosureGroup("\(missing.count) more, not on this Mac") {
+                    grid(missing.map { ($0.id, $0.name) })
+                }
+            }
+            Button("Add App…", action: add)
+        } header: {
+            Text("Never save copies from")
+        } footer: {
+            Text("Password managers are protected from the start, also those you install later.")
+        }
+    }
+
+    private func grid(_ apps: [(id: String, name: String)]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Spacing.small)], spacing: Spacing.small) {
+            ForEach(apps, id: \.id) { app in
+                HStack(spacing: Spacing.small) {
+                    AppIcon(bundleID: app.id).frame(width: 26, height: 26).accessibilityHidden(true)
+                    Text(app.name).lineLimit(1).help(app.name)
+                    Spacer(minLength: 0)
+                    Button("Remove \(app.name)", systemImage: "xmark.circle.fill") {
+                        settings.ignoredApps.remove(app.id)
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.tertiary)
+                    .help("Save copies from \(app.name) again")
+                }
+                .padding(.horizontal, Spacing.small)
+                .frame(height: 38)
+                .background(.primary.opacity(0.05), in: .rect(cornerRadius: Radius.control))
+            }
+        }
+        .padding(.vertical, Spacing.tiny)
+    }
+
+    private static func url(_ bundleID: String) -> URL? {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+    }
+
+    private static func name(_ bundleID: String) -> String {
+        url(bundleID)?.deletingPathExtension().lastPathComponent
             ?? ClipboardPreferences.defaultIgnoredApps[bundleID] ?? bundleID
     }
 
-    private func addApp() {
+    private func add() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.application]
         panel.allowsMultipleSelection = true
         panel.directoryURL = .applicationDirectory
         guard panel.runModal() == .OK else { return }
-        storage.clipboard.settings.ignoredApps.formUnion(panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier })
+        settings.ignoredApps.formUnion(panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier })
     }
 }

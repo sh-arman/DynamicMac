@@ -200,8 +200,8 @@ final class IslandController {
         send(machine.isPointerInside ? .pointerLeft : .pointerEntered(opens: settings.opensOnHover))
     }
 
-    /// A menu reaches past the island, and a drag inside it may too.
-    private var isInUse: Bool { MenuTracker.isMenuOpen || NSEvent.pressedMouseButtons != 0 }
+    /// A menu reaches past the island, and a drag inside it may too. Someone who types has the pointer anywhere.
+    private var isInUse: Bool { MenuTracker.isMenuOpen || NSEvent.pressedMouseButtons != 0 || panel.isKeyWindow }
 
     private func startWaiting() {
         waitTask?.cancel()

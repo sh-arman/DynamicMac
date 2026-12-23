@@ -13,6 +13,7 @@ A module imports only modules below it.
 | `CaptureKit` | Text recognition, screenshot folder, copying text from the screen |
 | `ClipboardKit` | Watching, privacy filter, history window, clipboard tab |
 | `TrayKit` | Drag in and out, previews, tray tab |
+| `NotesKit` | Notes tab, saving as the user types |
 | `BuiltInDroplets` | Timer, calendar and meetings, mail, now playing, apps, battery, stay awake |
 | `IslandKit` | Panel, notch geometry, states, displays |
 | `DropletKit` | Contract between a module and the island |
@@ -73,6 +74,14 @@ GRDB 7 on SQLite, in the sandbox container at `Application Support/DynamicMac`, 
 - It is a non-activating panel at the status bar level, so it does not take focus.
 
 Scripts for other apps run in `ScriptRunner`, one after another on a queue of their own. `NSAppleScript` may only be used on the main thread, so this uses OSAKit, whose AppleScript component reports that it is thread-safe.
+
+## Mail
+
+- `MailDroplet` keeps one `Inbox` per source: the Mail app, through its scripting interface, and each Gmail or Outlook account. The card shows one source or all of them, and a message with the same Message-ID counts once.
+- `MailClient` makes every request the app ever sends. It refuses servers that are not on its list, follows no redirect and keeps no cookies or cache.
+- Signing in uses `ASWebAuthenticationSession` with PKCE. There is no client secret. The client IDs in `MailProvider` are public by design, and a provider without one is not offered.
+- The scopes are the smallest that show senders and subjects: `gmail.metadata` and `Mail.ReadBasic`. Neither gives the text of a message.
+- Only the lasting key is stored, in the login Keychain. With ad-hoc signing macOS sees each new version as another app, so it asks once per update whether DynamicMac may read the key.
 
 ## Platform limits
 

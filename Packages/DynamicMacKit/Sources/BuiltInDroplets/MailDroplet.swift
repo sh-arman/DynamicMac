@@ -9,6 +9,11 @@ public typealias MailSettings = PreferenceStore<MailPreferences>
 
 public nonisolated struct MailPreferences: Preferences {
     var minutes = 2
+    var usesMailApp = true
+    /// Accounts the user signed in to here. Their keys are in the Keychain.
+    var connected: [MailAccount] = []
+    /// What the card shows: everything, the Mail app, or one account.
+    var source = MailDroplet.everything
     var hiddenAccounts: Set<String> = []
     var showsNotices = true
     var showsSubjects = true
@@ -18,6 +23,9 @@ public nonisolated struct MailPreferences: Preferences {
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case minutes = "mailMinutes"
+        case usesMailApp = "mailUseApp"
+        case connected = "mailConnected"
+        case source = "mailSource"
         case hiddenAccounts = "mailHidden"
         case showsNotices = "mailNotices"
         case showsSubjects = "mailSubjects"
@@ -25,24 +33,27 @@ public nonisolated struct MailPreferences: Preferences {
     }
 }
 
-/// Unread mail from every account in the Mail app, which can hold Gmail, Outlook and Exchange accounts.
-/// The new Outlook app offers no way for other apps to read it.
+/// Unread mail from the accounts in the Mail app, and from Gmail and Outlook accounts the user signed in to here.
 @Observable
 public final class MailDroplet: Droplet {
     public let info = DropletInfo(
-        id: "mail", name: "Mail", symbol: "envelope.fill", summary: "Unread messages from your accounts in Mail.",
+        id: "mail", name: "Mail", symbol: "envelope.fill",
+        summary: "Unread messages from Gmail, Outlook and Apple Mail.",
         placement: .widget, startsWide: true)
 
-    struct Message: Identifiable, Equatable {
-        /// The Message-ID header.
+    nonisolated struct Message: Identifiable, Equatable {
+        /// The Message-ID header, so the same message from two sources counts once.
         let id: String
         let subject: String
         let sender: String
         let date: Date
         let account: String
+        /// The message on the provider's website.
+        var page: URL?
 
-        /// Opens the message in Mail.
+        /// Opens the message where it came from.
         var url: URL? {
+            if let page { return page }
             var allowed = CharacterSet.alphanumerics
             allowed.insert(charactersIn: "-._~")
             return "<\(id)>".addingPercentEncoding(withAllowedCharacters: allowed).flatMap {
@@ -57,24 +68,84 @@ public final class MailDroplet: Droplet {
         }
     }
 
+    struct Inbox {
+        var unread = 0
+        var messages: [Message] = []
+        /// Everything seen before, or `nil` before the first look.
+        var known: Set<String>?
+        var checkedAt: Date?
+        var problem: MailError?
+    }
+
+    nonisolated static let everything = "all"
+    nonisolated static let mailApp = "mail"
     static let bundleID = "com.apple.mail"
     static var isAvailable: Bool { Automation.permittedApps.contains(bundleID) }
 
     public let settings: MailSettings
     private(set) var access: Automation.Access?
-    private(set) var unread = 0
-    private(set) var messages: [Message] = []
+    /// By `mailApp` or the id of an account.
+    private(set) var inboxes: [String: Inbox] = [:]
+    /// The accounts in the Mail app.
     private(set) var accounts: [String] = []
-    private(set) var checkedAt: Date?
+    private(set) var isSigningIn = false
+    private(set) var signInProblem: String?
     /// Mail was open and allowed, but did not answer the last time.
     private(set) var didFail = false
     @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private var known: Set<String>?
+    @ObservationIgnored private var isChecking = false
+    @ObservationIgnored private var tokens: [String: MailTokens] = [:]
+    @ObservationIgnored private let vault: any TokenVault
+    @ObservationIgnored private let load: MailClient.Load
     @ObservationIgnored private let present: (IslandNotice) -> Void
 
-    public init(defaults: UserDefaults, present: @escaping (IslandNotice) -> Void) {
+    public convenience init(defaults: UserDefaults, present: @escaping (IslandNotice) -> Void) {
+        self.init(defaults: defaults, vault: Keychain(), load: MailClient.online, present: present)
+    }
+
+    init(
+        defaults: UserDefaults, vault: any TokenVault, load: @escaping MailClient.Load,
+        present: @escaping (IslandNotice) -> Void
+    ) {
         settings = MailSettings(defaults: defaults)
+        self.vault = vault
+        self.load = load
         self.present = present
+    }
+
+    /// The companies this app talks to over the internet.
+    public var onlineServices: [String] {
+        Set(settings.connected.map { $0.provider == .gmail ? "Google" : "Microsoft" }).sorted()
+    }
+
+    /// The sources that are in use, by id and name.
+    var sources: [(id: String, name: String)] {
+        (Self.isAvailable && settings.usesMailApp ? [(Self.mailApp, "Apple Mail")] : [])
+            + settings.connected.map { ($0.id, $0.address) }
+    }
+
+    /// The source on the card. One that is gone gives way to all of them.
+    var source: String { sources.contains { $0.id == settings.source } ? settings.source : Self.everything }
+
+    private var shown: [Inbox] {
+        source == Self.everything ? sources.compactMap { inboxes[$0.id] } : inboxes[source].map { [$0] } ?? []
+    }
+
+    var unread: Int { shown.reduce(0) { $0 + $1.unread } }
+
+    var messages: [Message] {
+        var seen: Set<String> = []
+        return shown.flatMap(\.messages).filter { seen.insert($0.id).inserted }.sorted { $0.date > $1.date }
+    }
+
+    /// Whether at least one source on the card could be read.
+    var isReady: Bool { shown.contains { $0.checkedAt != nil } }
+
+    /// The account on the card that must be signed in to again.
+    var signedOut: MailAccount? {
+        settings.connected.first {
+            inboxes[$0.id]?.problem == .signedOut && [Self.everything, $0.id].contains(source)
+        }
     }
 
     public var status: CompactStatus? {
@@ -83,7 +154,7 @@ public final class MailDroplet: Droplet {
     }
 
     public func start() {
-        guard task == nil, Self.isAvailable else { return }
+        guard task == nil else { return }
         task = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
@@ -94,8 +165,8 @@ public final class MailDroplet: Droplet {
 
     public func stop() {
         task?.cancel()
-        (task, known) = (nil, nil)
-        (unread, messages, checkedAt, didFail) = (0, [], nil, false)
+        task = nil
+        (inboxes, tokens, didFail) = ([:], [:], false)
     }
 
     public func setAwake(_ isAwake: Bool) {
@@ -114,9 +185,22 @@ public final class MailDroplet: Droplet {
         await refresh()
     }
 
-    func refresh() async {
+    /// The accounts stay, because the user added them.
+    public func resetSettings() {
+        var values = MailPreferences()
+        values.connected = settings.connected
+        settings.values = values
+    }
+
+    /// - Parameter age: Accounts that were checked more recently than this are left alone.
+    func refresh(olderThan age: TimeInterval = 0) async {
         guard task != nil else { return }
-        guard Self.isAvailable, Automation.isRunning(Self.bundleID) else {
+        if Self.isAvailable, settings.usesMailApp { await refreshMailApp() } else { inboxes[Self.mailApp] = nil }
+        await refreshAccounts(olderThan: age)
+    }
+
+    private func refreshMailApp() async {
+        guard Automation.isRunning(Self.bundleID) else {
             access = .notRunning
             return
         }
@@ -124,29 +208,107 @@ public final class MailDroplet: Droplet {
         guard access == .granted else { return }
         let result = await Automation.run(Self.script, in: Self.bundleID)?.items ?? []
         // It may have been turned off while Mail was thinking.
-        guard task != nil else { return }
+        guard task != nil, settings.usesMailApp else { return }
         didFail = result.count != 3
         guard !didFail else { return }
-        checkedAt = .now
         accounts = result[1].items.compactMap(\.stringValue)
         update(total: result[0].intValue, found: result[2].items.compactMap(Self.message))
     }
 
+    // MARK: Accounts
+
+    /// Opens the provider's own page in a browser window. DynamicMac never sees the password.
+    func signIn(to provider: MailProvider, _ signIn: MailSignIn = MailSignIn()) async {
+        guard !isSigningIn else { return }
+        (isSigningIn, signInProblem) = (true, nil)
+        defer { isSigningIn = false }
+        do {
+            let client = MailClient(provider: provider, load: load)
+            let new = try await signIn.run(client)
+            let account = MailAccount(provider: provider, address: try await client.address(new))
+            guard let key = new.refresh, await vault.save(key, for: account.id) else { throw MailError.notSaved }
+            tokens[account.id] = new
+            inboxes[account.id] = nil
+            if !settings.connected.contains(account) { settings.connected.append(account) }
+            await refreshAccounts()
+        } catch {
+            let problem = error as? MailError ?? .offline
+            if problem != .cancelled { signInProblem = problem.text(provider.name) }
+        }
+    }
+
+    func signOut(of account: MailAccount) async {
+        settings.connected.removeAll { $0 == account }
+        (inboxes[account.id], tokens[account.id]) = (nil, nil)
+        let key = await vault.read(account.id)
+        await vault.remove(account.id)
+        if let key { await MailClient(provider: account.provider, load: load).revoke(key) }
+    }
+
+    private func refreshAccounts(olderThan age: TimeInterval = 0) async {
+        guard !isChecking else { return }
+        isChecking = true
+        defer { isChecking = false }
+        for account in settings.connected {
+            if let last = inboxes[account.id]?.checkedAt, -last.timeIntervalSinceNow < age { continue }
+            do {
+                let client = MailClient(provider: account.provider, load: load)
+                let token = try await token(for: account, client)
+                let found = try await client.inbox(token, of: account, known: inboxes[account.id]?.messages ?? [])
+                // It may have been signed out while the answer was on its way.
+                guard task != nil, settings.connected.contains(account) else { continue }
+                update(account.id, total: found.unread, found: found.messages)
+            } catch {
+                guard task != nil, settings.connected.contains(account) else { continue }
+                let problem = error as? MailError ?? .offline
+                // The next look asks for a new pass.
+                if problem == .refused(401) { tokens[account.id] = nil }
+                inboxes[account.id, default: Inbox()].problem = problem
+            }
+        }
+    }
+
+    private func token(for account: MailAccount, _ client: MailClient) async throws -> MailTokens {
+        if let saved = tokens[account.id], saved.expires > .now { return saved }
+        guard let key = await vault.read(account.id) else { throw MailError.signedOut }
+        let new = try await client.renew(key)
+        // Microsoft gives a new key with each renewal.
+        if let next = new.refresh, next != key { _ = await vault.save(next, for: account.id) }
+        tokens[account.id] = new
+        return new
+    }
+
     /// Announces messages that arrived since the last look, but nothing on the first one.
-    func update(total: Int, found: [Message]) {
-        let visible = found.filter { !settings.hiddenAccounts.contains($0.account) }.sorted { $0.date > $1.date }
+    func update(_ source: String = MailDroplet.mailApp, total: Int, found: [Message]) {
+        let hidden = source == Self.mailApp ? settings.hiddenAccounts : []
+        let visible = found.filter { !hidden.contains($0.account) }.sorted { $0.date > $1.date }
+        let isFirst = inboxes[source]?.known == nil
+        let known = inboxes.values.reduce(into: Set<String>()) { $0.formUnion($1.known ?? []) }
         // Mail counts all accounts together, so with a filter only the messages listed here count.
-        unread = settings.hiddenAccounts.isEmpty ? total : visible.count
-        messages = visible
-        let new = visible.filter { known?.contains($0.id) == false }
-        known = (known ?? []).union(found.map(\.id))
+        inboxes[source] = Inbox(
+            unread: hidden.isEmpty ? total : visible.count, messages: visible,
+            known: (inboxes[source]?.known ?? []).union(found.map(\.id)), checkedAt: .now)
+        let new = isFirst ? [] : visible.filter { !known.contains($0.id) }
         guard settings.showsNotices, let first = new.first else { return }
         let title = new.count > 1 ? "\(new.count) new messages" : first.name
         let detail = settings.showsSubjects && new.count == 1 ? first.subject : "New mail"
         present(
             IslandNotice(duration: .seconds(5), priority: .normal) {
-                AnyView(MailNotice(title: title, detail: detail, url: new.count == 1 ? first.url : nil))
+                AnyView(MailNotice(title: title, detail: detail, open: { self.open(new.count == 1 ? first.url : nil) }))
             })
+    }
+
+    /// Opens a message, or the inbox of what the card shows.
+    func open(_ url: URL? = nil) {
+        if let url {
+            NSWorkspace.shared.open(url)
+        } else if let account = settings.connected.first(where: { $0.id == source })
+            ?? (settings.usesMailApp ? nil : settings.connected.first)
+        {
+            NSWorkspace.shared.open(account.page)
+        } else {
+            Automation.launch(Self.bundleID)
+        }
     }
 
     private static func message(_ row: ScriptValue) -> Message? {
@@ -179,125 +341,4 @@ public final class MailDroplet: Droplet {
         end if
         return {unread count of inbox, name of every account, foundMessages}
         """
-}
-
-private struct MailNotice: View {
-    let title: String
-    let detail: String
-    let url: URL?
-
-    var body: some View {
-        HStack(spacing: Spacing.medium) {
-            Image(systemName: "envelope.fill").font(.title2).foregroundStyle(.tint).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Spacing.hair) {
-                Text(title).font(.headline).lineLimit(1)
-                Text(detail).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            Button("Open") {
-                if let url { NSWorkspace.shared.open(url) } else { Automation.launch(MailDroplet.bundleID) }
-            }
-            .quietButton()
-            .controlSize(.small)
-        }
-    }
-}
-
-private struct MailWidget: View {
-    let info: DropletInfo
-    let droplet: MailDroplet
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.snug) {
-            HStack(spacing: 0) {
-                WidgetHeader(info: info, open: ("Open Mail", { Automation.launch(MailDroplet.bundleID) }))
-                    .layoutPriority(1)
-                if droplet.access == .granted, droplet.unread > 0 {
-                    Text(droplet.unread, format: .number)
-                        .font(.caption2.weight(.bold))
-                        .monospacedDigit()
-                        .padding(.horizontal, Spacing.snug)
-                        .padding(.vertical, 1)
-                        .background(.tint, in: .capsule)
-                        .foregroundStyle(.white)
-                        .accessibilityLabel("\(droplet.unread) unread")
-                }
-            }
-            switch droplet.access {
-            case .granted:
-                if droplet.messages.isEmpty {
-                    Prompt(
-                        droplet.unread == 0 ? "No unread mail." : "Nothing new in the latest messages.",
-                        symbol: "checkmark.circle.fill")
-                }
-                if !droplet.messages.isEmpty {
-                    ViewThatFits(in: .vertical) {
-                        ForEach([5, 4, 3, 2, 1], id: \.self) { count in
-                            VStack(spacing: Spacing.small) { ForEach(droplet.messages.prefix(count)) { row($0) } }
-                        }
-                    }
-                }
-            case .undecided:
-                Prompt("See unread mail from the accounts in the Mail app.", symbol: "envelope.badge.fill") {
-                    Button("Connect") { Task { await droplet.connect() } }
-                }
-            case .denied:
-                Prompt("Mail access is off.", symbol: "lock.fill") {
-                    Button("Open Settings") { Automation.openPrivacySettings() }
-                }
-            case .notRunning, nil:
-                Prompt(
-                    MailDroplet.isAvailable ? "Mail is closed." : "Not available in this version.",
-                    symbol: "envelope.fill"
-                ) {
-                    if MailDroplet.isAvailable {
-                        Button("Open Mail") { Automation.launch(MailDroplet.bundleID) }
-                    }
-                }
-            }
-        }
-        .task {
-            // New messages would change the layout while the island opens.
-            try? await Task.sleep(for: .milliseconds(600))
-            while !Task.isCancelled {
-                await droplet.refresh()
-                try? await Task.sleep(for: .seconds(20))
-            }
-        }
-    }
-
-    private func row(_ message: MailDroplet.Message) -> some View {
-        Button {
-            if let url = message.url { NSWorkspace.shared.open(url) }
-        } label: {
-            HStack(spacing: Spacing.small) {
-                Text(message.name.prefix(1).uppercased())
-                    .font(.cardTitle)
-                    .foregroundStyle(.white)
-                    .frame(width: 28, height: 28)
-                    .background(Self.color(of: message.name).gradient, in: .circle)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: Spacing.snug) {
-                        Text(message.name).font(.cardTitle).lineLimit(1)
-                        Spacer(minLength: 0)
-                        Text(message.date, format: .relative(presentation: .numeric, unitsStyle: .narrow))
-                            .font(.detail).foregroundStyle(.tertiary).fixedSize()
-                    }
-                    if droplet.settings.showsSubjects {
-                        Text(message.subject).font(.detail).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                }
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens the message in Mail")
-    }
-
-    /// The same sender always has the same color.
-    private static func color(of name: String) -> Color {
-        let colors: [Color] = [.blue, .purple, .pink, .orange, .green, .teal, .indigo]
-        return colors[name.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % colors.count }]
-    }
 }

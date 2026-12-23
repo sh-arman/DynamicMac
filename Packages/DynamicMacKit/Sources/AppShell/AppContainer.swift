@@ -6,6 +6,7 @@ import CoreKit
 import DesignSystem
 import DropletKit
 import IslandKit
+import NotesKit
 import Observation
 import PersistenceKit
 import PlatformKit
@@ -49,6 +50,7 @@ public final class AppContainer {
     struct Storage {
         let clipboard: ClipboardService
         let tray: TrayService
+        let notes: NotesService
         let captureSettings: CaptureSettings
         let screenshots: ScreenshotFolder
         let recognition: RecognitionQueue
@@ -116,6 +118,9 @@ public final class AppContainer {
                 tray: TrayService(
                     store: try TrayStore(database: database), pasteboard: pasteboard,
                     settings: TraySettings(defaults: defaults)),
+                notes: NotesService(
+                    store: NoteStore(database: database), settings: NotesSettings(defaults: defaults),
+                    pasteboard: pasteboard),
                 captureSettings: captureSettings,
                 screenshots: ScreenshotFolder(clipboard: clipboard, settings: captureSettings),
                 recognition: RecognitionQueue(clipboard: clipboard, settings: captureSettings),
@@ -125,7 +130,8 @@ public final class AppContainer {
                 link.island?.close()
                 opened.history.show()
             }
-            droplets = [clipboardPage, TrayDroplet(service: opened.tray)] + droplets
+            droplets =
+                [clipboardPage, TrayDroplet(service: opened.tray), NotesDroplet(service: opened.notes)] + droplets
         } catch {
             Log.app.error("Storage unavailable: \(String(describing: error), privacy: .private)")
             problem = error as? any UserFacingError ?? StorageError.cannotOpen(reason: error.localizedDescription)
@@ -233,10 +239,11 @@ public final class AppContainer {
         tools.battery.settings.reset()
         tools.system.settings.reset()
         integrations.calendar.settings.reset()
-        integrations.mail.settings.reset()
+        integrations.mail.resetSettings()
         integrations.music.settings.reset()
         guard let storage else { return }
         storage.clipboard.settings.values = storage.clipboard.settings.values.restored
+        storage.notes.settings.reset()
         storage.captureSettings.recognizesText = true
         storage.captureSettings.language = nil
     }
@@ -270,6 +277,11 @@ public final class AppContainer {
         windows.show("Settings", size: CGSize(width: 880, height: 700)) {
             SettingsView(container: self).styled(by: appearance)
         }
+    }
+
+    func writeNote() {
+        storage?.notes.add()
+        island.open(page: "notes")
     }
 
     func openSystemMonitor() {

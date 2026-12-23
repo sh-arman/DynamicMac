@@ -44,6 +44,12 @@ final class LaunchTests: XCTestCase {
         app.buttons["Tray"].click()
         Thread.sleep(forTimeInterval: 1)
         capture("7 Island tray")
+        app.buttons["Notes"].click()
+        app.buttons["New Note"].firstMatch.click()
+        app.typeText("Buy milk and call Ada")
+        Thread.sleep(forTimeInterval: 1)
+        capture("7 Island notes")
+        XCTAssertEqual(app.textViews.firstMatch.value as? String, "Buy milk and call Ada")
         app.buttons["Edit Island"].click()
         Thread.sleep(forTimeInterval: 1)
         capture("7 Island editor")
@@ -72,7 +78,7 @@ final class LaunchTests: XCTestCase {
         let settings = app.windows["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         for page in [
-            "General", "Appearance", "Shortcuts", "Island", "Clipboard", "File Tray", "Screenshots",
+            "General", "Appearance", "Shortcuts", "Island", "Clipboard", "File Tray", "Notes", "Screenshots",
             "Timer and Battery", "System Monitor", "Calendar", "Mail",
             "Music", "YouTube", "Privacy",
             "Storage",

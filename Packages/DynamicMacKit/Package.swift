@@ -37,6 +37,11 @@ let package = Package(
             swiftSettings: mainActor
         ),
         .target(
+            name: "NotesKit",
+            dependencies: ["CoreKit", "DesignSystem", "DropletKit", "PersistenceKit"],
+            swiftSettings: mainActor
+        ),
+        .target(
             name: "CaptureKit",
             dependencies: ["ClipboardKit", "CoreKit", "PersistenceKit", "PlatformKit"],
             swiftSettings: mainActor
@@ -47,7 +52,7 @@ let package = Package(
             name: "AppShell",
             dependencies: [
                 "BuiltInDroplets", "CaptureKit", "ClipboardKit", "CoreKit", "DesignSystem", "DropletKit", "IslandKit",
-                "PersistenceKit", "PlatformKit", "TrayKit",
+                "NotesKit", "PersistenceKit", "PlatformKit", "TrayKit",
             ],
             resources: [.process("Resources")],
             swiftSettings: mainActor
@@ -62,6 +67,8 @@ let package = Package(
         .testTarget(name: "TrayKitTests",
             dependencies: ["TrayKit", "PersistenceKit", .product(name: "GRDB", package: "GRDB.swift")],
             swiftSettings: mainActor),
+        .testTarget(
+            name: "NotesKitTests", dependencies: ["CoreKit", "NotesKit", "PersistenceKit"], swiftSettings: mainActor),
         .testTarget(
             name: "AppShellTests",
             dependencies: ["AppShell", "BuiltInDroplets", "ClipboardKit", "DesignSystem", "DropletKit", "IslandKit"],

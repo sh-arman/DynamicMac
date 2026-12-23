@@ -170,7 +170,7 @@ private struct SourceSection: View {
         switch source {
         case .music: "Title, artist, cover, position and controls come from the Music app on this Mac."
         case .spotify:
-            "Covers are missing, because Spotify only offers them online and DynamicMac has no internet access."
+            "Covers are missing, because Spotify only offers them online and DynamicMac goes online for nothing but mail."
         case .safari:
             "The setting is in Settings > Advanced > Show features for web developers, then Developer. Safari does not say which windows are private, so YouTube in a private window can show up too."
         case .chrome:
@@ -207,42 +207,128 @@ public struct MailOptions: View {
 
     public var body: some View {
         @Bindable var settings = droplet.settings
+        if !MailProvider.available.isEmpty || !settings.connected.isEmpty {
+            Section {
+                ForEach(settings.connected) { MailAccountRow(droplet: droplet, account: $0) }
+                ForEach(MailProvider.available) { provider in
+                    LabeledContent {
+                        Button("Sign In…") { Task { await droplet.signIn(to: provider) } }
+                            .disabled(droplet.isSigningIn)
+                    } label: {
+                        Text(
+                            settings.connected.contains { $0.provider == provider }
+                                ? "Another \(provider.name) account" : provider.name)
+                        Text("Opens the \(provider == .gmail ? "Google" : "Microsoft") page to sign in.")
+                    }
+                }
+                if let problem = droplet.signInProblem { Text(problem).foregroundStyle(.orange) }
+            } header: {
+                Text("Gmail and Outlook")
+            } footer: {
+                Text(
+                    "DynamicMac asks Google and Microsoft only for the sender, subject and date of unread messages, straight from this Mac. It cannot read the text, and marks nothing as read. The key to each account is in your Keychain. DynamicMac never sees your password."
+                )
+            }
+        }
         if MailDroplet.isAvailable {
-            Section("Connection") {
-                ConnectionStatus(
-                    name: "Mail", access: droplet.access, checkedAt: droplet.checkedAt,
-                    problem: droplet.didFail ? "Mail did not answer. DynamicMac tries again at the next check." : nil,
-                    connect: { await droplet.connect() }, allow: Automation.openPrivacySettings,
-                    open: { Automation.launch(MailDroplet.bundleID) }, check: { await droplet.refresh() })
+            Section {
+                Toggle("Use the Mail app", isOn: $settings.usesMailApp)
+                if settings.usesMailApp {
+                    ConnectionStatus(
+                        name: "Mail", access: droplet.access,
+                        checkedAt: droplet.inboxes[MailDroplet.mailApp]?.checkedAt,
+                        problem: droplet.didFail
+                            ? "Mail did not answer. DynamicMac tries again at the next check." : nil,
+                        connect: { await droplet.connect() }, allow: Automation.openPrivacySettings,
+                        open: { Automation.launch(MailDroplet.bundleID) }, check: { await droplet.refresh() })
+                    ForEach(droplet.accounts, id: \.self) { account in
+                        Toggle(account, isOn: Set.isMissing(account, from: $settings.hiddenAccounts))
+                    }
+                    AccountsButton()
+                }
+            } header: {
+                Text("Apple Mail")
+            } footer: {
+                Text(
+                    "Reads the sender, subject and date of the newest messages in the Mail app, never their text. The new Outlook app does not let other apps read its mail."
+                )
+            }
+            .task { await droplet.refresh(olderThan: 60) }
+            .onChange(of: [settings.usesMailApp.description] + settings.hiddenAccounts.sorted()) {
+                Task { await droplet.refresh() }
+            }
+        }
+        if droplet.sources.isEmpty {
+            Section { Footnote("Turn on at least one source to see mail in the island.") }
+        } else {
+            Section {
+                if droplet.sources.count > 1 {
+                    Picker("Default", selection: $settings.source) {
+                        Text("All together").tag(MailDroplet.everything)
+                        ForEach(droplet.sources, id: \.id) { Text($0.name).tag($0.id) }
+                    }
+                }
                 Picker("Check every", selection: $settings.minutes) {
                     Text("Minute").tag(1)
                     Text("2 minutes").tag(2)
                     Text("5 minutes").tag(5)
                     Text("15 minutes").tag(15)
                 }
-                AccountsButton()
-            }
-            .task { await droplet.refresh() }
-            if !droplet.accounts.isEmpty {
-                Section("Accounts") {
-                    ForEach(droplet.accounts, id: \.self) { account in
-                        Toggle(account, isOn: Set.isMissing(account, from: $settings.hiddenAccounts))
-                    }
-                }
-                .onChange(of: settings.hiddenAccounts) { Task { await droplet.refresh() } }
-            }
-            Section("Show") {
                 Toggle("A notice for new mail", isOn: $settings.showsNotices)
                 Toggle("Subjects", isOn: $settings.showsSubjects)
                 Toggle("The unread count beside the notch", isOn: $settings.showsBesideNotch)
+            } header: {
+                Text("Show")
+            } footer: {
+                if droplet.sources.count > 1 {
+                    Text(
+                        "The default is what the card shows and what its arrow opens. An account that is also in the Mail app is counted twice under All, so hide it in one of them."
+                    )
+                }
             }
-            Section {
-                Footnote(
-                    "DynamicMac reads the sender, subject and date of the newest messages in the Mail app, never their text, and saves none of it. The new Outlook app does not let other apps read its mail, so add the Outlook account to Mail instead."
+        }
+    }
+}
+
+private struct MailAccountRow: View {
+    let droplet: MailDroplet
+    let account: MailAccount
+    @State private var isConfirming = false
+
+    var body: some View {
+        let inbox = droplet.inboxes[account.id]
+        LabeledContent {
+            if inbox?.problem == .signedOut {
+                Button("Sign In…") { Task { await droplet.signIn(to: account.provider) } }
+                    .disabled(droplet.isSigningIn)
+            }
+            Button("Sign Out…") { isConfirming = true }
+        } label: {
+            Label {
+                Text(account.address)
+            } icon: {
+                let isFine = inbox?.checkedAt != nil && inbox?.problem == nil
+                Image(systemName: isFine ? "checkmark.circle.fill" : "circle.dashed")
+                    .foregroundStyle(isFine ? .green : .secondary)
+            }
+            if let problem = inbox?.problem {
+                Text(problem.text(account.provider.name))
+            } else if let checkedAt = inbox?.checkedAt {
+                Text(
+                    "\(account.provider.name), last checked at \(checkedAt, format: .dateTime.hour().minute().second())"
                 )
+            } else {
+                Text(account.provider.name)
             }
-        } else {
-            Section { Footnote("This version cannot read other apps.") }
+        }
+        .confirmationDialog("Sign out of \(account.address)?", isPresented: $isConfirming) {
+            Button("Sign Out", role: .destructive) { Task { await droplet.signOut(of: account) } }
+        } message: {
+            Text(
+                account.provider == .gmail
+                    ? "This deletes the key from your Keychain and cancels it at Google."
+                    : "This deletes the key from your Keychain. To cancel it at Microsoft too, remove DynamicMac on your Microsoft account page, under Privacy."
+            )
         }
     }
 }
@@ -284,11 +370,10 @@ public struct CalendarOptions: View {
             }
         }
         Section("Show") {
-            Picker("Events from", selection: $settings.days) {
-                Text("Today").tag(1)
-                Text("Today and tomorrow").tag(2)
-                Text("The next 7 days").tag(7)
+            Picker("The card shows a", selection: $settings.span) {
+                ForEach(CalendarSpan.allCases) { Text($0.rawValue).tag($0) }
             }
+            .pickerStyle(.segmented)
             Toggle("All-day events", isOn: $settings.showsAllDay)
             Toggle("Only events with a meeting link", isOn: $settings.showsOnlyMeetings)
             Toggle("A countdown beside the notch from 10 minutes before", isOn: $settings.showsCountdown)

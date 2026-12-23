@@ -25,7 +25,7 @@ Change them in Settings. If you hide the menu bar icon, open DynamicMac again fr
 
 ## Privacy
 
-- The app has no network access. macOS enforces this through the App Sandbox.
+- The app goes online for one thing: Gmail and Outlook mail, after you sign in to them. `MailClient` holds every request and refuses any other server.
 - Nothing is saved until you agree on the first screen.
 - Copies that an app marks as private are never read. Text that looks like a key or a card number is skipped.
 - An ordinary password copied as plain text looks like any other text and can be saved. Pause the history when you need to, or add the app to the ignored list.

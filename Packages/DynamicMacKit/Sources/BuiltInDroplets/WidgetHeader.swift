@@ -3,15 +3,26 @@ import DropletKit
 import SwiftUI
 
 /// The title of a card. With an action, an arrow at the right leads to the app behind the card.
-struct WidgetHeader: View {
-    let info: DropletInfo
-    var open: (title: String, run: () -> Void)?
+struct WidgetHeader<Accessory: View>: View {
+    private let info: DropletInfo
+    private let open: (title: String, run: () -> Void)?
+    private let accessory: Accessory
+
+    init(
+        info: DropletInfo, open: (title: String, run: () -> Void)? = nil,
+        @ViewBuilder accessory: () -> Accessory = { EmptyView() }
+    ) {
+        self.info = info
+        self.open = open
+        self.accessory = accessory()
+    }
 
     var body: some View {
         HStack(spacing: Spacing.snug) {
             Image(systemName: info.symbol).font(.badge).foregroundStyle(.secondary).accessibilityHidden(true)
             Text(info.name).font(.cardTitle).lineLimit(1)
             Spacer(minLength: 0)
+            accessory
             if let open {
                 Button(action: open.run) {
                     Image(systemName: "chevron.right").font(.badge).foregroundStyle(.secondary)

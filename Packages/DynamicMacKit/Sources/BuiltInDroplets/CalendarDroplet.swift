@@ -8,9 +8,18 @@ import SwiftUI
 
 public typealias CalendarSettings = PreferenceStore<CalendarPreferences>
 
+/// How much of the calendar the card shows.
+public nonisolated enum CalendarSpan: String, Codable, CaseIterable, Identifiable, Sendable {
+    case day = "Day"
+    case week = "Week"
+    case month = "Month"
+
+    public var id: Self { self }
+}
+
 public nonisolated struct CalendarPreferences: Preferences {
     var hiddenCalendars: Set<String> = []
-    var days = 2
+    var span = CalendarSpan.day
     var showsAllDay = false
     var showsOnlyMeetings = false
     /// 0 is no reminder.
@@ -22,7 +31,7 @@ public nonisolated struct CalendarPreferences: Preferences {
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case hiddenCalendars = "calendarHidden"
-        case days = "calendarDays"
+        case span = "calendarSpan"
         case showsAllDay = "calendarAllDay"
         case showsOnlyMeetings = "calendarOnlyMeetings"
         case reminderMinutes = "calendarReminder"
@@ -33,9 +42,13 @@ public nonisolated struct CalendarPreferences: Preferences {
 
 @Observable
 public final class CalendarDroplet: Droplet {
-    public let info = DropletInfo(
-        id: "calendar", name: "Calendar", symbol: "calendar", summary: "Your next events and meetings, ready to join.",
-        placement: .widget)
+    /// A month needs a taller card.
+    public var info: DropletInfo {
+        DropletInfo(
+            id: "calendar", name: "Calendar", symbol: "calendar",
+            summary: "Your day, week or month, and meetings ready to join.", placement: .widget,
+            units: settings.span == .month ? 4 : 2, wideUnits: settings.span == .month ? 3 : 2)
+    }
 
     struct Event: Identifiable, Equatable {
         let id: String
@@ -55,7 +68,12 @@ public final class CalendarDroplet: Droplet {
 
     public let settings: CalendarSettings
     private(set) var access = Automation.Access.undecided
+    /// What comes next, for the day view, the countdown and the reminders.
     private(set) var events: [Event] = []
+    /// Everything in the week or month on the card.
+    private(set) var shown: [Event] = []
+    /// The day picked on the card. Without one it is today.
+    private(set) var pickedDay: Date?
     private(set) var now = Date.now
     @ObservationIgnored private var store: EKEventStore?
     @ObservationIgnored private var observer: (any NSObjectProtocol)?
@@ -110,10 +128,10 @@ public final class CalendarDroplet: Droplet {
         task?.cancel()
         (observer, task, store) = (nil, nil, nil)
         loadedAt = .distantPast
-        events = []
+        (events, shown, pickedDay) = ([], [], nil)
     }
 
-    public func makeView() -> AnyView { AnyView(CalendarWidget(info: info, droplet: self)) }
+    public func makeView() -> AnyView { AnyView(CalendarWidget(droplet: self)) }
 
     func requestAccess() async {
         _ = try? await EKEventStore().requestFullAccessToEvents()
@@ -146,38 +164,88 @@ public final class CalendarDroplet: Droplet {
         }
     }
 
+    var day: Date { pickedDay ?? now }
+
+    func pick(_ day: Date?) {
+        guard day != pickedDay else { return }
+        pickedDay = day
+        loadShown()
+    }
+
+    /// Goes to the next or the last week or month.
+    func turn(by count: Int) {
+        pick(Calendar.current.date(byAdding: settings.span == .month ? .month : .weekOfYear, value: count, to: day))
+    }
+
+    func show(_ span: CalendarSpan) {
+        settings.span = span
+        pickedDay = nil
+        loadShown()
+    }
+
+    func events(on day: Date) -> [Event] { Self.events(shown, on: day) }
+
+    static func events(_ events: [Event], on day: Date, calendar: Calendar = .current) -> [Event] {
+        guard let range = calendar.dateInterval(of: .day, for: day) else { return [] }
+        // An event that ends at midnight is not part of the next day.
+        return events.filter { $0.start < range.end && ($0.end > range.start || $0.start >= range.start) }
+    }
+
+    /// The days on the card, always in whole weeks.
+    static func days(of span: CalendarSpan, around day: Date, calendar: Calendar = .current) -> [Date] {
+        guard span != .day, let part = calendar.dateInterval(of: span == .month ? .month : .weekOfYear, for: day),
+            let first = calendar.dateInterval(of: .weekOfYear, for: part.start)?.start
+        else { return [calendar.startOfDay(for: day)] }
+        var days: [Date] = []
+        while let next = calendar.date(byAdding: .day, value: days.count, to: first),
+            next < part.end || !days.count.isMultiple(of: 7)
+        {
+            days.append(next)
+        }
+        return days
+    }
+
     func load() {
         now = .now
         loadedAt = now
-        guard let store,
-            let end = Calendar.current.date(
-                byAdding: .day, value: settings.days, to: Calendar.current.startOfDay(for: now))
+        guard let end = Calendar.current.date(byAdding: .day, value: 7, to: Calendar.current.startOfDay(for: now))
         else { return }
+        let next = Array(find(from: now, to: end).prefix(20))
+        if events != next { events = next }
+        loadShown()
+        remind()
+    }
+
+    private func loadShown() {
+        let days = Self.days(of: settings.span, around: day)
+        guard settings.span != .day, let first = days.first, let last = days.last,
+            let end = Calendar.current.date(byAdding: .day, value: 1, to: last)
+        else {
+            shown = []
+            return
+        }
+        let found = find(from: first, to: end)
+        if shown != found { shown = found }
+    }
+
+    private func find(from start: Date, to end: Date) -> [Event] {
+        guard let store else { return [] }
         let calendars = store.calendars(for: .event).filter {
             !settings.hiddenCalendars.contains($0.calendarIdentifier)
         }
         // An empty list would mean every calendar.
-        guard !calendars.isEmpty else {
-            events = []
-            return
-        }
-        let found = store.events(matching: store.predicateForEvents(withStart: now, end: end, calendars: calendars))
-        let next =
-            found.filter { $0.status != .canceled && (settings.showsAllDay || !$0.isAllDay) }
+        guard !calendars.isEmpty else { return [] }
+        return store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: calendars))
+            .filter { $0.status != .canceled && (settings.showsAllDay || !$0.isAllDay) }
             .sorted { $0.startDate < $1.startDate }
-            .prefix(60)
             .map { event in
                 Event(
                     id: "\(event.eventIdentifier ?? "")\(event.startDate.timeIntervalSince1970)",
                     title: event.title ?? "Untitled", start: event.startDate, end: event.endDate,
-                    isAllDay: event.isAllDay,
-                    color: Color(cgColor: event.calendar.cgColor),
+                    isAllDay: event.isAllDay, color: Color(cgColor: event.calendar.cgColor),
                     meeting: MeetingLink.find(in: event.url, event.location, event.notes))
             }
             .filter { !settings.showsOnlyMeetings || $0.meeting != nil }
-            .prefix(20)
-        if events != Array(next) { events = Array(next) }
-        remind()
     }
 
     private func remind() {
@@ -204,146 +272,5 @@ public final class CalendarDroplet: Droplet {
             case .notDetermined: .undecided
             default: .denied
             }
-    }
-}
-
-private struct JoinButton: View {
-    let meeting: URL
-
-    var body: some View {
-        Button {
-            NSWorkspace.shared.open(meeting)
-        } label: {
-            Label("Join", systemImage: "video.fill")
-        }
-        .prominentButton()
-        .controlSize(.small)
-        .help(MeetingLink.service(of: meeting).map { "Join with \($0)" } ?? "Join")
-    }
-}
-
-private struct EventNotice: View {
-    let event: CalendarDroplet.Event
-
-    var body: some View {
-        HStack(spacing: Spacing.medium) {
-            Capsule().fill(event.color).frame(width: 4, height: 38)
-            VStack(alignment: .leading, spacing: Spacing.hair) {
-                Text(event.title).font(.headline).lineLimit(1)
-                Text("Starts \(event.start, format: .relative(presentation: .numeric))")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-            if let meeting = event.meeting { JoinButton(meeting: meeting) }
-        }
-    }
-}
-
-private struct CalendarWidget: View {
-    let info: DropletInfo
-    let droplet: CalendarDroplet
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.snug) {
-            WidgetHeader(info: info, open: ("Open Calendar", { Automation.launch("com.apple.iCal") }))
-            switch droplet.access {
-            case .undecided, .notRunning:
-                today("Your next events and meetings") {
-                    Button("Connect") { Task { await droplet.requestAccess() } }
-                }
-            case .denied:
-                today("Calendar access is off") {
-                    Button("Open Settings") { CalendarDroplet.openPrivacySettings() }
-                }
-            case .granted:
-                let events = droplet.events.filter { $0.end > droplet.now }
-                if events.isEmpty {
-                    today("Nothing coming up") {}
-                } else {
-                    ViewThatFits(in: .vertical) {
-                        list(events.prefix(4))
-                        list(events.prefix(3))
-                        list(events.prefix(2))
-                        list(events.prefix(1))
-                    }
-                }
-            }
-        }
-    }
-
-    private func list(_ events: ArraySlice<CalendarDroplet.Event>) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.snug) {
-            ForEach(events) { EventRow(event: $0, now: droplet.now) }
-        }
-    }
-
-    /// The date is worth showing even without a single event.
-    private func today(_ text: String, @ViewBuilder action: () -> some View) -> some View {
-        HStack(spacing: Spacing.medium) {
-            VStack(spacing: -2) {
-                Text(droplet.now, format: .dateTime.weekday(.abbreviated)).font(.badge).foregroundStyle(.red)
-                Text(droplet.now, format: .dateTime.day()).font(.display)
-            }
-            .accessibilityElement(children: .combine)
-            VStack(alignment: .leading, spacing: Spacing.snug) {
-                Text(text).font(.callout).foregroundStyle(.secondary).lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                action().quietButton()
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(maxHeight: .infinity)
-    }
-}
-
-private struct EventRow: View {
-    let event: CalendarDroplet.Event
-    let now: Date
-
-    private var isNow: Bool { !event.isAllDay && event.start <= now }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.tiny) {
-            HStack(spacing: Spacing.snug) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(event.title).font(.cardTitle).lineLimit(1)
-                    Text(time).font(.detail).monospacedDigit()
-                        .foregroundStyle(isNow ? .green : .pink).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                if let meeting = event.meeting {
-                    Button {
-                        NSWorkspace.shared.open(meeting)
-                    } label: {
-                        Label("Join", systemImage: "video.fill")
-                            .font(.badge)
-                            .padding(.horizontal, 9)
-                            .frame(height: 22)
-                            .foregroundStyle(.black)
-                            .background(.green, in: .capsule)
-                            .contentShape(.capsule)
-                    }
-                    .buttonStyle(.plain)
-                    .fixedSize()
-                    .accessibilityLabel("Join \(event.title)")
-                }
-            }
-            if isNow {
-                Meter(
-                    now.timeIntervalSince(event.start) / max(event.end.timeIntervalSince(event.start), 1), color: .green
-                )
-            }
-        }
-    }
-
-    private var time: String {
-        let isToday = Calendar.current.isDateInToday(event.start)
-        if event.isAllDay { return isToday ? "Today" : event.start.formatted(.dateTime.weekday(.wide)) }
-        if isNow {
-            let left = Duration.seconds(event.end.timeIntervalSince(now).rounded(.up))
-            return "\(left.formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))) left"
-        }
-        return event.start.formatted(isToday ? .dateTime.hour().minute() : .dateTime.weekday().hour().minute())
     }
 }

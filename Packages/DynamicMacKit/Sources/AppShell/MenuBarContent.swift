@@ -24,6 +24,7 @@ public struct MenuBarScene: Scene {
             }
             CommandGroup(replacing: .newItem) {
                 if container.storage != nil { Button("Clipboard History") { container.run(.history) } }
+                if container.storage != nil { Button("New Note") { container.writeNote() } }
                 Button("Open Island") { container.run(.island) }
                 Button("System Monitor") { container.openSystemMonitor() }
                 Button("Copy Text from Screen") { container.run(.screenText) }
@@ -42,6 +43,7 @@ private struct MenuBarContent: View {
             Divider()
         }
         if let storage = container.storage {
+            Button("New Note") { container.writeNote() }
             Button("Clipboard History") { container.run(.history) }
             ClipboardMenu(clipboard: storage.clipboard)
             Divider()
