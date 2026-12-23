@@ -80,3 +80,23 @@ I ask before each one.
 2. **Before milestone 5:** the paid Apple account.
 3. **Before milestone 7:** how cleaning should work. I recommend keeping the sandbox, see `V03_ARCHITECTURE.md`. Milestones 1 to 6 do not depend on it.
 4. **Before milestone 9:** network access, Google and Microsoft registrations.
+
+## Milestone 1: result
+
+Built on 23 December 2026, version 0.3.0 (3).
+
+**Run:** 102 package tests on the MacBook Pro (macOS 27.3). The UI walk on a cloud Mac at `76feafd`, before the last small fixes. Release build with the same permissions as before.
+
+**Closed in code and tests:** N1, N2, S1, S3, W4 to W9, P1, P2, U1, U2. P6 fell from 8 warnings to 0 in one launch. P7 did not appear in that launch, which proves little. S4 has its pin button, the rest follows in milestones 2 and 3. W1's cause is gone, because the window keeps its size.
+
+**Measured on the MacBook Pro**
+
+| | 0.3.0 | 0.2.0 |
+| --- | --- | --- |
+| Processor at rest | 0.0 to 0.4% | about 0.3% |
+| Memory | 38 MB after 5 minutes, most likely unopened | 135 MB after 28 minutes of use |
+| Memory after 60 openings, test build | 22 MB, the same as after 10 | not measured |
+
+An idle open island draws nothing. The processor time of the opening animation on a real display is still unknown: the test window is outside every display and draws without a limit, so its numbers say nothing about real use.
+
+**Seen by a person:** nothing yet. **Untested:** smoothness on the notch, real file drags, a real display change, sleep and wake, scripts to real players and Mail from the new queue, reopening the app with a hidden menu bar icon.
