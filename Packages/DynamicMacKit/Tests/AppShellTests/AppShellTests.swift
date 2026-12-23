@@ -4,6 +4,7 @@ import ClipboardKit
 import DesignSystem
 import DropletKit
 import IslandKit
+import Observation
 import PersistenceKit
 import PlatformKit
 import SwiftUI
@@ -310,6 +311,20 @@ struct AppShellTests {
             #expect(container.storage?.captureSettings.language == nil)
             #expect(container.storage?.captureSettings.screenshotFolder == Data([1]))
         }
+    }
+
+    @Test func writingTheSameValueIsNoChange() {
+        let settings = GeneralSettings(defaults: defaults)
+        var changes = 0
+        withObservationTracking {
+            _ = settings.showsMenuBarIcon
+        } onChange: {
+            MainActor.assumeIsolated { changes += 1 }
+        }
+        settings.showsMenuBarIcon = true
+        #expect(changes == 0)
+        settings.showsMenuBarIcon = false
+        #expect(changes == 1)
     }
 
     @Test func everySettingsPageHasOnePlace() {

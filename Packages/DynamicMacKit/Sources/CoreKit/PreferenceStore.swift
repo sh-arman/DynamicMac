@@ -23,7 +23,12 @@ public final class PreferenceStore<Values: Preferences> {
 
     public subscript<Value>(dynamicMember path: WritableKeyPath<Values, Value>) -> Value {
         get { values[keyPath: path] }
-        set { values[keyPath: path] = newValue }
+        set {
+            // SwiftUI can write back the value it just read, which would redraw forever.
+            var changed = values
+            changed[keyPath: path] = newValue
+            if changed != values { values = changed }
+        }
     }
 
     public func reset() { values = Values() }
