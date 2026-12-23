@@ -14,9 +14,26 @@ struct DynamicMacApp: App {
 }
 
 private final class AppDelegate: NSObject, NSApplicationDelegate {
-    let container = AppContainer.live()
+    let container: AppContainer = {
+        quitIfAlreadyRunning()
+        return .live()
+    }()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         container.start()
+    }
+
+    /// Two copies would write to the same history. The sandbox does not let this one close the other.
+    private static func quitIfAlreadyRunning() {
+        guard !ProcessInfo.processInfo.arguments.contains(AppContainer.temporaryDataArgument),
+            let id = Bundle.main.bundleIdentifier,
+            NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: { $0 != .current })
+        else { return }
+        let alert = NSAlert()
+        alert.messageText = "DynamicMac is already running"
+        alert.informativeText = "To use this copy, first quit the other one from its icon in the menu bar."
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        alert.runModal()
+        exit(0)
     }
 }

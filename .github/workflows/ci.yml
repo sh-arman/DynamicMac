@@ -37,33 +37,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
-      - name: Temporary desktop for the screenshots
-        run: |
-          defaults read com.apple.universalaccess reduceTransparency || true
-          defaults write com.apple.universalaccess reduceTransparency -bool false || true
-          swift - <<'EOF'
-          import AppKit
-          let image = NSImage(size: NSSize(width: 1024, height: 768), flipped: false) { rect in
-              NSGradient(colors: [.systemOrange, .systemPink, .systemBlue, .systemGreen])?.draw(in: rect, angle: 60)
-              NSColor.white.setFill()
-              for x in stride(from: 40.0, to: 1024, by: 120) { NSBezierPath(ovalIn: NSRect(x: x, y: x / 2 + 200, width: 60, height: 60)).fill() }
-              return true
-          }
-          let url = URL(filePath: "/tmp/desktop.tiff")
-          try image.tiffRepresentation?.write(to: url)
-          for screen in NSScreen.screens { try NSWorkspace.shared.setDesktopImageURL(url, for: screen) }
-          print("transparency reduced:", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
-          EOF
-          sleep 2
       - name: UI walk-through
         run: |
           xcodebuild test -project DynamicMac.xcodeproj -scheme DynamicMac -destination platform=macOS -resultBundlePath Launch.xcresult
-      - name: Temporary screenshots
-        if: ${{ !cancelled() }}
-        run: |
-          xcrun xcresulttool export attachments --path Launch.xcresult --output-path shots
-          python3 -c "import json;[print(a[\"exportedFileName\"],a[\"suggestedHumanReadableName\"]) for t in json.load(open(\"shots/manifest.json\")) for a in t[\"attachments\"]]"
-          for f in shots/*.png; do sips -s format jpeg -s formatOptions 70 "$f" --out /tmp/s.jpg >/dev/null; echo "SHOT $(base64 -i /tmp/s.jpg | tr -d '\n')"; done
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:
