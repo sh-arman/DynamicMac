@@ -46,7 +46,8 @@ public final class ClipboardService {
         self.settings = settings
         self.pasteboard = pasteboard
         self.keyPoster = keyPoster
-        thumbnails.countLimit = 200
+        // One drawn picture takes up to 1.6 MB, however small its file is.
+        thumbnails.totalCostLimit = 24 << 20
     }
 
     // MARK: Watching
@@ -201,7 +202,8 @@ public final class ClipboardService {
         guard let hash = clip.thumbnailHash else { return nil }
         if let image = thumbnails.object(forKey: hash as NSString) { return image }
         guard let data = try? await store.data(for: hash), let image = NSImage(data: data) else { return nil }
-        thumbnails.setObject(image, forKey: hash as NSString)
+        let pixels = image.representations.map { $0.pixelsWide * $0.pixelsHigh }.max() ?? 0
+        thumbnails.setObject(image, forKey: hash as NSString, cost: pixels * 4)
         return image
     }
 

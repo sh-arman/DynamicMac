@@ -88,9 +88,12 @@ actor ScriptRunner {
         let script =
             compiled[source] ?? OSAScript(source: source, from: nil, languageInstance: language, using: [])
         compiled[source] = script
-        var error: NSDictionary?
-        let result = script.executeAndReturnError(&error)
-        return error == nil ? result.map(ScriptValue.init) : nil
+        // This runs every few seconds, and the queue decides by itself when to free what a script leaves behind.
+        return autoreleasepool {
+            var error: NSDictionary?
+            let result = script.executeAndReturnError(&error)
+            return error == nil ? result.map(ScriptValue.init) : nil
+        }
     }
 
     private func makeLanguage() -> OSALanguageInstance? {
