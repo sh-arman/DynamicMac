@@ -62,6 +62,8 @@ public final class MusicDroplet: Droplet {
     private(set) var access: [MediaSource: Automation.Access] = [:]
     /// The user looks at the tab that plays, so a button that shows it would do nothing.
     private(set) var isInView = false
+    /// The page for music shows the steps for Chrome, because the user asked for the controls.
+    var asksForSetup = false
     /// The browser whose setting for the controls the user is looking for.
     private(set) var guide: Guide?
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -74,6 +76,9 @@ public final class MusicDroplet: Droplet {
     /// How many open widgets and pages refresh this themselves, and how many of them also show what is paused.
     @ObservationIgnored private var watchers = 0
     @ObservationIgnored private var closeWatchers = 0
+    @ObservationIgnored private var isSaving = false
+    /// A video has no picture until its first frame is there, so an empty answer is asked for again.
+    @ObservationIgnored private var artworkTries = 0
 
     /// The sources this build may control.
     static let available = MediaSource.allCases.filter { Automation.permittedApps.contains($0.bundleID) }
@@ -115,7 +120,7 @@ public final class MusicDroplet: Droplet {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 if let self, watchers == 0 { await refresh() }
-                try? await Task.sleep(for: .seconds(4))
+                try? await Task.sleep(for: .seconds(self?.isSaving == true ? 10 : 4), tolerance: .seconds(1))
             }
         }
         videoTask = Task { [weak self] in await self?.watchVideo() }
@@ -192,6 +197,8 @@ public final class MusicDroplet: Droplet {
         }
     }
 
+    public func setSaving(_ isSaving: Bool) { self.isSaving = isSaving }
+
     public func makeView() -> AnyView { AnyView(MusicWidget(info: info, droplet: self)) }
 
     /// Running apps the user has not decided about yet.
@@ -256,10 +263,10 @@ public final class MusicDroplet: Droplet {
         let isInView = current.map { $0.source.isInView($0.track) } ?? false
         if self.isInView != isInView { self.isInView = isInView }
         if let browser = guide?.browser, tracks[browser]?.contains(where: \.isControllable) == true { finishGuide() }
-        guard isNew else { return }
-        artwork = nil
-        guard let current else { return }
+        if isNew { (artwork, artworkTries) = (nil, 0) }
+        guard let current, isNew || artwork == nil && current.track.isControllable && artworkTries < 4 else { return }
         if settings.showsArtwork {
+            artworkTries += 1
             let image =
                 if let page = current.track.page { await chrome.artwork(of: page) } else {
                     await current.source.artwork(of: current.track)
@@ -267,7 +274,7 @@ public final class MusicDroplet: Droplet {
             guard task != nil else { return }
             artwork = image
         }
-        guard !isFirstLook, current.track.isPlaying else { return }
+        guard isNew, !isFirstLook, current.track.isPlaying else { return }
         let (source, track, artwork) = (current.source, current.track, artwork)
         present(
             IslandNotice(kind: .song, duration: .milliseconds(2500)) {
@@ -287,7 +294,7 @@ public final class MusicDroplet: Droplet {
         try? await Task.sleep(for: .milliseconds(600))
         if isWatched, !Task.isCancelled { await refresh(isWatched: true) }
         while !Task.isCancelled {
-            let pause = track?.isPlaying == true ? 2.0 : 5
+            let pause = (track?.isPlaying == true ? 2.0 : 5) * (isSaving ? 2 : 1)
             if Self.isDue(checkedAt, after: pause) { await refresh(isWatched: closeWatchers > 0) }
             try? await Task.sleep(for: .seconds(pause), tolerance: .seconds(pause / 10))
         }
@@ -303,6 +310,8 @@ public final class MusicDroplet: Droplet {
         // The next song may take a moment to start.
         if case .playPause = command, track.isPlaying {
             keepsPausedUntil = .now.addingTimeInterval(120)
+        } else if case .volume = command {
+            // Says nothing about what plays.
         } else {
             keepsPausedUntil = max(keepsPausedUntil, .now.addingTimeInterval(10))
         }
@@ -329,6 +338,7 @@ public final class MusicDroplet: Droplet {
     func allowControls(in browser: MediaSource) {
         guard browser == .chrome else { return showSetting(of: browser) }
         closeIsland()
+        asksForSetup = true
         openSettings()
     }
 
@@ -476,8 +486,23 @@ private struct MusicWidget: View {
                     title(track, source)
                 }
             }
-            if track.isControllable { controls(track) } else { hint(source) }
+            if track.isControllable {
+                controls(track)
+                if let volume = track.volume { volumeBar(volume) }
+            } else {
+                hint(source)
+            }
         }
+    }
+
+    private func volumeBar(_ volume: Double) -> some View {
+        HStack(spacing: Spacing.small) {
+            Image(systemName: "speaker.fill").accessibilityHidden(true)
+            SeekBar(position: volume, duration: 1, isVolume: true) { droplet.send(.volume($0)) }
+            Image(systemName: "speaker.wave.3.fill").accessibilityHidden(true)
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
     }
 
     private func wide(_ track: MediaSource.Track, _ source: MediaSource, cover: CGFloat) -> some View {
@@ -637,10 +662,11 @@ private struct PlayerButton: View {
     }
 }
 
-/// Shows the position, and jumps where the user clicks or drags.
+/// Shows the position, or the volume from 0 to 1, and jumps where the user clicks or drags.
 private struct SeekBar: View {
     let position: Double
     let duration: Double
+    var isVolume = false
     let seek: (Double) -> Void
     @State private var dragged: Double?
 
@@ -665,10 +691,11 @@ private struct SeekBar: View {
         .frame(height: 12)
         .disabled(duration <= 0)
         .accessibilityElement()
-        .accessibilityLabel("Position")
-        .accessibilityValue(TimerDroplet.format(position))
+        .accessibilityLabel(isVolume ? "Volume" : "Position")
+        .accessibilityValue(isVolume ? SystemDroplet.percent(position) : TimerDroplet.format(position))
         .accessibilityAdjustableAction { direction in
-            seek(min(max(position + (direction == .increment ? 10 : -10), 0), duration))
+            let step = isVolume ? 0.1 : 10
+            seek(min(max(position + (direction == .increment ? step : -step), 0), duration))
         }
     }
 }

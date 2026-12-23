@@ -92,6 +92,8 @@ public nonisolated struct AppearancePreferences: Preferences {
     public var shadow = 1.0
     public var corners = 1.0
     public var motion = MotionLevel.full
+    /// Whether low-power mode is on now. Has no key, because it is saved elsewhere.
+    public var savesPower = false
 
     public static let accents: [(name: String, hex: String)] = [
         ("Blue", "3B82F6"), ("Violet", "7C5CFF"), ("Pink", "F0529C"), ("Orange", "FF8A3D"), ("Green", "2FBF71"),
@@ -124,6 +126,15 @@ public nonisolated struct AppearancePreferences: Preferences {
     public var base: Theme { theme == .custom ? customBase : theme }
 
     public var look: Look {
+        var look = chosenLook
+        guard savesPower else { return look }
+        // Glass is worked out again whenever something moves behind it.
+        (look.window.backdrop, look.island.backdrop) = (.solid, .solid)
+        look.motion = look.motion.reduced(true)
+        return look
+    }
+
+    private var chosenLook: Look {
         var look = Look()
         look.accent = accent
         look.window = Look.Fill(backdrop: backdrop, density: density)

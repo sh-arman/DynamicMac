@@ -124,14 +124,12 @@ final class LaunchTests: XCTestCase {
             "General", "Appearance", "Shortcuts", "Notifications", "Island", "Clipboard", "File Tray", "Notes",
             "Calculator",
             "Screenshots", "Downloads",
-            "Timer and Battery", "System Monitor", "Cleaner", "Calendar", "Mail",
+            "Timer and Battery", "System Monitor", "Cleaner", "Calendar", "Mail", "Performance",
             "Music", "YouTube", "Privacy",
             "Storage",
             "About", "Layout",
         ] {
-            let row = settings.buttons["settings.\(page)"]
-            XCTAssertTrue(row.waitForExistence(timeout: 5), page)
-            row.click()
+            openPage(page, in: settings)
             Thread.sleep(forTimeInterval: 0.5)
             expectOneWindow(app)
             capture("8 Settings \(page)")
@@ -159,7 +157,7 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(settings.buttons["Remove Battery"].waitForExistence(timeout: 3))
         Thread.sleep(forTimeInterval: 3)
 
-        settings.buttons["settings.About"].click()
+        openPage("About", in: settings)
         settings.buttons["Privacy Policy…"].click()
         let done = settings.sheets.buttons["Done"]
         XCTAssertTrue(done.waitForExistence(timeout: 3))
@@ -167,7 +165,7 @@ final class LaunchTests: XCTestCase {
         done.click()
 
         // Without its icon the app keeps running, and its settings stay in reach.
-        settings.buttons["settings.General"].click()
+        openPage("General", in: settings)
         let icon = settings.switches.element(boundBy: 2)
         XCTAssertTrue(icon.waitForExistence(timeout: 3))
         icon.click()
@@ -184,7 +182,7 @@ final class LaunchTests: XCTestCase {
             capture("8 Settings Dock")
         }
 
-        settings.buttons["settings.Appearance"].click()
+        openPage("Appearance", in: settings)
         for (mode, backdrop) in [("Light", "Clear glass"), ("Dark", "Aurora")] {
             settings.radioButtons[mode].click()
             settings.buttons[backdrop].click()
@@ -367,9 +365,29 @@ final class LaunchTests: XCTestCase {
         choose("Settings…", in: app)
         let settings = app.windows["DynamicMac"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        settings.buttons["settings.\(page)"].click()
+        openPage(page, in: settings)
         Thread.sleep(forTimeInterval: 1)
         return settings
+    }
+
+    /// Some lines of the list have several pages, with a button for each above the options.
+    @MainActor private func openPage(_ page: String, in window: XCUIElement) {
+        let category =
+            switch page {
+            case "Island", "Layout": "Dynamic Island"
+            case "Mail", "Calendar": "\(page) Accounts"
+            case "Music", "YouTube": "Media Integrations"
+            case "System Monitor": "System Monitoring"
+            case "Privacy", "Storage": "Privacy and Security"
+            case "Shortcuts": "Keyboard Shortcuts"
+            case "General", "Appearance", "Notifications", "Performance", "About": page
+            default: "Modules"
+            }
+        let row = window.buttons["category.\(category)"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), category)
+        row.click()
+        let button = window.buttons["settings.\(page)"]
+        if button.waitForExistence(timeout: 1) { button.click() }
     }
 
     /// Only an ordinary window has a close button. The island has none.

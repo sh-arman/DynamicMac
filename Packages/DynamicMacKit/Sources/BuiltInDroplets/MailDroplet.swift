@@ -108,6 +108,7 @@ public final class MailDroplet: Droplet {
     @ObservationIgnored private var watchers = 0
     /// How many inbox pages are on the screen. They also show what was read.
     @ObservationIgnored private var readers = 0
+    @ObservationIgnored private var isSaving = false
     @ObservationIgnored private let present: (IslandNotice) -> Void
 
     public init(defaults: UserDefaults, online: OnlineAccounts, present: @escaping (IslandNotice) -> Void) {
@@ -196,15 +197,19 @@ public final class MailDroplet: Droplet {
         task = Task { [weak self] in
             var checkedAt = Date.distantPast
             while !Task.isCancelled {
-                if -checkedAt.timeIntervalSinceNow >= Double((self?.settings.minutes ?? 2) * 60) {
+                if -checkedAt.timeIntervalSinceNow >= self?.interval ?? 120 {
                     checkedAt = .now
                     await self?.refresh()
                 }
-                try? await Task.sleep(for: .seconds(30), tolerance: .seconds(5))
+                try? await Task.sleep(for: .seconds(self?.isSaving == true ? 60 : 30), tolerance: .seconds(5))
                 await self?.look()
             }
         }
     }
+
+    private var interval: TimeInterval { Double(settings.minutes * (isSaving ? 120 : 60)) }
+
+    public func setSaving(_ isSaving: Bool) { self.isSaving = isSaving }
 
     /// Someone who reads in Mail expects the island to follow. Otherwise this only has to see what was read elsewhere.
     private var isReading: Bool {
@@ -217,7 +222,7 @@ public final class MailDroplet: Droplet {
         readTask = Task { [weak self] in
             while !Task.isCancelled, self?.isReading == true {
                 await self?.look()
-                try? await Task.sleep(for: .seconds(3))
+                try? await Task.sleep(for: .seconds(self?.isSaving == true ? 6 : 3))
             }
             if !Task.isCancelled { self?.readTask = nil }
         }

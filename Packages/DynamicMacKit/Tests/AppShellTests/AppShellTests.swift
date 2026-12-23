@@ -200,6 +200,42 @@ struct AppShellTests {
         #expect(wasOpen == false)
     }
 
+    @Test func everyPlayerSaysWhatItCanDo() {
+        func state(
+            access: Automation.Access?, isInstalled: Bool = true, isUsed: Bool = true, isBrowser: Bool = true,
+            isLinked: Bool = false, wasLinked: Bool = false, canControl: Bool? = nil
+        ) -> MediaState {
+            MediaState(
+                isAvailable: true, isInstalled: isInstalled, isUsed: isUsed, access: access, isBrowser: isBrowser,
+                isLinked: isLinked, wasLinked: wasLinked, canControl: canControl)
+        }
+        #expect(state(access: .granted, isInstalled: false) == .missing)
+        #expect(state(access: .granted, isUsed: false) == .off)
+        #expect(state(access: nil) == .closed && state(access: .notRunning, wasLinked: true) == .waiting)
+        #expect(state(access: .granted, isBrowser: false) == .connected)
+        // A browser that may only be asked for titles is not connected.
+        #expect(state(access: .granted) == .waiting && state(access: .granted, canControl: false) == .titlesOnly)
+        #expect(state(access: .granted, canControl: true) == .connected)
+        #expect(state(access: .denied, isLinked: true) == .connected && state(access: .denied) == .denied)
+        #expect(MediaSource.volume(.nan) == nil && MediaSource.volume(3) == 1 && MediaSource.volume(nil) == nil)
+    }
+
+    @Test func lowPowerModeReachesEverything() {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let container = makeContainer()
+        container.general.followsLowPowerMode = false
+        container.applyPower()
+        let (system, clipboard) = (container.tools.system, container.storage?.clipboard)
+        #expect(system.interval == 3 && clipboard?.savesPower == false)
+        container.general.savesPower = true
+        container.applyPower()
+        #expect(system.interval == 6 && clipboard?.savesPower == true)
+        #expect(container.appearance.look.motion == .subtle && container.appearance.look.window.backdrop == .solid)
+        // It changes how things look, but not what the user chose.
+        #expect(AppearanceSettings(defaults: defaults).values == AppearancePreferences())
+        #expect(container.appearance.backdrop == .frosted)
+    }
+
     @Test func watchersShareTheLooks() {
         let now = Date.now
         #expect(MusicDroplet.isDue(nil, after: 2, now: now))
@@ -429,18 +465,37 @@ struct AppShellTests {
         downloads.add(["Sample report.pdf", "Holiday pictures.zip"].map { URL(filePath: "/tmp/\($0)") })
         container.navigation.route = .place(.cleaner)
         // The other pages would ask players, mail or calendars of this Mac.
-        for page in [SettingsView.Page.notices, .downloads, .tools, .system, .capture, .clipboard, .island, .cleaner] {
+        for page in [
+            SettingsView.Page.notices, .downloads, .tools, .system, .capture, .clipboard, .island, .cleaner,
+            .performance,
+        ] {
             container.navigation.route = .settings(page)
             let view = AnyView(SettingsView(container: container))
             try await draw(page.rawValue, CGSize(width: 880, height: 1300), view, container)
         }
-        // None of these asks another app either.
-        for id in ["music", "mail", "calendar"] { container.droplets.setEnabled(false, id) }
-        for place in [MainView.Place.dashboard, .clipboard, .tray, .notes, .calculator, .music] {
+        // The features have not been started, so none of these asks another app either.
+        for place in MainView.Place.allCases where place != .cleaner {
             container.navigation.route = .place(place)
             let view = AnyView(MainView(container: container))
             try await draw("Window \(place.rawValue)", CGSize(width: 1080, height: 700), view, container)
         }
+        let online = OnlineAccounts(defaults: defaults, vault: TestVault()) { _ in (Data(), 200) }
+        let mail = MailDroplet(defaults: defaults, online: online) { _ in }
+        try await online.add(Self.tokens(), from: .gmail)
+        let account = OnlineAccount(provider: .gmail, address: "a@example.com")
+        mail.update(
+            account.id, total: 1,
+            found: (0..<4).map {
+                MailDroplet.Message(
+                    id: "\($0)", subject: "Sample subject \($0)", sender: "Ada <a@example.com>",
+                    date: .now.addingTimeInterval(-4000 * Double($0)), account: account.address, page: account.page,
+                    isUnread: $0 == 0, isImportant: $0 == 1)
+            })
+        let inbox = AnyView(MailBoard(droplet: mail) {}.padding().background(.background))
+        try await draw("Mail connected", CGSize(width: 860, height: 600), inbox, container)
+        let calendar = CalendarDroplet(defaults: defaults, online: online) { _ in }
+        let editor = AnyView(EventEditor(droplet: calendar, draft: EventDraft(from: .now)).background(.background))
+        try await draw("Event editor", CGSize(width: 460, height: 560), editor, container)
         container.navigation.route = .place(.cleaner)
         container.navigation.showsOptions = true
         for (name, view) in [("Timer card", timer.makeView()), ("Downloads card", downloads.makeView())] {
@@ -504,22 +559,29 @@ struct AppShellTests {
     func readingTextInPicturesKeepsTheMemorySteady() async throws {
         var readings = [Self.footprint()]
         for round in 1...50 {
-            let image = NSImage(size: NSSize(width: 1400, height: 900), flipped: false) { rect in
-                NSColor.white.setFill()
-                rect.fill()
-                for line in 0..<20 {
-                    ("Sample line \(line) of picture \(round)" as NSString).draw(
-                        at: NSPoint(x: 60, y: 40 + line * 42), withAttributes: [.font: NSFont.systemFont(ofSize: 28)])
+            // The picture itself must not be what fills the memory.
+            let data = autoreleasepool {
+                let image = NSImage(size: NSSize(width: 1400, height: 900), flipped: false) { rect in
+                    NSColor.white.setFill()
+                    rect.fill()
+                    for line in 0..<20 {
+                        ("Sample line \(line) of picture \(round)" as NSString).draw(
+                            at: NSPoint(x: 60, y: 40 + line * 42),
+                            withAttributes: [.font: NSFont.systemFont(ofSize: 28)])
+                    }
+                    return true
                 }
-                return true
+                return image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?
+                    .representation(using: .png, properties: [:])
             }
-            let text = try await TextRecognizer.text(in: try #require(image.tiffRepresentation), language: nil)
+            let text = try await TextRecognizer.text(in: try #require(data), language: nil)
             #expect(text.contains("Sample line"))
             if round % 10 == 0 { readings.append(Self.footprint()) }
         }
         try await Task.sleep(for: .seconds(20))
         readings.append(Self.footprint())
         print("Memory in MB before, after each 10 pictures, and 20 s later: \(readings)")
+        #expect((readings.max() ?? 0) < 500 && (readings.last ?? 0) < 300)
     }
 
     private static func footprint() -> Int {
@@ -1157,7 +1219,7 @@ struct AppShellTests {
     }
 
     @Test func everySettingsPageHasOnePlace() {
-        #expect(SettingsView.Page.groups.flatMap(\.pages) == SettingsView.Page.allCases)
+        #expect(SettingsView.Category.allCases.flatMap(\.pages) == SettingsView.Page.allCases)
     }
 
     @Test func legalTextsComeWithTheApp() {
@@ -1297,22 +1359,21 @@ struct AppShellTests {
         #expect(container.answers(to: "3*4").map(\.title) == ["= 12"])
         #expect(container.answers(to: "calendar").isEmpty)
         var ran: [String] = []
-        let model = PaletteModel { _ in
-            []
-        } close: {
-            ran.append("closed")
-        }
+        let model = PaletteModel { _ in [] }
         model.open(
             ["Open Notes", "Notes Settings"].map { title in
-                Command(id: title, title: title, detail: "", symbol: "star") { ran.append(title) }
+                Command(id: title, title: title, detail: "", symbol: "star") {
+                    // It closes first.
+                    ran.append(model.isOpen ? "still open" : title)
+                }
             })
         model.query = "notes"
         #expect(model.found.map(\.title) == ["Notes Settings", "Open Notes"])
         model.move(by: 5)
         model.run()
-        #expect(ran == ["closed", "Open Notes"])
+        #expect(ran == ["Open Notes"])
         model.query = "nothing"
         model.run()
-        #expect(ran.count == 2 && model.selection == 0)
+        #expect(ran.count == 1 && model.selection == 0)
     }
 }

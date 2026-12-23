@@ -96,7 +96,7 @@ public final class AppContainer {
             mail: MailDroplet(defaults: defaults, online: online) { link.island?.show($0) },
             music: MusicDroplet(
                 defaults: defaults, chromeSocket: chromeSocket, closeIsland: { link.island?.close() },
-                openSettings: { link.openPage(.youTube) }
+                openSettings: { link.openMain(.music) }
             ) { link.island?.show($0) })
         self.integrations = integrations
         let tools = Tools(
@@ -188,7 +188,6 @@ public final class AppContainer {
         link.island = island
         if !registry.isArranged { island.arrange() }
         link.openSettings = { [weak self] in self?.openSettings() }
-        link.openPage = { [weak self] in self?.openSettings($0) }
         link.openMain = { [weak self] in self?.openMain($0) }
         link.captureScreenText = { [weak self] in self?.run(.screenText) }
         connectNotices()
@@ -198,7 +197,6 @@ public final class AppContainer {
     private final class Link {
         weak var island: IslandManager?
         var openSettings: () -> Void = {}
-        var openPage: (SettingsView.Page) -> Void = { _ in }
         var openMain: (MainView.Place) -> Void = { _ in }
         var captureScreenText: () -> Void = {}
 
@@ -235,6 +233,10 @@ public final class AppContainer {
     public func start() {
         appearance.apply()
         applyDockIcon()
+        applyPower()
+        NotificationCenter.default.addObserver(
+            forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.applyPower() } }
         droplets.start()
         island.start()
         if let storage {
@@ -268,6 +270,7 @@ public final class AppContainer {
         notices.reset()
         appearance.reset()
         appearance.apply()
+        applyPower()
         shortcuts.reset()
         island.reset()
         tools.timer.settings.reset()
@@ -301,6 +304,15 @@ public final class AppContainer {
             notice(
                 isPaused ? "Clipboard history paused" : "Clipboard history on", isPaused ? "pause.fill" : "play.fill")
         }
+    }
+
+    /// Everything that looks again and again, and everything that moves, follows low-power mode.
+    func applyPower() {
+        let isSaving =
+            general.savesPower || general.followsLowPowerMode && ProcessInfo.processInfo.isLowPowerModeEnabled
+        appearance.savesPower = isSaving
+        droplets.setSaving(isSaving)
+        storage?.clipboard.savesPower = isSaving
     }
 
     /// Without the Dock icon the app also has no menus of its own.

@@ -78,7 +78,7 @@ struct MainView: View {
             }
         }
         .padding(.top, Spacing.huge)
-        .background(Color(nsColor: .windowBackgroundColor).opacity(0.5))
+        .background(Color(nsColor: .windowBackgroundColor).opacity(0.75))
     }
 
     private var header: some View {
@@ -96,7 +96,7 @@ struct MainView: View {
         switch navigation.route {
         case .welcome: ""
         case .place(let place): place.rawValue
-        case .settings(let page): page.rawValue
+        case .settings(let page): page.category.rawValue
         }
     }
 
@@ -169,8 +169,7 @@ private struct PageRouter: View {
             }
         case .music:
             droplet(container.integrations.music) {
-                $0.makeView().frame(maxWidth: 340, maxHeight: 460).padding(Spacing.large)
-                    .cardSurface(radius: Radius.widget).frame(maxWidth: .infinity, maxHeight: .infinity)
+                MediaBoard(droplet: $0) { container.navigation.showsOptions = true }
             }
         case .clipboard: storage { HistoryView(model: $0.history) }
         case .tray: storage { TrayBoard(service: $0.tray) }

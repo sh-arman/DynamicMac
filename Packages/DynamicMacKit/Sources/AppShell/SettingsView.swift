@@ -9,8 +9,6 @@ struct SettingsView: View {
     enum Page: String, CaseIterable, Identifiable {
         case general = "General"
         case appearance = "Appearance"
-        case shortcuts = "Shortcuts"
-        case notices = "Notifications"
         case island = "Island"
         case layout = "Layout"
         case clipboard = "Clipboard"
@@ -20,23 +18,21 @@ struct SettingsView: View {
         case capture = "Screenshots"
         case downloads = "Downloads"
         case tools = "Timer and Battery"
-        case system = "System Monitor"
         case cleaner = "Cleaner"
-        case calendar = "Calendar"
         case mail = "Mail"
+        case calendar = "Calendar"
         case music = "Music"
         case youTube = "YouTube"
+        case system = "System Monitor"
+        case notices = "Notifications"
+        case performance = "Performance"
         case privacy = "Privacy"
         case storage = "Storage"
+        case shortcuts = "Shortcuts"
         case about = "About"
 
-        static let groups: [(title: String, pages: [Page])] = [
-            ("App", [.general, .appearance, .shortcuts, .notices]),
-            ("Island", [.island, .layout]),
-            ("Content", [.clipboard, .fileTray, .notes, .calculator, .capture, .downloads, .tools, .system, .cleaner]),
-            ("Integrations", [.calendar, .mail, .music, .youTube]),
-            ("Trust", [.privacy, .storage, .about]),
-        ]
+        /// Where the page is in the list.
+        var category: Category { Category.allCases.first { $0.pages.contains(self) } ?? .general }
 
         var id: String { rawValue }
 
@@ -61,6 +57,7 @@ struct SettingsView: View {
             case .mail: "envelope.fill"
             case .music: "music.note"
             case .youTube: "play.rectangle.fill"
+            case .performance: "leaf.fill"
             case .privacy: "hand.raised.fill"
             case .storage: "internaldrive.fill"
             case .about: "info"
@@ -79,50 +76,97 @@ struct SettingsView: View {
             case .capture: .purple
             case .calendar, .youTube, .notices: .red
             case .privacy, .system: .teal
-            case .cleaner: .green
+            case .cleaner, .performance: .green
             }
         }
     }
 
+    /// One line of the list. Some have several pages.
+    enum Category: String, CaseIterable, Identifiable {
+        case general = "General"
+        case appearance = "Appearance"
+        case island = "Dynamic Island"
+        case modules = "Modules"
+        case mail = "Mail Accounts"
+        case calendar = "Calendar Accounts"
+        case media = "Media Integrations"
+        case system = "System Monitoring"
+        case notices = "Notifications"
+        case performance = "Performance"
+        case privacy = "Privacy and Security"
+        case shortcuts = "Keyboard Shortcuts"
+        case about = "About"
+
+        var id: Self { self }
+
+        var pages: [Page] {
+            switch self {
+            case .general: [.general]
+            case .appearance: [.appearance]
+            case .island: [.island, .layout]
+            case .modules: [.clipboard, .fileTray, .notes, .calculator, .capture, .downloads, .tools, .cleaner]
+            case .mail: [.mail]
+            case .calendar: [.calendar]
+            case .media: [.music, .youTube]
+            case .system: [.system]
+            case .notices: [.notices]
+            case .performance: [.performance]
+            case .privacy: [.privacy, .storage]
+            case .shortcuts: [.shortcuts]
+            case .about: [.about]
+            }
+        }
+
+        var symbol: String { self == .modules ? "square.stack.3d.up.fill" : pages[0].symbol }
+    }
+
     let container: AppContainer
-    @Environment(\.look) private var look
-    @FocusState private var focusedPage: Page?
+    @FocusState private var focused: Category?
 
     private var page: Page { container.navigation.settingsPage }
 
     var body: some View {
+        let category = page.category
         HStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.hair) {
-                    ForEach(Page.groups, id: \.title) { group in
-                        Text(group.title)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .padding(.leading, Spacing.small)
-                            .padding(.top, group.title == Page.groups[0].title ? 0 : Spacing.small)
-                            .accessibilityAddTraits(.isHeader)
-                        ForEach(group.pages) { item in
-                            SidebarRow(
-                                title: item.rawValue, symbol: item.symbol, color: item.color, isSelected: item == page
-                            ) {
+                    ForEach(Category.allCases) { item in
+                        SidebarRow(
+                            title: item.rawValue, symbol: item.symbol, color: item.pages[0].color,
+                            isSelected: item == category
+                        ) {
+                            container.openSettings(item == category ? page : item.pages[0])
+                            // The keyboard ring follows the selection instead of staying behind.
+                            if focused != nil { focused = item }
+                        }
+                        .focused($focused, equals: item)
+                        .accessibilityIdentifier("category.\(item.rawValue)")
+                    }
+                }
+                .padding(Spacing.small)
+            }
+            .scrollIndicators(.never)
+            .frame(width: 200)
+            Divider().opacity(0.5)
+            VStack(alignment: .leading, spacing: 0) {
+                if category.pages.count > 1 {
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: 130), spacing: Spacing.snug, alignment: .leading)],
+                        alignment: .leading, spacing: Spacing.snug
+                    ) {
+                        ForEach(category.pages) { item in
+                            Chip(item.rawValue, symbol: item.symbol, isSelected: item == page) {
                                 container.openSettings(item)
-                                // The keyboard ring follows the selection instead of staying behind.
-                                if focusedPage != nil { focusedPage = item }
                             }
-                            .focused($focusedPage, equals: item)
                             .accessibilityIdentifier("settings.\(item.rawValue)")
                         }
                     }
+                    .padding(.horizontal, Spacing.large)
+                    .padding(.top, Spacing.small)
                 }
-                .padding([.horizontal, .bottom], Spacing.small)
+                SettingsForm(container: container, page: page)
             }
-            .scrollIndicators(.never)
-            .frame(width: 190)
-            Divider().opacity(0.5)
-            SettingsForm(container: container, page: page)
         }
-        // Text needs a calmer ground than the glass of the sidebar.
-        .background(Color(nsColor: .windowBackgroundColor).opacity(0.6 * look.window.density))
     }
 }
 
@@ -148,6 +192,7 @@ struct SettingsForm: View {
         case .general: GeneralPage(container: container)
         case .appearance: AppearancePage(appearance: container.appearance, island: container.island)
         case .shortcuts: ShortcutsPage(model: container.shortcuts)
+        case .performance: PerformancePage(container: container)
         case .notices: NoticesPage(container: container)
         case .island: IslandPage(island: container.island)
         case .layout: LayoutPage(container: container)

@@ -71,6 +71,9 @@ public final class ClipboardService {
         }
     }
 
+    /// Looks at the clipboard less often. A copy then takes a moment longer to appear.
+    @ObservationIgnored public var savesPower = false
+
     public func setAwake(_ isAwake: Bool) {
         guard isAwake != self.isAwake else { return }
         self.isAwake = isAwake
@@ -120,6 +123,7 @@ public final class ClipboardService {
             }
         }
         previousApp = app
+        if savesPower { return .seconds(1.5) }
         return lastChange.duration(to: .now) < .seconds(60) ? .milliseconds(300) : .milliseconds(700)
     }
 

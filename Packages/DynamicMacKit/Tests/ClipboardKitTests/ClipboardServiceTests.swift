@@ -157,13 +157,13 @@ private nonisolated final class FakeKeyPoster: KeyPoster {
     }
 
     @Test func historyKeepsTheLastSearchOnlyWhenAsked() {
-        let model = HistoryModel(service: service) {}
+        let model = HistoryModel(service: service)
         model.query.text = "invoice"
-        model.reset()
+        model.reset(wantsKeyboard: false)
         #expect(model.query.text.isEmpty)
         service.settings.keepsSearch = true
         model.query.text = "invoice"
-        model.reset()
+        model.reset(wantsKeyboard: false)
         #expect(model.query.text == "invoice")
     }
 
@@ -235,7 +235,7 @@ private nonisolated final class FakeKeyPoster: KeyPoster {
             copy(text)
             _ = await titles(after: text)
         }
-        let model = HistoryModel(service: service) {}
+        let model = HistoryModel(service: service)
         await model.load()
         #expect(model.selected?.title == "three")
         model.move(by: 1)

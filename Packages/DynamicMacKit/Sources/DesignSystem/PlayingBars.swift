@@ -4,7 +4,7 @@ import SwiftUI
 /// Moving bars that say "this is playing". They do not listen to the sound. macOS animates them on its own, but it
 /// puts the whole window together again for each picture, so there are only a few of them.
 public struct PlayingBars: NSViewRepresentable {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.look) private var look
     private let isPlaying: Bool
     private let color: Color
 
@@ -17,7 +17,7 @@ public struct PlayingBars: NSViewRepresentable {
 
     public func updateNSView(_ view: BarsView, context: Context) {
         view.color = NSColor(color)
-        view.isMoving = isPlaying && !reduceMotion
+        view.isMoving = isPlaying && look.motion == .full
     }
 
     public final class BarsView: NSView {

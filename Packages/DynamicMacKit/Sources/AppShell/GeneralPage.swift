@@ -1,4 +1,5 @@
 import AppKit
+import BuiltInDroplets
 import CoreKit
 import DesignSystem
 import SwiftUI
@@ -10,11 +11,16 @@ nonisolated struct GeneralPreferences: Preferences {
     var showsDockIcon = true
     /// Otherwise the app starts with only the island and the menu bar icon.
     var opensSettingsAtLaunch = false
+    var savesPower = false
+    /// Low-power mode also starts and ends with that of the Mac.
+    var followsLowPowerMode = true
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case showsDockIcon = "generalDockIcon"
         case showsMenuBarIcon = "generalMenuBarIcon"
         case opensSettingsAtLaunch = "generalOpensSettings"
+        case savesPower = "generalSavesPower"
+        case followsLowPowerMode = "generalFollowsLowPowerMode"
     }
 }
 
@@ -73,6 +79,35 @@ struct GeneralPage: View {
                 }
             Button("Show Welcome Screen") { container.showOnboarding() }
             Button("Quit DynamicMac") { NSApp.terminate(nil) }
+        }
+    }
+}
+
+struct PerformancePage: View {
+    let container: AppContainer
+
+    var body: some View {
+        @Bindable var general = container.general
+        Section {
+            Toggle("Low-power mode", isOn: $general.savesPower)
+            Toggle("Also while the Mac is in Low Power Mode", isOn: $general.followsLowPowerMode)
+            if container.appearance.savesPower {
+                Label("Low-power mode is on now", systemImage: "leaf.fill").foregroundStyle(.green)
+            }
+        } footer: {
+            Text(
+                "Players, mail, the clipboard and the system monitor are looked at about half as often. Backgrounds are solid instead of glass, and nothing moves by itself."
+            )
+        }
+        .onChange(of: general.values) { container.applyPower() }
+        Section {
+            OwnUseRow()
+        } header: {
+            Text("DynamicMac now")
+        } footer: {
+            Text(
+                "100% is one whole core. Drawing the windows is done by macOS and is not included. A page that nobody can see does no work."
+            )
         }
     }
 }

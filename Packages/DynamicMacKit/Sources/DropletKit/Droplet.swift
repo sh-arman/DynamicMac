@@ -87,6 +87,8 @@ public protocol Droplet: AnyObject {
     func stop()
     /// Told when the display goes to sleep and wakes up. Checks that nobody can see should pause.
     func setAwake(_ isAwake: Bool)
+    /// Told when low-power mode begins and ends. What looks again and again should look less often.
+    func setSaving(_ isSaving: Bool)
     func makeView() -> AnyView
 }
 
@@ -95,6 +97,7 @@ extension Droplet {
     public var badge: Int? { nil }
     public var hasContent: Bool { true }
     public func setAwake(_ isAwake: Bool) {}
+    public func setSaving(_ isSaving: Bool) {}
 }
 
 /// Gives the island the keyboard, for a text field that a button brings up. SwiftUI can compare this, unlike a closure.

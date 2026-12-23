@@ -86,6 +86,7 @@ public final class SystemDroplet: Droplet {
     @ObservationIgnored private var task: Task<Void, Never>?
     /// How many cards and pages show the numbers now.
     @ObservationIgnored private var watchers = 0
+    @ObservationIgnored private var isSaving = false
     @ObservationIgnored private var pressureSource: (any DispatchSourceMemoryPressure)?
     @ObservationIgnored private var spaceCheckedAt = Date.distantPast
     @ObservationIgnored private let onNotice: (_ title: String, _ symbol: String, _ tint: Color) -> Void
@@ -158,7 +159,9 @@ public final class SystemDroplet: Droplet {
 
     public func makeView() -> AnyView { AnyView(SystemWidget(info: info, droplet: self, open: open)) }
 
-    var interval: Int { max(settings.interval, 1) }
+    var interval: Int { max(settings.interval, 1) * (isSaving ? 2 : 1) }
+
+    public func setSaving(_ isSaving: Bool) { self.isSaving = isSaving }
 
     /// Unseen, a few numbers are enough for the start of the graph and for the warnings.
     private var pace: Int {

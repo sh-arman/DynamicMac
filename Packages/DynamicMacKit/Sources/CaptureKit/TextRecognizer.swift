@@ -12,21 +12,21 @@ public nonisolated enum TextRecognizer {
     }
 
     @concurrent static func text(in data: Data, language: String?) async throws -> String {
-        try recognize(VNImageRequestHandler(data: data), language)
+        try recognize(language) { VNImageRequestHandler(data: data) }
     }
 
     @concurrent static func text(in image: CGImage, language: String?) async throws -> String {
-        try recognize(VNImageRequestHandler(cgImage: image), language)
+        try recognize(language) { VNImageRequestHandler(cgImage: image) }
     }
 
-    private static func recognize(_ handler: VNImageRequestHandler, _ language: String?) throws -> String {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.automaticallyDetectsLanguage = language == nil
-        if let language { request.recognitionLanguages = [language] }
-        // Vision leaves large objects behind, which would otherwise stay until much later.
-        return try autoreleasepool {
-            try handler.perform([request])
+    private static func recognize(_ language: String?, _ makeHandler: () -> VNImageRequestHandler) throws -> String {
+        // Vision leaves large objects behind, and the handler the whole picture, which would stay until much later.
+        try autoreleasepool {
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            request.automaticallyDetectsLanguage = language == nil
+            if let language { request.recognitionLanguages = [language] }
+            try makeHandler().perform([request])
             return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
         }
     }

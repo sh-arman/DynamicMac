@@ -278,3 +278,27 @@ private struct Row: View {
         .font(.detail)
     }
 }
+
+/// What this app itself takes, for the page about performance.
+public struct OwnUseRow: View {
+    @State private var text = "Measuring…"
+
+    public init() {}
+
+    public var body: some View {
+        LabeledContent("Processor and memory") { Text(text).monospacedDigit() }
+            .whileVisible {
+                let id = ProcessInfo.processInfo.processIdentifier
+                var (last, date) = (SystemReadings.apps()[id], ContinuousClock.now)
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(3))
+                    let (new, now) = (SystemReadings.apps()[id], ContinuousClock.now)
+                    guard !Task.isCancelled, let old = last, let new else { return }
+                    let share = (new.seconds - old.seconds) / (date.duration(to: now) / .seconds(1))
+                    let memory = Int64(clamping: new.memory).formatted(.byteCount(style: .memory))
+                    text = "\((share * 100).formatted(.number.precision(.fractionLength(1))))%, \(memory)"
+                    (last, date) = (new, now)
+                }
+            }
+    }
+}

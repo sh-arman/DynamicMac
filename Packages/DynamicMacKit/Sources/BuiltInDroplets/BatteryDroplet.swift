@@ -72,6 +72,7 @@ public final class BatteryDroplet: Droplet {
 
     public let settings: BatterySettings
     private(set) var battery: BatteryState?
+    private(set) var isRunning = false
     @ObservationIgnored private var source: CFRunLoopSource?
     @ObservationIgnored private let onNotice: (_ title: String, _ symbol: String, _ tint: Color) -> Void
 
@@ -84,6 +85,7 @@ public final class BatteryDroplet: Droplet {
 
     public func start() {
         guard source == nil else { return }
+        isRunning = true
         battery = BatteryState.current()
         // The app keeps this Droplet until it quits, so the unretained pointer stays valid.
         let context = Unmanaged.passUnretained(self).toOpaque()
@@ -98,7 +100,7 @@ public final class BatteryDroplet: Droplet {
 
     public func stop() {
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
-        source = nil
+        (source, isRunning) = (nil, false)
     }
 
     public func makeView() -> AnyView { AnyView(BatteryWidget(info: info, droplet: self)) }
@@ -139,8 +141,10 @@ private struct BatteryWidget: View {
             } else {
                 Image(systemName: "powerplug.fill").font(.title3).foregroundStyle(.secondary).frame(width: 34)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Power adapter").font(.cardTitle)
-                    Text("This Mac has no battery").font(.detail).foregroundStyle(.secondary).lineLimit(1)
+                    Text(droplet.isRunning ? "Power adapter" : "Battery").font(.cardTitle)
+                    Text(droplet.isRunning ? "This Mac has no battery" : "Not read yet").font(.detail).foregroundStyle(
+                        .secondary
+                    ).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)

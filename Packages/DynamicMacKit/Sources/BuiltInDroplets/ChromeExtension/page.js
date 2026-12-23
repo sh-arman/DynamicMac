@@ -24,6 +24,7 @@ function state() {
     position: player.currentTime,
     playing: !player.paused && !player.ended,
     music: isMusic,
+    volume: player.muted ? 0 : player.volume,
   };
 }
 
@@ -51,7 +52,7 @@ function send(message) {
 
 // The title arrives a moment after the video.
 const soon = () => { report(); setTimeout(report, 400); setTimeout(report, 2000); };
-const events = ["play", "playing", "pause", "ended", "seeked", "loadedmetadata", "emptied"];
+const events = ["volumechange", "play", "playing", "pause", "ended", "seeked", "loadedmetadata", "emptied"];
 for (const name of events) document.addEventListener(name, soon, true);
 document.addEventListener("yt-navigate-finish", soon);
 timer = setInterval(() => { if (video() && !video().paused) report(); }, 5000);
@@ -69,6 +70,11 @@ function run({ action, value }) {
   switch (action) {
     case "playPause": player.paused ? player.play() : player.pause(); break;
     case "seek": if (Number.isFinite(value)) player.currentTime = value; break;
+    case "volume":
+      if (!(value >= 0 && value <= 1)) break;
+      player.volume = value;
+      player.muted = value === 0;
+      break;
     case "next": press(isMusic ? "ytmusic-player-bar .next-button" : ".ytp-next-button"); break;
     // A single video has no previous one, so it starts over.
     case "previous":

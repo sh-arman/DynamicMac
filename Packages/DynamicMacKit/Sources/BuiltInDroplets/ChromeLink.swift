@@ -20,6 +20,8 @@ public final class ChromeLink {
             let position: Double
             let playing: Bool
             let music: Bool
+            /// Not in the first version of the extension.
+            let volume: Double?
             /// Milliseconds since 1970.
             let at: Double
         }
@@ -125,7 +127,8 @@ public final class ChromeLink {
         MediaSource.Track(
             title: String(state.title.prefix(200)), artist: String(state.artist.prefix(200)),
             duration: MediaSource.seconds(state.duration), position: MediaSource.seconds(state.position),
-            isPlaying: state.playing, page: page, site: state.music ? .youTubeMusic : .youTube, isInFront: isInFront)
+            isPlaying: state.playing, volume: MediaSource.volume(state.volume), page: page,
+            site: state.music ? .youTubeMusic : .youTube, isInFront: isInFront)
     }
 
     private static func date(_ milliseconds: Double) -> Date {
@@ -153,6 +156,7 @@ public final class ChromeLink {
         case .next: send("next", to: page)
         case .previous: send("previous", to: page)
         case .seek(let seconds): send("seek", seconds, to: page)
+        case .volume(let volume): send("volume", volume, to: page)
         }
     }
 

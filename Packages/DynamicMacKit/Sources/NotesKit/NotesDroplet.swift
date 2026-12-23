@@ -72,11 +72,12 @@ public struct NotesView: View {
                     VStack(spacing: 0) {
                         EmptyMessage(
                             "No notes yet", detail: "Write down what you want to remember. Notes stay on this Mac.",
-                            symbol: "note.text")
-                        Button("New Note", action: add).quietButton()
+                            symbol: "note.text"
+                        )
+                        .fixedSize(horizontal: false, vertical: true)
+                        Button("New Note", action: add).quietButton().padding(.top, Spacing.medium)
                         undo.padding(.top, Spacing.small)
                     }
-                    .padding(.bottom, Spacing.large)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -77,6 +77,9 @@ public final class DropletRegistry {
         for droplet in active { droplet.setAwake(isAwake) }
     }
 
+    /// Also reaches the ones that are off, so that they know when they start.
+    public func setSaving(_ isSaving: Bool) { for droplet in droplets { droplet.setSaving(isSaving) } }
+
     public func setEnabled(_ isEnabled: Bool, _ id: String) {
         guard isEnabled != enabledIDs.contains(id), let droplet = droplets.first(where: { $0.info.id == id }) else {
             return

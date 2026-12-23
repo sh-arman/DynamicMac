@@ -51,6 +51,8 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         var duration: Double
         var position: Double
         var isPlaying: Bool
+        /// From 0 to 1, where the player tells it.
+        var volume: Double?
         /// Where a browser plays it.
         var tab: Tab?
         /// The page, when Chrome's extension tells about it.
@@ -70,6 +72,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
     enum Command {
         case playPause, next, previous
         case seek(Double)
+        case volume(Double)
     }
 }
 
@@ -139,6 +142,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
             case .next: "next track"
             case .previous: "previous track"
             case .seek(let seconds): "set player position to \(Int(seconds))"
+            case .volume(let volume): "set sound volume to \(Int(volume * 100))"
             }
         _ = await Automation.run(script, in: bundleID)
     }
@@ -175,14 +179,14 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
             """
             if player state is stopped then return {}
             return {name of current track, artist of current track, duration of current track, player position, ¬
-                player state is playing}
+                player state is playing, sound volume}
             """, in: bundleID)
-        guard let values = result?.items, values.count == 5 else { return nil }
+        guard let values = result?.items, values.count == 6 else { return nil }
         // Spotify reports milliseconds, Music reports seconds.
         return Track(
             title: values[0].stringValue ?? "", artist: values[1].stringValue ?? "",
             duration: values[2].doubleValue * (self == .spotify ? 0.001 : 1), position: values[3].doubleValue,
-            isPlaying: values[4].booleanValue)
+            isPlaying: values[4].booleanValue, volume: min(max(values[5].doubleValue / 100, 0), 1))
     }
 
     // MARK: YouTube in a browser
@@ -241,6 +245,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         let duration: Double?
         let position: Double?
         let playing: Bool
+        let volume: Double?
     }
 
     /// An empty reply means that the browser does not let other apps run JavaScript.
@@ -249,7 +254,8 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         if let page = try? JSONDecoder().decode(PageReply.self, from: Data(reply.utf8)) {
             return Track(
                 title: String(page.title.prefix(200)), artist: String(page.artist.prefix(200)),
-                duration: seconds(page.duration), position: seconds(page.position), isPlaying: page.playing, tab: tab)
+                duration: seconds(page.duration), position: seconds(page.position), isPlaying: page.playing,
+                volume: volume(page.volume), tab: tab)
         }
         let title = pageTitle.replacing(#/^\(\d+\)\s*/#, with: "")
             .replacing(#/ - YouTube( Music)?$/#, with: "")
@@ -264,6 +270,8 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         guard let value, value.isFinite else { return 0 }
         return min(max(value, 0), 1_000_000)
     }
+
+    static func volume(_ value: Double?) -> Double? { value.flatMap { $0.isFinite ? min(max($0, 0), 1) : nil } }
 
     private func scriptCall(_ script: String, window: String, tab: String) -> String {
         self == .chrome
@@ -288,7 +296,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         "if (!v.currentSrc) return 'none'; const m = navigator.mediaSession && navigator.mediaSession.metadata; "
             + "return JSON.stringify({ title: (m && m.title) || document.title.replace(/ - YouTube( Music)?$/, ''), "
             + "artist: (m && m.artist) || '', duration: v.duration, position: v.currentTime, "
-            + "playing: !v.paused && !v.ended });")
+            + "playing: !v.paused && !v.ended, volume: v.muted ? 0 : v.volume });")
 
     private static let frameScript = page(
         "try { const c = document.createElement('canvas'); c.width = 160; c.height = 160; "
@@ -300,6 +308,8 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         switch command {
         case .playPause: page("if (v.paused) v.play(); else v.pause(); return '';")
         case .seek(let seconds): page("v.currentTime = \(Int(seconds)); return '';")
+        case .volume(let volume):
+            page("v.volume = \(min(max(volume, 0), 1)); v.muted = v.volume === 0; return '';")
         case .next:
             page(
                 "const b = document.querySelector(location.hostname === 'music.youtube.com' "

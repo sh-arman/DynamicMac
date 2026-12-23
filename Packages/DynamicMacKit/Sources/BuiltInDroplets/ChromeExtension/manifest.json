@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "DynamicMac for YouTube",
   "description": "Shows what plays on YouTube in the DynamicMac island, with play, skip and seek. Talks only to DynamicMac on this Mac.",
-  "version": "1.0",
+  "version": "1.1",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwBCsRZ5IUQW0iNwinOd0hFwfBa6gui0PAqEpNF3FO1jTqLA0+1/ldsoCYhAJ3ZxaVRpxFNlf4ae79AuOI7QZZPA9Ek7lrsGDzlek6UL9gV+/IWiZaGG5fpSJom/KAoTqwCtZclvwDwZYt2m8FGGmz14ynXvtoslmhGH1+f8snDCrm4ncyaDM0fEiUB6VyZYblAYHjkGO90QbO4kWFtZuu1oPUKBCsmTWC5CzvGXbVRueZbVdGU7gP53GgdrQL+HUjKsOuG3jByI76xHIatk/JV8sSA7LoRN4FGywC64Lj9YvsN1v3ALqjcjC06OcRaquGf6ihparNqpa0H2GmgWmjQIDAQAB",
   "minimum_chrome_version": "116",
   "icons": { "128": "icon.png" },
