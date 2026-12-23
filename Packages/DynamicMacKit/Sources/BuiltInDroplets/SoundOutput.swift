@@ -34,7 +34,9 @@ nonisolated enum SoundOutput {
     ) -> Bool {
         var address = address(selector)
         var size = UInt32(MemoryLayout<Value>.size)
-        return AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value) == noErr
+        return withUnsafeMutablePointer(to: &value) {
+            AudioObjectGetPropertyData(object, &address, 0, nil, &size, $0) == noErr
+        }
     }
 
     private static func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
