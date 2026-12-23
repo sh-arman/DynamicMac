@@ -162,6 +162,17 @@ struct AppShellTests {
         #expect(share == 0.5)
     }
 
+    @Test func aClosedWindowDropsItsContent() async throws {
+        let presenter = WindowPresenter()
+        let window = presenter.window("Test", size: CGSize(width: 200, height: 100)) { Text("Content") }
+        #expect(window.contentView is NSHostingView<AnyView>)
+        window.close()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!(window.contentView is NSHostingView<AnyView>))
+        #expect(presenter.window("Test", size: .zero) { Text("Again") } === window)
+        #expect(window.contentView is NSHostingView<AnyView>)
+    }
+
     @Test func speedsNeedACounterThatGrows() {
         let old = SystemReadings.Traffic(incoming: 1000, outgoing: 500)
         let new = SystemReadings.Traffic(incoming: 5000, outgoing: 500)
