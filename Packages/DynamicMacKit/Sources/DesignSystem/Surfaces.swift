@@ -32,13 +32,10 @@ extension View {
         }
     }
 
-    /// A secondary action on a floating surface.
-    @ViewBuilder public func quietButton() -> some View {
-        if #available(macOS 26, *) {
-            buttonStyle(.glass).foregroundStyle(.primary)
-        } else {
-            buttonStyle(.bordered)
-        }
+    /// A secondary action in the island. The system styles look disabled there, because the island is never
+    /// the active window.
+    public func quietButton() -> some View {
+        buttonStyle(QuietButtonStyle())
     }
 }
 
@@ -107,5 +104,16 @@ public struct Aurora: View {
             colors: [color.opacity(0.75), color.opacity(0)], center: center, startRadius: 0, endRadius: reach
         )
         .hueRotation(.degrees(hue))
+    }
+}
+
+private struct QuietButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .background(.primary.opacity(configuration.isPressed ? 0.28 : 0.16), in: .capsule)
+            .contentShape(.capsule)
     }
 }

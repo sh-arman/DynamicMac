@@ -87,6 +87,8 @@ final class LaunchTests: XCTestCase {
         choose("Open Island", in: app)
         Thread.sleep(forTimeInterval: 1)
         capture("9 Light island")
+        // On a small display the open island covers the menu bar icon.
+        app.buttons["Close"].firstMatch.click()
 
         choose("Quit DynamicMac", in: app)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
