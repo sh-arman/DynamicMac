@@ -123,16 +123,6 @@ final class LaunchTests: XCTestCase {
             capture("8 Settings \(page)")
         }
 
-        settings.buttons["Notifications"].firstMatch.click()
-        settings.switches["Quiet hours"].firstMatch.click()
-        Thread.sleep(forTimeInterval: 1)
-        capture("8 Settings quiet hours")
-        settings.buttons["Show Example"].click()
-        XCTAssertTrue(app.staticTexts["This is a notice"].waitForExistence(timeout: 3))
-        capture("8 Settings example notice")
-        XCTAssertTrue(app.staticTexts["This is a notice"].waitForNonExistence(timeout: 8))
-        settings.buttons["Layout"].firstMatch.click()
-
         // A preset replaces the features, and Custom brings the own arrangement back.
         settings.buttons["Preset Compact"].click()
         XCTAssertTrue(settings.buttons["Add Now Playing"].waitForExistence(timeout: 3))
@@ -226,8 +216,8 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
     }
 
-    /// A file that this test sends to a folder of its own, as a browser would.
-    @MainActor func testDownloads() throws {
+    /// The settings of notices, and a file that this test sends to a folder of its own, as a browser would.
+    @MainActor func testNoticesAndDownloads() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Sample folder")
         try? FileManager.default.removeItem(at: folder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -241,6 +231,16 @@ final class LaunchTests: XCTestCase {
         choose("Settings…", in: app)
         let settings = app.windows["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.buttons["Notifications"].firstMatch.click()
+        Thread.sleep(forTimeInterval: 1)
+        capture("10 Settings notifications")
+        settings.switches["Quiet hours"].firstMatch.click()
+        Thread.sleep(forTimeInterval: 1)
+        capture("10 Settings quiet hours")
+        settings.buttons["Show Example"].click()
+        XCTAssertTrue(app.staticTexts["This is a notice"].waitForExistence(timeout: 3))
+        capture("10 Settings example notice")
+        XCTAssertTrue(app.staticTexts["This is a notice"].waitForNonExistence(timeout: 8))
         settings.buttons["Downloads"].firstMatch.click()
         settings.buttons["Choose…"].click()
         Thread.sleep(forTimeInterval: 2)
