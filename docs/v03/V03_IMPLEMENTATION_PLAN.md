@@ -142,3 +142,19 @@ Built on 23 December 2026, version 0.3.0 (9). The look came first, after the own
 **Seen by a person:** see the thread of the project. **Untested:** YouTube with real videos after the fix, smoothness on the real notch, the Dock switch on the owner's Mac.
 
 **Limits:** weather needs internet access or a paid Apple account and is not in the app. A muted video does not count as playing.
+
+## Milestone 6 and new wishes: result
+
+Built on 23 December 2026, version 0.3.0 (11). The owner put the system monitor before milestone 5 and added wishes.
+
+**System monitor:** processor, memory, network, disk, battery, heat and the busiest apps, on the card, beside the notch and in a window of its own, with four warnings. Its numbers matched top, vm_stat, netstat, iostat and ps on the MacBook Pro.
+
+**New:** calendar by day, week and month. Notes, saved as they are typed. Mail and calendar straight from Gmail and Outlook after one sign-in. The Layout page draws the island, and every place takes a feature by drag or from a menu. A shorter Privacy page.
+
+**YouTube, found by the owner:** after a pause the island went on playing, because Chrome keeps its sound open for 10 seconds (measured: 10.04 to 10.06). Chrome lets the display sleep within 0.04 seconds of a pause, so the app now follows that. The small text about the browser setting is now the button Allow Controls, and Show in Chrome closes the island first.
+
+**Run:** 137 package tests and a release build on the MacBook Pro. The UI walk on a cloud Mac with pictures of every page. A sandboxed test app without a team could save, read and delete its own Keychain entry. After an update macOS asks before it may read the entry again.
+
+**Seen by a person:** nothing yet in this version. **Untested:** signing in to Google and Microsoft, because the app is not registered with them yet, so the Connect buttons for them stay hidden. The pause and Allow Controls with a real YouTube page. Safari's delay after a pause.
+
+**Limits:** only the main calendar of an online account. With Chrome's setting off, a pause made while Chrome is not in front shows after 10 seconds. No app can open Chrome's menu item without the Accessibility permission.

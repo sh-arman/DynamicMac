@@ -308,7 +308,7 @@ private struct OnlineAccountsSection: View {
                         Text(
                             online.connected.contains { $0.provider == provider }
                                 ? "Another \(provider.name) account" : provider.name)
-                        Text("Mail and calendar. You sign in on the page of \(provider.company).")
+                        Text("Mail and calendar. You sign in on \(provider.company)'s own page.")
                     }
                 }
                 if let problem = online.problem { Text(problem).foregroundStyle(.orange) }
