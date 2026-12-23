@@ -12,7 +12,7 @@ nonisolated enum SecretDetector {
         #"\bsk-[A-Za-z0-9_-]{20}"#,
         #"\b[rs]k_live_[A-Za-z0-9]{16}"#,
         #"\bAIza[0-9A-Za-z_-]{35}"#,
-        #"\beyJ[A-Za-z0-9_-]{10,2000}\.eyJ[A-Za-z0-9_-]{10,4000}\.[A-Za-z0-9_-]{10}"#,
+        #"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}+\.eyJ[A-Za-z0-9_-]{10,}+\.[A-Za-z0-9_-]{10}"#,
         #"(?m)^[ \t]*(export )?[A-Z0-9_]*(PASSWORD|SECRET|TOKEN|API_KEY|ACCESS_KEY|PRIVATE_KEY)[A-Z0-9_]*[ \t]*=[ \t]*\S{8}"#,
     ]
 
@@ -21,10 +21,14 @@ nonisolated enum SecretDetector {
         return patterns.contains { text.range(of: $0, options: .regularExpression) != nil } || containsCardNumber(text)
     }
 
+    /// Digits in one block, or in the groups printed on cards.
+    private static let cardPattern =
+        #"(?<![\d.+-])[2-6]\d{3}(?:[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}(?:\d{3})?|[ -]?\d{6}[ -]?\d{4,5})(?![\d.-])"#
+
     private static func containsCardNumber(_ text: String) -> Bool {
         var start = text.startIndex
         while let match = text.range(
-            of: #"(?<![\d.-])[2-6](?:[ -]?\d){13,18}(?![\d.-])"#, options: .regularExpression,
+            of: cardPattern, options: .regularExpression,
             range: start..<text.endIndex)
         {
             if passesLuhn(text[match].compactMap(\.wholeNumberValue)) { return true }

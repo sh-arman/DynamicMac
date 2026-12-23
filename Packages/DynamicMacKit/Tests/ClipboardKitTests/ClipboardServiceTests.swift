@@ -37,11 +37,9 @@ private nonisolated final class FakeKeyPoster: KeyPoster {
     }
 
     private func copy(_ text: String, marker: String? = nil) {
-        pasteboard.clearContents()
-        let item = NSPasteboardItem()
-        item.setString(text, forType: .string)
-        if let marker { item.setData(Data(), forType: .init(marker)) }
-        pasteboard.writeObjects([item])
+        // Older markers are not valid type identifiers, so they only work through this interface.
+        pasteboard.declareTypes([.string] + [marker].compactMap { $0.map { .init($0) } }, owner: nil)
+        pasteboard.setString(text, forType: .string)
     }
 
     private func titles(after text: String? = nil) async -> [String] {
