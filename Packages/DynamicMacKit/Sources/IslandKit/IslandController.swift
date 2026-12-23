@@ -194,12 +194,14 @@ final class IslandController {
     private func observeStatus() {
         withObservationTracking {
             _ = registry.status
-        } onChange: {
-            Task { @MainActor [weak self] in
-                guard let self, panel.contentView != nil else { return }
-                apply(machine)
-                observeStatus()
-            }
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.statusChanged() }
         }
+    }
+
+    private func statusChanged() {
+        guard panel.contentView != nil else { return }
+        apply(machine)
+        observeStatus()
     }
 }

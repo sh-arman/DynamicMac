@@ -2,6 +2,7 @@ import AppKit
 import DesignSystem
 import PersistenceKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 extension ClipKind {
     var title: String {
@@ -166,34 +167,26 @@ struct CategoryMenu: View {
     }
 }
 
-extension ClipboardService {
-    /// Lets a clip be dragged straight into another app.
-    func dragItem(for clip: Clip) -> NSItemProvider {
-        let provider = NSItemProvider()
-        let store = store
-        switch clip.kind {
-        case .file:
-            // A file needs its sandbox access, so it is dragged from the tray instead.
-            return NSItemProvider(object: clip.excerpt as NSString)
-        case .image:
-            provider.registerDataRepresentation(for: .png, visibility: .all) { completion in
-                Task {
-                    let data = try? await store.representations(of: clip.id).first?.data
-                    let isPNG = data?.starts(with: [0x89, 0x50, 0x4E, 0x47]) == true
-                    completion(isPNG ? data : data.flatMap(ImageTools.png), nil)
-                }
-                return nil
-            }
-        default:
-            provider.registerDataRepresentation(for: .utf8PlainText, visibility: .all) { completion in
-                Task {
-                    let text = try? await store.representations(of: clip.id).first { $0.type == PasteboardReader.text }
-                    completion(text?.data ?? Data(clip.excerpt.utf8), nil)
-                }
-                return nil
-            }
+/// Lets a clip be dragged straight into another app. The content loads only when it is dropped.
+/// A copied file goes out as its path, because only the tray holds the sandbox access a file needs.
+nonisolated struct DraggedClip: Transferable {
+    let clip: Clip
+    let store: ClipStore
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .png) { dragged in
+            guard let data = try await dragged.store.representations(of: dragged.clip.id).first?.data,
+                let png = data.starts(with: [0x89, 0x50, 0x4E, 0x47]) ? data : ImageTools.png(from: data)
+            else { throw SkipReason.nothingToSave }
+            return png
         }
-        provider.suggestedName = clip.title
-        return provider
+        .exportingCondition { $0.clip.kind == .image }
+        DataRepresentation(exportedContentType: .utf8PlainText) { dragged in
+            let text = try await dragged.store.representations(of: dragged.clip.id).first {
+                $0.type == PasteboardReader.text
+            }
+            return text?.data ?? Data(dragged.clip.excerpt.utf8)
+        }
+        .exportingCondition { $0.clip.kind != .image }
     }
 }

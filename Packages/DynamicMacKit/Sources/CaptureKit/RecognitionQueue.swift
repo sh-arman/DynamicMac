@@ -18,8 +18,8 @@ public final class RecognitionQueue {
         withObservationTracking {
             _ = clipboard.revision
             _ = settings.recognizesText
-        } onChange: {
-            Task { @MainActor [weak self] in self?.start() }
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.start() }
         }
         guard !isWorking, settings.recognizesText else { return }
         isWorking = true

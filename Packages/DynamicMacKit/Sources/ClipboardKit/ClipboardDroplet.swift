@@ -111,7 +111,7 @@ private struct ClipCard: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .onDrag { service.dragItem(for: clip) }
+        .draggable(DraggedClip(clip: clip, store: service.store))
         .contextMenu { ClipMenu(clip: clip, service: service) }
         .accessibilityLabel("\(clip.kind.title): \(clip.title)")
         .accessibilityHint("Copies this clip")
