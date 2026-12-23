@@ -60,7 +60,7 @@ public final class MailDroplet: Droplet {
     static let bundleID = "com.apple.mail"
     static var isAvailable: Bool { Automation.permittedApps.contains(bundleID) }
 
-    let settings: MailSettings
+    public let settings: MailSettings
     private(set) var access: Automation.Access?
     private(set) var unread = 0
     private(set) var messages: [Message] = []

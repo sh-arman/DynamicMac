@@ -52,7 +52,7 @@ public final class CalendarDroplet: Droplet {
         let calendars: [(id: String, name: String, color: Color)]
     }
 
-    let settings: CalendarSettings
+    public let settings: CalendarSettings
     private(set) var access = Automation.Access.undecided
     private(set) var events: [Event] = []
     private(set) var now = Date.now

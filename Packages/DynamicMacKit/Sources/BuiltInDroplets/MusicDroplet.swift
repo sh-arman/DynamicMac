@@ -29,7 +29,7 @@ public final class MusicDroplet: Droplet {
         id: "music", name: "Now Playing", symbol: "music.note",
         summary: "Music, Spotify, and YouTube in Safari and Chrome.", placement: .widget, startsWide: true)
 
-    let settings: MusicSettings
+    public let settings: MusicSettings
     private(set) var source: MediaSource?
     private(set) var track: MediaSource.Track?
     private(set) var artwork: NSImage?

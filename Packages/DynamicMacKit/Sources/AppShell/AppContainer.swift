@@ -188,7 +188,7 @@ public final class AppContainer {
         integrations.mail.settings.reset()
         integrations.music.settings.reset()
         guard let storage else { return }
-        storage.clipboard.settings.values = storage.clipboard.settings.restored
+        storage.clipboard.settings.values = storage.clipboard.settings.values.restored
         storage.captureSettings.recognizesText = true
         storage.captureSettings.language = nil
     }
