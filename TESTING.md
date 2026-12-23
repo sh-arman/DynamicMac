@@ -3,11 +3,11 @@
 | Level | Tool | Covers |
 | --- | --- | --- |
 | Unit and integration | Swift Testing, in the package | Logic, real SQLite in temporary folders, view models with fake services |
-| UI | XCUITest, in `UITests` | Launch, settings, quit |
+| UI | XCUITest, in `UITests` | One walk through welcome, copying, history, search, island, settings and quit |
 | Performance | Instruments | The targets in `IMPLEMENTATION_PLAN.md` |
 | Manual | The script below | Anything that depends on real windows, displays, permissions or other apps |
 
-Commands are in `CLAUDE.md`. CI runs formatting, package tests, the launch test and a release build on macOS 27.
+Commands are in `CLAUDE.md`. CI runs formatting, package tests, the UI walk and a release build on macOS 27.
 
 ## Rules
 
@@ -15,16 +15,42 @@ Commands are in `CLAUDE.md`. CI runs formatting, package tests, the launch test 
 - Every bug fix starts with a failing test when the bug can be reproduced in one.
 - Record the Mac model, macOS version and result for every manual run.
 
-## Manual script: Milestone 1
+## Manual script
 
-1. Clone into a new folder, open the project and press Run without changing signing. The menu bar shows a capsule icon and the Dock does not show the app.
-2. Choose Settings from the menu. The window opens in front and says storage is ready.
-3. Turn on Open at login. System Settings, General, Login Items lists DynamicMac. Turn it off again.
-4. Turn on Reduce Transparency in System Settings. The storage card becomes opaque and readable.
-5. Navigate the window with VoiceOver. Every control has a spoken name.
-6. Quit from the menu. No DynamicMac process remains in Activity Monitor.
+Record a result for each step. Nothing below is proved by CI.
 
-Later milestones add their own sections.
+**Island**
+1. On a notched Mac, the closed island is invisible. Resting the pointer on the notch opens it. Moving away closes it.
+2. Menu bar items beside the notch can still be clicked while the island is closed.
+3. Opening the island does not take the keyboard from the app in front.
+4. Start a timer. The time shows beside the notch.
+5. Connect and remove a display. Each display follows its own setting.
+6. Turn on Reduce Motion, then Reduce Transparency. The island fades, then turns solid.
+7. Open a full-screen video. The island stays away unless the setting allows it.
+
+**Clipboard**
+
+1. Copy text, an image and a file in Safari, Notes, Finder and Xcode. Each appears once, with the right app.
+2. Copy a password from a password manager. It does not appear.
+3. Press the history shortcut, type, press Return. The clip is on the clipboard.
+4. Turn on pasting right away and allow Accessibility. Return pastes into the app in front.
+5. Set Paste from Other Apps to Ask, then Deny. Settings explains what to do, and Save Current Copy Now still works.
+6. Force quit and open the app. The history is still there.
+
+**Tray and capture**
+
+1. Drag files from Finder toward the top of the screen. The tray opens. Drop them, then drag several into another folder. The originals stay where they were.
+2. Drag a photo from Photos and a message from Mail.
+3. Quit, open the app and drag a file out again.
+4. Choose the screenshot folder, take a screenshot and search for a word in it.
+5. Copy text from the screen. macOS asks for Screen Recording the first time.
+
+**Droplets and system**
+
+1. Turn on Calendar and Now Playing. Each asks once and works after you allow it.
+2. Turn on Open at login, log out and in again.
+3. Move through settings and the history with VoiceOver.
+4. Leave the app running for 8 hours. Compare its memory and CPU with the targets.
 
 ## Versions
 

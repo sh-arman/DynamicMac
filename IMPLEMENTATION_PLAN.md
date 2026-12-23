@@ -1,6 +1,6 @@
 # Implementation plan
 
-A milestone starts only after the owner accepts the one before it.
+The owner approved all milestones together on 23 December 2026. `TESTING.md` records what has been checked and what has not.
 
 | Milestone | Scope | Accepted when |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ A milestone starts only after the owner accepts the one before it.
 | 4 Integration | Clipboard cards in the island, quick copy, open URL | One correct card per clip. Copying from the island creates no duplicate. Twenty rapid copies leave the newest showing. |
 | 5 File Tray | Drop, hold, preview, drag out, pin | Passes with Finder, Mail, Safari and a chat app. Originals are never moved without a setting. Items survive relaunch. |
 | 6 OCR and screenshots | Background OCR, screenshot folder, region capture | Fixture text is searchable. A new screenshot appears within 3 seconds. |
-| 7 Droplets | Registry, settings, timer, calendar, weather, music | All pass the shared contract tests. A disabled Droplet uses no timer, permission or network. |
+| 7 Droplets | Registry, settings, timer, calendar, battery, stay awake, music | All pass the shared contract tests. A disabled Droplet uses no timer, permission or network. |
 | 8 Review and release | Independent review, fixes, GitHub release | No open high-severity finding. An 8-hour soak shows no leak growth. Core workflows pass on macOS 14, 15, 26 and 27. |
 
 ## Targets
@@ -28,15 +28,17 @@ Proposed, checked with a release build on a real Mac.
 
 ## Platform probes
 
-| # | Question | Decides | Answer |
-| --- | --- | --- | --- |
-| 1 | Does a background pasteboard read prompt, and what does denial return? | Clipboard onboarding | Open |
-| 2 | Can the panel sit over the menu bar, across Spaces and full screen, beside Live Activities? | Island window | Open |
-| 3 | What does a sandboxed app need to post Command-V? | Automatic paste | Open |
-| 4 | Can a sandboxed app notice a file drag near the top edge? | Early tray reveal | Open |
-| 5 | Do global hotkeys work in the sandbox? | Shortcuts | Open |
-| 6 | Can UI tests reach a non-activating panel? | Island test approach | Open |
-| 7 | Do file bookmarks survive relaunch in the sandbox? | File Tray | Open |
+Answered on a macOS 27.0.1 virtual machine without a notch, using a small sandboxed test app that has since been removed. Rows marked "open" still need a real Mac.
+
+| # | Question | Answer |
+| --- | --- | --- |
+| 1 | Does a background pasteboard read prompt? | Open. The virtual machine always allows it. The app handles ask, deny and allow. |
+| 2 | Can the panel sit over the menu bar? | Yes, at the exact top edge. Open beside a notch and Live Activities. |
+| 3 | What does a sandboxed app need to post Command-V? | The Accessibility permission. Open on a real Mac. |
+| 4 | Can a sandboxed app notice a file drag? | The global monitor installs. Open with a real drag. |
+| 5 | Do global shortcuts work in the sandbox? | Yes, registration succeeds. |
+| 6 | Can UI tests reach a non-activating panel? | Yes. |
+| 7 | Do file bookmarks survive relaunch? | Open on a real Mac. |
 
 ## Risks
 
@@ -51,7 +53,7 @@ Proposed, checked with a release build on a real Mac.
 | R7 | Polling drains the battery | Medium | Medium | Adaptive interval, stop when locked or asleep |
 | R8 | Large images exhaust memory or stall the UI | Medium | High | Size limit, downsampling, off-main work |
 | R9 | A crash or failed migration damages data | Low | High | Transactions, backup before migration, tests |
-| R10 | Capture, deletion and our own writes race | Medium | Medium | One owner for writes, private marker, unique content hash |
+| R10 | Capture, deletion and our own writes race | Medium | Medium | One owner for writes, remembered change count, unique content hash |
 | R11 | Retain cycles in panels, monitors and streams | Medium | Medium | Explicit start and stop, leak tests |
 | R12 | Wrong source app, or an ignored app is recorded | Medium | Medium | Treat the source as a guess, skip when unsure |
 | R13 | Copied content is malicious | Low | High | Never open links automatically, no remote loading in previews, sandbox |

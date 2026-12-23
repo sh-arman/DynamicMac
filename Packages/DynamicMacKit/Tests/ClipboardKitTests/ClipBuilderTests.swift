@@ -43,8 +43,9 @@ struct ClipBuilderTests {
         #expect(!SecretDetector.containsSecret(text))
     }
 
-    @Test func detectorStaysFastOnLargeText() {
-        let text = String(repeating: "4 1-1 a_B= ", count: 100_000)
+    @Test(arguments: ["4 1-1 a_B= ", "\n", "-eyJ", " ", "A", "4 "])
+    func detectorStaysFastOnLargeText(_ part: String) {
+        let text = String(repeating: part, count: 200_000)
         let elapsed = ContinuousClock().measure { _ = SecretDetector.containsSecret(text) }
         #expect(elapsed < .seconds(2))
     }

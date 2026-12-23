@@ -71,13 +71,11 @@ public final class AppContainer {
                 recognition: RecognitionQueue(clipboard: clipboard, settings: captureSettings),
                 history: HistoryPanel(service: clipboard))
             storage = opened
-            droplets.insert(
-                contentsOf: [
-                    ClipboardDroplet(service: clipboard) {
-                        link.island?.close()
-                        opened.history.show()
-                    }, TrayDroplet(service: opened.tray),
-                ], at: 0)
+            let clipboardPage = ClipboardDroplet(service: clipboard) {
+                link.island?.close()
+                opened.history.show()
+            }
+            droplets = [clipboardPage, TrayDroplet(service: opened.tray)] + droplets
         } catch {
             Log.app.error("Storage unavailable: \(String(describing: error), privacy: .private)")
             problem = error as? any UserFacingError ?? StorageError.cannotOpen(reason: error.localizedDescription)

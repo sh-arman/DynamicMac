@@ -22,7 +22,6 @@ Building needs a Mac with Xcode 27. On Linux, rely on the CI workflow and say so
 - Warnings are errors. Do not silence concurrency errors with `@unchecked Sendable` or `nonisolated(unsafe)` without a written reason.
 - No placeholder features. A module is added in the milestone that uses it.
 - Ask before adding a dependency, an entitlement or a permission.
-- Start a milestone in `IMPLEMENTATION_PLAN.md` only after the owner approves it.
 
 ## Reporting
 
