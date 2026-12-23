@@ -16,7 +16,7 @@ public struct PresetPicker: View {
         let current = island.currentPreset
         VStack(alignment: .leading, spacing: Spacing.medium) {
             LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.small), count: 4),
+                columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.small), count: 7),
                 spacing: Spacing.small
             ) {
                 ForEach(island.presets) { preset in
@@ -70,14 +70,14 @@ private struct PresetTile: View {
             VStack(spacing: Spacing.snug) {
                 sketch
                     .frame(maxWidth: .infinity)
-                    .frame(height: 78, alignment: .top)
+                    .frame(height: 60, alignment: .top)
                     .background(.primary.opacity(0.06))
                     .rounded(Radius.card)
                     .overlay {
                         RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                             .strokeBorder(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), lineWidth: 2)
                     }
-                Text(preset.name).font(.caption).lineLimit(1).foregroundStyle(isSelected ? .primary : .secondary)
+                Text(preset.name).font(.caption2).lineLimit(1).foregroundStyle(isSelected ? .primary : .secondary)
             }
             .contentShape(.rect)
         }
@@ -88,11 +88,11 @@ private struct PresetTile: View {
 
     private var sketch: some View {
         let places = WidgetGrid.places(island.cards(of: preset)).filter { $0.row < preset.rows }
-        let (width, unit, gap) = (preset.width / 9, 7.0, 2.0)
-        let column = (width - 8 - 2 * gap) / 3
+        let (width, unit, gap) = (preset.width / 12, 5.2, 1.6)
+        let column = (width - 6 - 2 * gap) / 3
         let rows = Double(min(WidgetGrid.rows(places), preset.rows))
         return ZStack(alignment: .topLeading) {
-            IslandShape(topRadius: 0, bottomRadius: 7 * preset.corners, flare: 3).fill(.black).padding(.horizontal, -3)
+            IslandShape(topRadius: 0, bottomRadius: 6 * preset.corners, flare: 3).fill(.black).padding(.horizontal, -3)
             ForEach(places.indices, id: \.self) { index in
                 let place = places[index]
                 let units = Double(min(place.card.units, preset.rows - place.row))
@@ -102,9 +102,9 @@ private struct PresetTile: View {
                         width: Double(place.card.columns) * (column + gap) - gap, height: units * (unit + gap) - gap
                     )
                     .offset(
-                        x: 4 + Double(place.column) * (column + gap), y: 10 + Double(place.row) * (unit + gap))
+                        x: 3 + Double(place.column) * (column + gap), y: 8 + Double(place.row) * (unit + gap))
             }
         }
-        .frame(width: width, height: 14 + max(rows, 2) * (unit + gap) - gap, alignment: .topLeading)
+        .frame(width: width, height: 11 + max(rows, 2) * (unit + gap) - gap, alignment: .topLeading)
     }
 }

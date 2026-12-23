@@ -276,6 +276,15 @@ struct AppShellTests {
         reloaded.step("a", forward: true)
         reloaded.step("new", forward: true)
         #expect(reloaded.widgets.map(\.info.id) == ["b", "a", "c", "new"])
+        // One that is in the island trades places, and a new one takes over the place and its size.
+        reloaded.put("c", inPlaceOf: "a")
+        #expect(reloaded.widgets.map(\.info.id) == ["b", "c", "a", "new"])
+        #expect(reloaded.columns["c"] == 2 && reloaded.columns["a"] == 1)
+        reloaded.setEnabled(false, "new")
+        reloaded.put("new", inPlaceOf: "c")
+        #expect(reloaded.widgets.map(\.info.id) == ["b", "new", "a"])
+        #expect(reloaded.unused.map(\.info.id) == ["c"])
+        #expect(reloaded.columns["new"] == 2)
         reloaded.setColumns(9, "a")
         #expect(reloaded.columns["a"] == 3)
         // Widths from before version 0.3.

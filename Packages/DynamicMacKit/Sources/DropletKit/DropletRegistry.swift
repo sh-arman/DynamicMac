@@ -98,6 +98,19 @@ public final class DropletRegistry {
         setEnabled(true, id)
     }
 
+    /// Puts a Droplet where another one is, in the same size. One that is in the island already trades places with it.
+    /// Otherwise the other one leaves.
+    public func put(_ id: String, inPlaceOf target: String) {
+        guard id != target, let from = order.firstIndex(of: id), let to = order.firstIndex(of: target) else { return }
+        order.swapAt(from, to)
+        (columns[id], columns[target]) = (columns[target], columns[id])
+        defaults.set(order, forKey: Self.orderKey)
+        defaults.set(columns, forKey: Self.columnsKey)
+        guard !enabledIDs.contains(id) else { return }
+        setEnabled(true, id)
+        setEnabled(false, target)
+    }
+
     /// Moves a Droplet past its neighbor in the island.
     public func step(_ id: String, forward: Bool) {
         guard let droplet = droplets.first(where: { $0.info.id == id }) else { return }

@@ -3,137 +3,276 @@ import DropletKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Lets the user drag Droplets into, out of and around the island. Every drag also has a button or an action.
+/// A drawing of the open island whose places can be filled, moved and cleared, and a list of everything else.
+/// Every drag also has a menu or a button.
 public struct LayoutEditor: View {
     private let registry: DropletRegistry
+    private let rows: Int
     private let options: (String) -> (() -> Void)?
     @Environment(\.look) private var look
-    @State private var isOverShelf = false
     /// The Droplet on the pointer.
     @State private var dragged: String?
+    @State private var isOverShelf = false
+    @State private var isOverEnd = false
 
     /// `options` gives the action that shows the settings of a Droplet, if it has any.
-    public init(registry: DropletRegistry, options: @escaping (String) -> (() -> Void)? = { _ in nil }) {
+    public init(
+        registry: DropletRegistry, rows: Int, options: @escaping (String) -> (() -> Void)? = { _ in nil }
+    ) {
         self.registry = registry
+        self.rows = rows
         self.options = options
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
-            group("Home", registry.widgets)
-            group("Tabs", registry.pages)
-            group("Buttons", registry.buttons)
-            VStack(alignment: .leading, spacing: Spacing.snug) {
-                caption("Not in the island")
-                if registry.unused.isEmpty {
-                    Text("Drag a feature here to remove it")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, minHeight: 34)
-                } else {
-                    tiles(registry.unused)
-                }
-            }
-            .padding(Spacing.small)
-            .background {
-                RoundedRectangle(cornerRadius: look.radius(Radius.card), style: .continuous)
-                    .strokeBorder(
-                        isOverShelf ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.2)),
-                        style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-            }
-            .contentShape(.rect)
-            .onDrop(of: [.plainText], isTargeted: $isOverShelf) { _ in
-                guard let dragged, registry.enabledIDs.contains(dragged) else { return false }
-                registry.setEnabled(false, dragged)
-                self.dragged = nil
-                return true
-            }
+            island
+            shelf
         }
         .animation(look.motion.quick, value: registry.order)
         .animation(look.motion.quick, value: registry.enabledIDs)
+        .animation(look.motion.quick, value: registry.columns)
     }
 
-    private func group(_ title: String, _ droplets: [any Droplet]) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.snug) {
-            caption(title)
-            tiles(droplets)
+    // MARK: The island
+
+    private var island: some View {
+        VStack(spacing: Spacing.small) {
+            HStack(spacing: Spacing.snug) {
+                strip("Tabs", registry.pages)
+                Spacer(minLength: Spacing.large)
+                strip("Buttons", registry.buttons)
+            }
+            WidgetGrid(spacing: Spacing.snug, unit: 34) {
+                ForEach(registry.widgets, id: \.info.id) { droplet in
+                    place(droplet)
+                        .layoutValue(key: WidgetGrid.Size.self, value: registry.card(for: droplet, rows: rows))
+                }
+            }
+            addPlace
+        }
+        .padding(Spacing.medium)
+        .background(.black, in: .rect(cornerRadius: look.radius(Radius.widget), style: .continuous))
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func strip(_ title: String, _ droplets: [any Droplet]) -> some View {
+        HStack(spacing: Spacing.tiny) {
+            Text(title).font(.badge).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+            ForEach(droplets, id: \.info.id) { place($0) }
         }
     }
 
-    private func caption(_ title: String) -> some View {
-        Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+    private func place(_ droplet: any Droplet) -> some View {
+        Place(info: droplet.info, registry: registry, showOptions: options(droplet.info.id), dragged: $dragged)
     }
 
-    private func tiles(_ droplets: [any Droplet]) -> some View {
-        LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.snug), count: 3), spacing: Spacing.snug
-        ) {
-            ForEach(droplets, id: \.info.id) {
-                DropletTile(info: $0.info, registry: registry, showOptions: options($0.info.id), dragged: $dragged)
+    private var addPlace: some View {
+        let isDropped = dragged.map { !registry.enabledIDs.contains($0) } ?? false
+        return Menu {
+            ForEach(registry.unused, id: \.info.id) { droplet in
+                Button(droplet.info.name, systemImage: droplet.info.symbol) {
+                    registry.setEnabled(true, droplet.info.id)
+                }
             }
+        } label: {
+            Label(isDropped ? "Drop here to add it" : "Add a feature", systemImage: "plus")
+                .font(.badge)
+                .frame(maxWidth: .infinity)
+                .frame(height: 30)
+                .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .foregroundStyle(.secondary)
+        .disabled(registry.unused.isEmpty)
+        .dashedBorder(isOver: isOverEnd)
+        .onDrop(of: [.plainText], isTargeted: $isOverEnd) { _ in
+            defer { dragged = nil }
+            guard let dragged, !registry.enabledIDs.contains(dragged) else { return false }
+            if let last = registry.order.last, last != dragged {
+                registry.move(dragged, beside: last, after: true)
+            } else {
+                registry.setEnabled(true, dragged)
+            }
+            return true
+        }
+    }
+
+    // MARK: Everything else
+
+    private var shelf: some View {
+        VStack(alignment: .leading, spacing: Spacing.snug) {
+            Text("Not in the island").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+            if registry.unused.isEmpty {
+                Text("Every feature is in the island. Drag one here to remove it.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 34)
+            } else {
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.snug), count: 3),
+                    spacing: Spacing.snug
+                ) {
+                    ForEach(registry.unused, id: \.info.id) {
+                        ShelfTile(info: $0.info, registry: registry, dragged: $dragged)
+                    }
+                }
+            }
+        }
+        .padding(Spacing.small)
+        .dashedBorder(isOver: isOverShelf)
+        .contentShape(.rect)
+        .onDrop(of: [.plainText], isTargeted: $isOverShelf) { _ in
+            defer { dragged = nil }
+            guard let dragged, registry.enabledIDs.contains(dragged) else { return false }
+            registry.setEnabled(false, dragged)
+            return true
         }
     }
 }
 
-private struct DropletTile: View {
+extension View {
+    fileprivate func dashedBorder(isOver: Bool) -> some View {
+        overlay {
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .strokeBorder(
+                    isOver ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.22)),
+                    style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])
+                )
+                .allowsHitTesting(false)
+        }
+    }
+
+    fileprivate func dragSource(_ info: DropletInfo, _ dragged: Binding<String?>) -> some View {
+        onDrag {
+            dragged.wrappedValue = info.id
+            return NSItemProvider(object: info.id as NSString)
+        } preview: {
+            Label(info.name, systemImage: info.symbol).padding(Spacing.small)
+        }
+    }
+}
+
+/// A feature that waits to be used.
+private struct ShelfTile: View {
     let info: DropletInfo
     let registry: DropletRegistry
-    let showOptions: (() -> Void)?
     @Binding var dragged: String?
-    /// The side where a drop would land.
-    @State private var edge: HorizontalEdge?
-    @State private var width: CGFloat = 0
 
-    private var isOn: Bool { registry.enabledIDs.contains(info.id) }
+    private var kind: String {
+        switch info.placement {
+        case .page: "Tab"
+        case .widget: "Card"
+        case .button: "Button"
+        }
+    }
 
     var body: some View {
-        HStack(spacing: Spacing.hair) {
+        HStack(spacing: Spacing.snug) {
             Image(systemName: info.symbol).foregroundStyle(.tint).frame(width: 22)
-            Text(info.name).font(.callout).lineLimit(1).padding(.leading, Spacing.tiny)
+            Text(info.name).font(.callout).lineLimit(1)
+            Text(kind).font(.caption).foregroundStyle(.secondary)
             Spacer(minLength: 0)
-            if isOn {
-                if let showOptions { IconButton("\(info.name) settings", symbol: "gearshape", action: showOptions) }
-                if info.placement == .widget { widthMenu }
-            }
-            IconButton(
-                isOn ? "Remove \(info.name)" : "Add \(info.name)",
-                symbol: isOn ? "minus.circle.fill" : "plus.circle.fill"
-            ) { registry.setEnabled(!isOn, info.id) }
+            IconButton("Add \(info.name)", symbol: "plus.circle.fill") { registry.setEnabled(true, info.id) }
         }
         .padding(.leading, Spacing.snug)
         .padding(.vertical, 5)
         .cardSurface(radius: Radius.control)
+        .contentShape(.rect)
+        .dragSource(info, $dragged)
+        .help(info.summary)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(info.name)
+    }
+}
+
+/// One place in the island, with what is in it.
+private struct Place: View {
+    enum Target { case before, inside, after }
+
+    let info: DropletInfo
+    let registry: DropletRegistry
+    let showOptions: (() -> Void)?
+    @Binding var dragged: String?
+    /// Where a drop would land.
+    @State private var target: Target?
+    @State private var width: CGFloat = 0
+    @State private var isHovered = false
+
+    private var isCard: Bool { info.placement == .widget }
+
+    var body: some View {
+        HStack(spacing: Spacing.tiny) {
+            Image(systemName: info.symbol).font(.control).foregroundStyle(.tint)
+            if isCard { Text(info.name).font(.control).lineLimit(1) }
+            if isCard { Spacer(minLength: 0) }
+            menu
+            if isCard { IconButton("Remove \(info.name)", symbol: "xmark") { registry.setEnabled(false, info.id) } }
+        }
+        .padding(.leading, isCard ? Spacing.small : Spacing.snug)
+        .frame(maxWidth: isCard ? .infinity : nil, maxHeight: isCard ? .infinity : nil)
+        .frame(height: isCard ? nil : 28)
+        .background(
+            .white.opacity(target == .inside ? 0.32 : isHovered ? 0.2 : 0.13),
+            in: .rect(cornerRadius: Radius.control, style: .continuous)
+        )
+        .overlay {
+            if target == .inside {
+                RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(.tint, lineWidth: 2)
+            }
+        }
+        .overlay(alignment: target == .after ? .trailing : .leading) {
+            if target == .before || target == .after {
+                Capsule().fill(.tint).frame(width: 3).offset(x: target == .after ? 4.5 : -4.5)
+            }
+        }
         .contentShape(.rect)
         .background {
             GeometryReader { proxy in
                 Color.clear.onChange(of: proxy.size.width, initial: true) { width = $1 }
             }
         }
-        .overlay(alignment: edge == .trailing ? .trailing : .leading) {
-            if edge != nil {
-                Capsule().fill(.tint).frame(width: 3).offset(x: edge == .trailing ? 4.5 : -4.5)
-            }
-        }
-        .onDrag {
-            dragged = info.id
-            return NSItemProvider(object: info.id as NSString)
-        } preview: {
-            Label(info.name, systemImage: info.symbol).padding(Spacing.small)
-        }
+        .onHover { isHovered = $0 }
+        .dragSource(info, $dragged)
         .onDrop(
             of: [.plainText],
-            delegate: TileDrop(
-                id: info.id, isOn: isOn, width: width, registry: registry, dragged: $dragged, edge: $edge)
+            delegate: PlaceDrop(info: info, width: width, registry: registry, dragged: $dragged, target: $target)
         )
-        .help(info.summary)
+        .contextMenu { choices }
+        .help("\(info.name). Drag it to another place.")
         .accessibilityElement(children: .contain)
         .accessibilityLabel(info.name)
         .accessibilityAction(named: "Move earlier") { registry.step(info.id, forward: false) }
         .accessibilityAction(named: "Move later") { registry.step(info.id, forward: true) }
     }
 
-    private var widthMenu: some View {
+    private var menu: some View {
         Menu {
+            choices
+        } label: {
+            Image(systemName: "chevron.up.chevron.down").font(.badge).frame(width: 22, height: 24)
+                .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .foregroundStyle(.secondary)
+        .fixedSize()
+        .help("Choose what goes here")
+        .accessibilityLabel("Change \(info.name)")
+    }
+
+    @ViewBuilder private var choices: some View {
+        let unused = registry.unused.map(\.info).filter { $0.placement == info.placement }
+        let used = registry.droplets.map(\.info).filter {
+            $0.placement == info.placement && $0.id != info.id && registry.enabledIDs.contains($0.id)
+        }
+        if !unused.isEmpty { Section("Put here instead") { list(unused) } }
+        if !used.isEmpty { Section("Trade places with") { list(used) } }
+        if isCard {
             Picker(
                 "Width",
                 selection: Binding {
@@ -146,48 +285,55 @@ private struct DropletTile: View {
                 Text("Wide").tag(2)
                 Text("Full Width").tag(3)
             }
-            .pickerStyle(.inline)
-        } label: {
-            Image(systemName: "arrow.left.and.right").font(.control)
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .foregroundStyle(.secondary)
-        .frame(width: 28, height: 24)
-        .help("Width of \(info.name)")
-        .accessibilityLabel("Width of \(info.name)")
+        if let showOptions { Button("\(info.name) Settings…", systemImage: "gearshape", action: showOptions) }
+        Button("Remove from Island", systemImage: "minus.circle") { registry.setEnabled(false, info.id) }
+    }
+
+    private func list(_ infos: [DropletInfo]) -> some View {
+        ForEach(infos) { other in
+            Button(other.name, systemImage: other.symbol) { registry.put(other.id, inPlaceOf: info.id) }
+        }
     }
 }
 
-/// Shows on which side a feature lands, and puts it there. Text dragged from elsewhere is refused.
-private struct TileDrop: DropDelegate {
-    let id: String
-    let isOn: Bool
+/// The middle of a place takes a feature in, and its edges put one beside it. Text dragged from elsewhere is refused.
+private struct PlaceDrop: DropDelegate {
+    let info: DropletInfo
     let width: CGFloat
     let registry: DropletRegistry
     @Binding var dragged: String?
-    @Binding var edge: HorizontalEdge?
+    @Binding var target: Place.Target?
+
+    /// A tab cannot become a card, so a feature of another kind only joins the island in its own row.
+    private var fits: Bool {
+        registry.droplets.first { $0.info.id == dragged }?.info.placement == info.placement
+    }
+
+    private func target(at x: CGFloat) -> Place.Target? {
+        guard let dragged, dragged != info.id, fits else { return nil }
+        return x < width * 0.22 ? .before : x > width * 0.78 ? .after : .inside
+    }
 
     func validateDrop(info: DropInfo) -> Bool { dragged != nil }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
         // macOS can call this once more after the drop.
-        let isTarget = isOn && dragged != nil && dragged != id
-        let side: HorizontalEdge? = isTarget ? (info.location.x > width / 2 ? .trailing : .leading) : nil
-        if edge != side { edge = side }
+        let new = target(at: info.location.x)
+        if target != new { target = new }
         return DropProposal(operation: .move)
     }
 
-    func dropExited(info: DropInfo) { edge = nil }
+    func dropExited(info: DropInfo) { target = nil }
 
-    func performDrop(info: DropInfo) -> Bool {
-        defer { (dragged, edge) = (nil, nil) }
-        guard let dragged else { return false }
-        if isOn {
-            registry.move(dragged, beside: id, after: info.location.x > width / 2)
-        } else {
-            registry.setEnabled(false, dragged)
+    func performDrop(info drop: DropInfo) -> Bool {
+        defer { (dragged, target) = (nil, nil) }
+        guard let dragged, dragged != info.id else { return false }
+        switch target(at: drop.location.x) {
+        case .inside: registry.put(dragged, inPlaceOf: info.id)
+        case .before: registry.move(dragged, beside: info.id, after: false)
+        case .after: registry.move(dragged, beside: info.id, after: true)
+        case nil: registry.setEnabled(true, dragged)
         }
         return true
     }

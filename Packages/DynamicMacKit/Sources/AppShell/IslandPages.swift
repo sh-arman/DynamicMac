@@ -73,7 +73,7 @@ struct IslandPage: View {
 
 struct LayoutPage: View {
     let container: AppContainer
-    @State private var showsChanges = true
+    @State private var showsChanges = false
     @State private var isRestoring = false
 
     private var island: IslandManager { container.island }
@@ -83,22 +83,24 @@ struct LayoutPage: View {
         Section {
             PresetPicker(island: island).padding(.vertical, Spacing.tiny)
         } header: {
-            Text("Presets")
+            Text("1. Choose a layout")
         } footer: {
-            Text("A preset sets the size and the features. Your own arrangement is kept as Custom.")
+            Text("Each one sets the size and the features. Your own arrangement is kept as Custom.")
         }
         .onChange(of: island.arrangement) { if showsChanges { island.preview() } }
         Section {
-            LayoutEditor(registry: container.droplets) { id in
+            LayoutEditor(registry: container.droplets, rows: settings.rows) { id in
                 Self.pages[id].map { page in { container.settingsPage = page } }
             }
             .padding(.vertical, Spacing.tiny)
         } header: {
-            Text("Features")
+            Text("2. Choose what goes where")
         } footer: {
-            Text("Drag features to add, remove and reorder them. A feature that is not in the island does no work.")
+            Text(
+                "This is your open island. Drag a feature onto a place to put it there, or to the edge of a place to add it beside. The arrows on each place do the same with a click. A feature that is not in the island does no work."
+            )
         }
-        Section("Size") {
+        Section("3. Adjust the size") {
             LevelSlider("Width", value: $settings.width, in: IslandMetrics.widths, low: "Narrow", high: "Wide")
             LevelSlider(
                 "Height",
@@ -113,7 +115,7 @@ struct LayoutPage: View {
             LevelSlider("Corners", value: $settings.corners, in: 0.3...1.4, low: "Sharp", high: "Round")
         }
         Section {
-            Toggle("Show each change in the island for a moment", isOn: $showsChanges)
+            Toggle("Open the island for a moment after each change", isOn: $showsChanges)
             LabeledContent("You can also arrange it in the island itself.") {
                 Button("Edit in Island") { island.edit() }
             }

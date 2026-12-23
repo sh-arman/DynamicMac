@@ -330,7 +330,8 @@ private struct HomePage: View {
 
     var body: some View {
         if controller.isEditing {
-            ScrollView { LayoutEditor(registry: registry) }.scrollIndicators(.never)
+            ScrollView { LayoutEditor(registry: registry, rows: controller.layout.metrics.rows) }.scrollIndicators(
+                .never)
         } else if registry.cards.isEmpty {
             VStack(spacing: Spacing.small) {
                 Text(registry.widgets.isEmpty ? "Home is empty" : "Nothing is playing").font(.headline)

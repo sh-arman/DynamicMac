@@ -26,6 +26,8 @@ nonisolated struct WidgetGrid: Layout {
     }
 
     var spacing: CGFloat
+    /// Smaller in the drawing under Settings.
+    var unit = WidgetGrid.unit
 
     static func places(_ cards: [Card]) -> [Place] {
         var taken: Set<SIMD2<Int>> = []
@@ -64,13 +66,13 @@ nonisolated struct WidgetGrid: Layout {
 
     static func rows(_ places: [Place]) -> Int { places.map { $0.row + $0.card.units }.max() ?? 0 }
 
-    static func height(rows: Int, spacing: CGFloat) -> CGFloat {
+    static func height(rows: Int, spacing: CGFloat, unit: CGFloat = WidgetGrid.unit) -> CGFloat {
         CGFloat(rows) * unit + CGFloat(max(rows - 1, 0)) * spacing
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = Self.rows(Self.places(subviews.map { $0[Size.self] }))
-        return CGSize(width: proposal.width ?? 600, height: Self.height(rows: rows, spacing: spacing))
+        return CGSize(width: proposal.width ?? 600, height: Self.height(rows: rows, spacing: spacing, unit: unit))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -79,10 +81,10 @@ nonisolated struct WidgetGrid: Layout {
             subview.place(
                 at: CGPoint(
                     x: bounds.minX + CGFloat(place.column) * (column + spacing),
-                    y: bounds.minY + CGFloat(place.row) * (Self.unit + spacing)),
+                    y: bounds.minY + CGFloat(place.row) * (unit + spacing)),
                 proposal: ProposedViewSize(
                     width: CGFloat(place.card.columns) * (column + spacing) - spacing,
-                    height: Self.height(rows: place.card.units, spacing: spacing)))
+                    height: Self.height(rows: place.card.units, spacing: spacing, unit: unit)))
         }
     }
 
