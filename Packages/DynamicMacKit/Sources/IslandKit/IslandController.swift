@@ -362,9 +362,9 @@ final class IslandController {
 
 extension IslandSettings {
     var cardSpacing: CGFloat {
-        min(max(spacing, IslandMetrics.spacings.lowerBound), IslandMetrics.spacings.upperBound)
+        min(max(values.spacing, IslandMetrics.spacings.lowerBound), IslandMetrics.spacings.upperBound)
     }
-    var motionSpeed: Double { min(max(speed, 0.4), 2.5) }
+    var motionSpeed: Double { min(max(values.speed, 0.4), 2.5) }
 }
 
 extension DropletRegistry {

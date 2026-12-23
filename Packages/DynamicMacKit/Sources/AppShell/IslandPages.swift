@@ -74,6 +74,7 @@ struct IslandPage: View {
 struct LayoutPage: View {
     let container: AppContainer
     @State private var showsChanges = true
+    @State private var isRestoring = false
 
     private var island: IslandManager { container.island }
 
@@ -116,6 +117,12 @@ struct LayoutPage: View {
             LabeledContent("You can also arrange it in the island itself.") {
                 Button("Edit in Island") { island.edit() }
             }
+            Button("Restore Defaults…") { isRestoring = true }
+                .confirmationDialog("Restore the original island?", isPresented: $isRestoring) {
+                    Button("Restore Defaults", role: .destructive) { island.reset() }
+                } message: {
+                    Text("This resets everything under Island and Layout, and removes your saved presets.")
+                }
         }
     }
 
