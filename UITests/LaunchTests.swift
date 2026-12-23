@@ -84,7 +84,7 @@ final class LaunchTests: XCTestCase {
 
         // Without its icon the app keeps running, and its settings stay in reach.
         settings.buttons["General"].firstMatch.click()
-        let icon = settings.switches["Show the icon in the menu bar"]
+        let icon = settings.switches.element(boundBy: 2)
         XCTAssertTrue(icon.waitForExistence(timeout: 3))
         icon.click()
         XCTAssertTrue(app.statusItems.firstMatch.waitForNonExistence(timeout: 5))

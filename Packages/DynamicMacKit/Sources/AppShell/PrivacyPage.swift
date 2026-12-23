@@ -26,16 +26,6 @@ struct PrivacyPage: View {
                 "Copies that apps mark as private are always skipped. DynamicMac cannot recognize an ordinary password copied as plain text."
             )
         }
-        Section("Never save copies from") {
-            ForEach(settings.ignoredApps.sorted(by: { name($0) < name($1) }), id: \.self) { id in
-                LabeledContent(name(id)) {
-                    Button("Remove", systemImage: "minus.circle") { settings.ignoredApps.remove(id) }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                }
-            }
-            Button("Add App…", action: addApp)
-        }
         Section {
             PermissionRow(
                 "Clipboard", detail: "Saves what you copy.",
@@ -81,6 +71,16 @@ struct PrivacyPage: View {
             Text(
                 "Mail, events and what plays are never saved. The history is stored unencrypted in this Mac's user folder, like most apps' data. Turn on FileVault to protect it when the Mac is off. DynamicMac has no network access."
             )
+        }
+        Section("Never save copies from") {
+            ForEach(settings.ignoredApps.sorted(by: { name($0) < name($1) }), id: \.self) { id in
+                LabeledContent(name(id)) {
+                    Button("Remove", systemImage: "minus.circle") { settings.ignoredApps.remove(id) }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                }
+            }
+            Button("Add App…", action: addApp)
         }
         Section { DocumentButton(.privacy) }
     }

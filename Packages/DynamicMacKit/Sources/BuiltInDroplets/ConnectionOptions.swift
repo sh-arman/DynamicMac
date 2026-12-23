@@ -160,9 +160,9 @@ public struct SourceOptions: View {
         case .spotify:
             "Title, artist, position and controls come from the Spotify app on this Mac. Covers are missing, because Spotify only offers them online and DynamicMac has no internet access."
         case .safari:
-            "DynamicMac looks for open YouTube pages and reads nothing else. To pause, skip and seek, turn on Settings > Advanced > Show features for web developers in Safari, then Developer > Allow JavaScript from Apple Events. That setting lets every app you allow under Automation run scripts in your pages. Safari does not say which windows are private, so YouTube in a private window can show up too."
+            "DynamicMac checks the addresses of your tabs to find YouTube, and looks inside no other page. To pause, skip and seek, turn on Settings > Advanced > Show features for web developers in Safari, then Developer > Allow JavaScript from Apple Events. That setting lets every app you allow under Automation run scripts in your pages. Safari does not say which windows are private, so YouTube in a private window can show up too."
         case .chrome:
-            "DynamicMac looks for open YouTube pages and reads nothing else. Incognito windows are skipped. To pause, skip and seek, turn on View > Developer > Allow JavaScript from Apple Events in Chrome. That setting lets every app you allow under Automation run scripts in your pages."
+            "DynamicMac checks the addresses of your tabs to find YouTube, and looks inside no other page. Incognito windows are skipped. To pause, skip and seek, turn on View > Developer > Allow JavaScript from Apple Events in Chrome. That setting lets every app you allow under Automation run scripts in your pages."
         }
     }
 }
