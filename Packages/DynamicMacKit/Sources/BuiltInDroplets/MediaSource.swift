@@ -47,7 +47,10 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         case playPause, next, previous
         case seek(Double)
     }
+}
 
+/// AppleScript runs on the main thread.
+@MainActor extension MediaSource {
     func track() -> Track? {
         isBrowser ? browserTrack() : playerTrack()
     }
