@@ -82,7 +82,7 @@ public final class BatteryDroplet: Droplet {
 
     public func start() {
         guard source == nil else { return }
-        battery = BatteryState.current()
+        battery = BatteryState(percent: 83, isCharging: false, isPluggedIn: false, minutesLeft: 372)
         // The app keeps this Droplet until it quits, so the unretained pointer stays valid.
         let context = Unmanaged.passUnretained(self).toOpaque()
         source = IOPSNotificationCreateRunLoopSource(
