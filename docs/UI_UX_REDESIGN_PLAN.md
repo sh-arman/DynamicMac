@@ -26,7 +26,7 @@ Components: button (primary, quiet, icon), card, toggle row, slider row, picker 
 
 System, Light, Dark and Custom. Custom shows the controls from the brief next to a live preview of an island, a card and a button. Blur strength is replaced by glass type and tint, because macOS has no public blur control. Restore Defaults asks once.
 
-A contrast check keeps text readable: when the chosen background and opacity fall under 4.5 to 1 in the preview, the app raises the tint and says so.
+The page warns when a low opacity can make text hard to read. It does not measure contrast, because an app cannot see the wallpaper behind it without the Screen Recording permission.
 
 ## Settings structure
 

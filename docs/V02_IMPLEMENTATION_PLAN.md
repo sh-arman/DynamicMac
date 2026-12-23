@@ -27,6 +27,15 @@ Each one ends with a build on the owner's Mac, passing tests, updated documents 
 
 Milestones 1 to 4 need nothing from the owner except feedback. 5 needs the Apple account. 6 needs the Google and Microsoft registrations.
 
+### Milestone 1: result
+
+Built on 23 December 2026. 77 package tests and the UI walk pass. The walk switches light, dark and Custom, moves a slider and restores the defaults. Settings of version 0.2 still load.
+
+- Only Custom uses the fine controls. The other modes keep background, opacity and accent color.
+- Blur has no public control, so it is the choice between clear and frosted glass.
+- Checked in pictures: light, dark, Custom, and Reduce Transparency. Not checked: Increase Contrast, VoiceOver, macOS 14 to 26, the notch.
+- The processor use seen before did not come back in two starts of this version on the MacBook Pro.
+
 ## Permissions this would add
 
 | Permission | Milestone | For |
@@ -40,7 +49,7 @@ Each is confirmed with the owner in the milestone report before it is added.
 
 ## Tests
 
-The 74 tests stay. New ones cover appearance switching and persistence, reset, layout restore, purge by size, source priority, connection states, token expiry, mail and calendar settings, quiet hours and denied permissions. Integration reports use five separate labels: interface built, API built, sign-in tested, real data tested, full workflow verified.
+The 77 tests stay. New ones cover appearance switching and persistence, reset, layout restore, purge by size, source priority, connection states, token expiry, mail and calendar settings, quiet hours and denied permissions. Integration reports use five separate labels: interface built, API built, sign-in tested, real data tested, full workflow verified.
 
 ## Risks
 

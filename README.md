@@ -9,7 +9,7 @@ A native macOS app that turns the top of your screen into a small workspace. Eve
 - **Now playing:** Music, Spotify, and YouTube and YouTube Music in Safari and Chrome, with play, skip and seek.
 - **Calendar and mail:** your next events with a Join button and reminders, and unread mail from the Mail app.
 - **Your layout:** drag features in, out and around the island, and add the apps you use most.
-- **Your look:** light or dark, clear or frosted glass, and your own color.
+- **Your look:** light, dark or Custom: glass, colors, cards, edges, shadows, corners and motion, with a live preview.
 
 **Status:** version 0.2, for testing. Automated tests run on macOS 27. See [TESTING.md](TESTING.md) for what still needs a person and a real Mac.
 

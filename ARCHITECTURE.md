@@ -18,8 +18,8 @@ A module imports only modules below it.
 | `DropletKit` | Contract between a module and the island |
 | `PersistenceKit` | SQLite, migrations, search, content files |
 | `PlatformKit` | Wrappers around system services that tests replace |
-| `DesignSystem` | Spacing, surfaces, shared controls |
-| `CoreKit` | Logging and the user-facing error contract |
+| `DesignSystem` | Tokens, appearance settings, surfaces, shared controls |
+| `CoreKit` | Logging, the user-facing error contract, the settings store |
 
 A Droplet is either a page with its own tab or a widget on the Home tab. It does no work before `start` or after `stop`. To add one, conform to `Droplet` and register it in `AppContainer`.
 
@@ -28,6 +28,8 @@ A Droplet is either a page with its own tab or a widget on the Home tab. It does
 - **Dependency injection:** initializers only. `AppContainer` is the one place that creates services. Use a protocol where a test must replace the system, not everywhere.
 - **Errors:** each module has a typed error. Errors shown to people conform to `UserFacingError` and say how to recover. A denied permission is a state, not an error.
 - **Logging:** `Log` has one category per module. Content is never logged. Unknown error text is marked private.
+- **Settings:** one `Preferences` struct per feature, kept by `PreferenceStore`. Its coding keys are the names in the user defaults, so never rename them.
+- **Style:** views take sizes, fonts and motion from `Tokens.swift`, and round corners through `rounded`, `cardSurface` or `Look.radius`, so the user's appearance reaches all of them.
 - **State:** `@Observable` models on the main actor. The database is the only copy of stored data.
 
 ## Concurrency
