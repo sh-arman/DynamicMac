@@ -54,4 +54,11 @@ Record a result for each step. Nothing below is proved by CI.
 
 ## Versions
 
-Core workflows must pass on macOS 14, 15, 26 and 27 before a release. Virtual machines cover older versions but have no notch. Intel builds are produced but untested.
+| macOS | Checked |
+| --- | --- |
+| 27.0.1, virtual machine | Package tests, UI walk, release build |
+| 27.3, MacBook Pro 16-inch 2023 (M2 Pro) | 66 package tests, debug build, launch with throwaway data |
+| 26.7.3 and 15.8.3, virtual machines | The release build starts and keeps running |
+| 14 | Nothing. The compiler checks that newer APIs are guarded, but no GitHub machine was available. |
+
+Virtual machines have no notch. Intel builds are produced but untested.
