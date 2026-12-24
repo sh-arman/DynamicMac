@@ -100,6 +100,7 @@ Record a result for each step. Nothing below is proved by CI.
 | --- | --- |
 | 27.0.1, virtual machine | Package tests, UI walk, release build |
 | 27.3, MacBook Pro 16-inch 2023 (M2 Pro) | 74 package tests, release build, AppleScripts for Safari, Chrome, Music and Mail compile |
+| 27.3, the same Mac, build 24 | YouTube in Chrome with Allow JavaScript from Apple Events on: works, reported by the owner on 23 December 2026. Not itemized: which buttons were tried |
 | 26.7.3 and 15.8.3, virtual machines | The release build starts and keeps running |
 | 14 | Nothing. The compiler checks that newer APIs are guarded, but no GitHub machine was available. |
 
