@@ -84,6 +84,20 @@ final class LaunchTests: XCTestCase {
             expectOneWindow(app)
             capture("7 Main \(place)")
         }
+        for (place, title, choice) in [
+            ("Mail", "Connect Mail", "Gmail"), ("Calendar", "Connect Calendar", "Google Calendar"),
+        ] {
+            main.buttons["place.\(place)"].click()
+            let menu = main.descendants(matching: .any).matching(
+                NSPredicate(format: "label == %@ OR title == %@", title, title)
+            ).firstMatch
+            XCTAssertTrue(menu.waitForExistence(timeout: 3), title)
+            menu.click()
+            XCTAssertTrue(app.menuItems[choice].waitForExistence(timeout: 3), choice)
+            capture("7 Main \(title)")
+            app.typeKey(.escape, modifierFlags: [])
+        }
+        main.buttons["place.Cleaner"].click()
         main.buttons["Options"].click()
         XCTAssertTrue(main.buttons["Hide Options"].waitForExistence(timeout: 3))
         Thread.sleep(forTimeInterval: 1)
@@ -147,18 +161,26 @@ final class LaunchTests: XCTestCase {
 
         // Battery was removed above. Dragging it onto another feature brings it back.
         let battery = settings.staticTexts["Battery"].firstMatch
-        settings.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.7)).scroll(byDeltaX: 0, deltaY: -150)
-        Thread.sleep(forTimeInterval: 1)
-        battery.click(
-            forDuration: 0.5, thenDragTo: settings.staticTexts["Timer"].firstMatch, withVelocity: .slow,
-            thenHoldForDuration: 0.5)
+        let timer = settings.staticTexts["Timer"].firstMatch
+        let middle = settings.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.7))
+        for _ in 0..<10 where !(battery.exists && battery.isHittable && timer.exists && timer.isHittable) {
+            middle.scroll(byDeltaX: 0, deltaY: -50)
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        capture("8 Settings before drag")
+        battery.click(forDuration: 0.5, thenDragTo: timer, withVelocity: .slow, thenHoldForDuration: 0.5)
         Thread.sleep(forTimeInterval: 1)
         capture("8 Settings after drag")
         XCTAssertTrue(settings.buttons["Remove Battery"].waitForExistence(timeout: 3))
         Thread.sleep(forTimeInterval: 3)
 
         openPage("About", in: settings)
-        settings.buttons["Privacy Policy…"].click()
+        let policy = settings.buttons["Privacy Policy…"]
+        for _ in 0..<5 where !(policy.exists && policy.isHittable) {
+            middle.scroll(byDeltaX: 0, deltaY: -200)
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        policy.click()
         let done = settings.sheets.buttons["Done"]
         XCTAssertTrue(done.waitForExistence(timeout: 3))
         capture("8 Settings privacy policy")
