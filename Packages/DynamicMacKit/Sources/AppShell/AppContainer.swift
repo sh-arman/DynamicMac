@@ -264,6 +264,9 @@ public final class AppContainer {
         } else if general.opensSettingsAtLaunch || !isReachable {
             openMain()
         }
+        #if MEASURE
+            Task { await Measurement(container: self).run() }
+        #endif
     }
 
     /// Everything the user made stays: clips, files, favorite apps, accounts and the folder with screenshots.
