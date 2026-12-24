@@ -45,6 +45,15 @@ jobs:
       - name: UI walk-through
         run: |
           xcodebuild test -project DynamicMac.xcodeproj -scheme DynamicMac -destination platform=macOS -resultBundlePath Launch.xcresult
+      # Sample data only. Small pictures in the log can be looked at without a Mac.
+      - name: Pictures
+        if: ${{ !cancelled() }}
+        run: |
+          xcrun xcresulttool export attachments --path Launch.xcresult --output-path shots
+          python3 -c "import json;[print(a['exportedFileName']+'|'+a['suggestedHumanReadableName']) for t in json.load(open('shots/manifest.json')) for a in t['attachments']]" | grep '\.png|' | while IFS='|' read -r file name; do
+            sips -s format jpeg -s formatOptions 65 -Z 1300 "shots/$file" --out /tmp/shot.jpg > /dev/null
+            echo "SHOT|$name|$(base64 -i /tmp/shot.jpg | tr -d '\n')"
+          done
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:

@@ -88,10 +88,11 @@ final class LaunchTests: XCTestCase {
             ("Mail", "Connect Mail", "Gmail"), ("Calendar", "Connect Calendar", "Google Calendar"),
         ] {
             main.buttons["place.\(place)"].click()
-            let menu = main.descendants(matching: .any).matching(
-                NSPredicate(format: "label == %@ OR title == %@", title, title)
-            ).firstMatch
-            XCTAssertTrue(menu.waitForExistence(timeout: 3), title)
+            let menu = main.descendants(matching: .any).matching(identifier: "connect").firstMatch
+            guard menu.waitForExistence(timeout: 3) else {
+                XCTFail("\(title) is missing: \(main.debugDescription)")
+                continue
+            }
             menu.click()
             XCTAssertTrue(app.menuItems[choice].waitForExistence(timeout: 3), choice)
             capture("7 Main \(title)")

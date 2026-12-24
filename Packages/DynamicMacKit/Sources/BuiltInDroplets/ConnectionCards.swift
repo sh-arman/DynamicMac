@@ -46,6 +46,8 @@ struct ConnectMenu: View {
             if let app, !app.isConnected { Button(app.name, action: app.connect) }
         }
         .fixedSize()
+        .accessibilityLabel(isEmpty ? title : "Accounts")
+        .accessibilityIdentifier("connect")
         .confirmationDialog(
             "Sign out of \(leaving?.address ?? "")?",
             isPresented: Binding {
