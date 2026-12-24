@@ -100,7 +100,13 @@ struct PaletteView: View {
             panel.frame(width: 620, height: 420).padding(.top, 90)
         }
         .onKeys(model.handle)
-        .onAppear { isSearching = true }
+        // The page below gives up the keyboard in the same moment, so the first try can come too early.
+        .task {
+            for _ in 0..<10 where !isSearching {
+                isSearching = true
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
     }
 
     private var panel: some View {

@@ -1,6 +1,27 @@
 import DesignSystem
 import SwiftUI
 
+/// The first step with mail, one menu.
+public struct MailStart: View {
+    private let droplet: MailDroplet
+    private let turnOn: () -> Void
+
+    /// - Parameter turnOn: Mail is off for new users, and connecting an account turns it on.
+    public init(droplet: MailDroplet, turnOn: @escaping () -> Void = {}) {
+        self.droplet = droplet
+        self.turnOn = turnOn
+    }
+
+    public var body: some View {
+        VStack(spacing: Spacing.medium) {
+            EmptyMessage("Connect your mail", detail: "See the newest messages here.", symbol: "envelope")
+                .fixedSize(horizontal: false, vertical: true)
+            ConnectMenu(droplet: droplet, willConnect: turnOn).controlSize(.large)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 /// The mail page: what is connected, and the newest messages of all accounts.
 public struct MailBoard: View {
     private let droplet: MailDroplet
@@ -13,13 +34,8 @@ public struct MailBoard: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
-            if isEmpty {
-                VStack(spacing: Spacing.medium) {
-                    EmptyMessage("Connect your mail", detail: "See the newest messages here.", symbol: "envelope")
-                        .fixedSize(horizontal: false, vertical: true)
-                    ConnectMenu(droplet: droplet).controlSize(.large)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if !droplet.hasMailbox {
+                MailStart(droplet: droplet)
             } else {
                 filters
                 list
@@ -35,8 +51,6 @@ public struct MailBoard: View {
             if !ids.contains(source) { source = MailDroplet.everything }
         }
     }
-
-    private var isEmpty: Bool { droplet.online.connected.isEmpty && !droplet.usesMailApp }
 
     private var problem: String? {
         droplet.online.problem

@@ -42,8 +42,16 @@ private struct ClipStrip: View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             HStack(spacing: Spacing.small) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                TextField("Search your copies", text: $model.query.text).textFieldStyle(.plain).font(.headline)
-                    .focused($isSearching)
+                // macOS draws its own prompt too high when the field gets the keyboard while the island opens.
+                TextField("Search your copies", text: $model.query.text, prompt: Text(verbatim: " "))
+                    .textFieldStyle(.plain).focused($isSearching)
+                    .overlay(alignment: .leading) {
+                        if model.query.text.isEmpty {
+                            Text("Search your copies").foregroundStyle(.secondary).allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .font(.headline)
                 if service.status != .watching { WatchStatus(service: service) }
                 Button("All Clips", systemImage: "macwindow", action: openHistory)
                     .buttonStyle(.borderless)

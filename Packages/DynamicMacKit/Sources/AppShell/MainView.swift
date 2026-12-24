@@ -164,8 +164,12 @@ private struct PageRouter: View {
                 CalendarBoard(droplet: $0)
             }
         case .mail:
-            droplet(container.integrations.mail) {
-                MailBoard(droplet: $0)
+            let mail = container.integrations.mail
+            if mail.hasMailbox || container.droplets.enabledIDs.contains(mail.info.id) {
+                droplet(mail) { MailBoard(droplet: $0) }
+            } else {
+                MailStart(droplet: mail) { container.droplets.setEnabled(true, mail.info.id) }
+                    .cardSurface(radius: Radius.widget)
             }
         case .music:
             droplet(container.integrations.music) {

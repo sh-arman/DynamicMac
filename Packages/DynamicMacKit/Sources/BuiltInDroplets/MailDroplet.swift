@@ -271,6 +271,7 @@ public final class MailDroplet: Droplet {
     public func makeView() -> AnyView { AnyView(MailWidget(info: info, droplet: self)) }
 
     /// The Mail app is in use and has answered. It answers only while it is open.
+    public var hasMailbox: Bool { !online.connected.isEmpty || usesMailApp }
     var usesMailApp: Bool { settings.usesMailApp && (access == .granted || inboxes[Self.mailApp] != nil) }
 
     /// Opens Mail if needed, asks macOS once, and leads to System Settings after a no.

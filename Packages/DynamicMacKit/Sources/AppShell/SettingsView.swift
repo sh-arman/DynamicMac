@@ -260,6 +260,12 @@ struct SettingsForm: View {
                 MailOptions(droplet: mail)
                 notification(.mail)
             }
+            if !mail.hasMailbox, !container.droplets.enabledIDs.contains(mail.info.id) {
+                Section {
+                    MailStart(droplet: mail) { container.droplets.setEnabled(true, mail.info.id) }
+                        .padding(.vertical, Spacing.large)
+                }
+            }
         case .music:
             integration(music.info) {
                 MusicOptions(droplet: music)

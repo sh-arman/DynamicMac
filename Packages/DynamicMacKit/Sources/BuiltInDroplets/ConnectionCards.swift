@@ -17,6 +17,7 @@ struct ConnectMenu: View {
     /// What to call Gmail and Outlook here.
     let name: (OnlineProvider) -> String
     let app: MacApp?
+    var willConnect: () -> Void = {}
     @State private var leaving: OnlineAccount?
 
     var body: some View {
@@ -39,11 +40,17 @@ struct ConnectMenu: View {
             ForEach(OnlineProvider.allCases) { provider in
                 let isAvailable = OnlineProvider.available.contains(provider)
                 Button(isAvailable ? name(provider) : "\(name(provider)) (coming soon)") {
+                    willConnect()
                     Task { await online.signIn(to: provider) }
                 }
                 .disabled(!isAvailable || online.isSigningIn)
             }
-            if let app, !app.isConnected { Button(app.name, action: app.connect) }
+            if let app, !app.isConnected {
+                Button(app.name) {
+                    willConnect()
+                    app.connect()
+                }
+            }
         }
         .fixedSize()
         .accessibilityLabel(isEmpty ? title : "Accounts")
@@ -64,13 +71,14 @@ struct ConnectMenu: View {
 }
 
 extension ConnectMenu {
-    init(droplet: MailDroplet) {
+    init(droplet: MailDroplet, willConnect: @escaping () -> Void = {}) {
         self.init(
             title: "Connect Mail", online: droplet.online, name: \.name,
             app: MailDroplet.isAvailable
                 ? MacApp(
                     name: "Apple Mail", isConnected: droplet.usesMailApp, connect: droplet.connectMailApp,
-                    disconnect: { droplet.settings.usesMailApp = false }) : nil)
+                    disconnect: { droplet.settings.usesMailApp = false }) : nil,
+            willConnect: willConnect)
     }
 
     init(droplet: CalendarDroplet) {

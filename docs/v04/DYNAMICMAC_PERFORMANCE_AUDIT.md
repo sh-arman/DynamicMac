@@ -141,3 +141,5 @@ The night of 23 December, 60 s each, with the Mac in use, so the other programs 
 
 - **Video with the window open:** about half of the app's work was SwiftUI drawing the card again. Every look at the player changed the position, and with it the whole card. Since build 26 a player that only goes on changes nothing but its time row, and a long title scrolls three times instead of for ever. Not measured yet.
 - **Not measured:** a video with the window closed, with and without the app.
+
+Build 26 on 24 December, 16 h 13 min after its start (part of that with the Mac locked): 27 s of processor time in all, 95 to 100 MB, peak 167 MB, no crash. With the window closed and a Chrome video playing for 10 of 12 checks it used 2.4% of a core over 60 s. The window open during a video is not measured for this build.

@@ -19,8 +19,8 @@ struct PrivacyPage: View {
                 music.settings.loadsVideoPictures && container.droplets.enabledIDs.contains(music.info.id)
             if online.isEmpty {
                 fact(
-                    loadsPictures ? "Nothing else goes online" : "Nothing goes online",
-                    "Your copies, files and notes never leave this Mac. Mail and calendars go online only after you sign in to Gmail or Outlook here.",
+                    loadsPictures ? "Copies, files and notes stay here" : "Nothing goes online",
+                    "They never leave this Mac. Mail and calendars go online only after you sign in to Gmail or Outlook here.",
                     "network.slash")
             } else {
                 fact(

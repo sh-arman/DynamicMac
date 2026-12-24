@@ -40,7 +40,7 @@ struct OnboardingView: View {
                     "capsule.tophalf.filled")
                 feature("Clipboard history", "Press ⇧⌘V to search everything you copied.", "doc.on.clipboard")
                 feature(
-                    "Meetings, mail and music", "Connect them in the island or in Settings, under Integrations.",
+                    "Meetings, mail and music", "Connect them on their pages in this window.",
                     "link")
                 feature("File tray", "Drag files to the island and take them out anywhere.", "tray.and.arrow.down")
             }
