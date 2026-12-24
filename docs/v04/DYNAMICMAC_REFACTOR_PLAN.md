@@ -65,3 +65,13 @@ Two causes of heat are small and safe. They go into milestone 1, because the pag
 | Milestone 7 | Once: turn on Developer mode in Chrome and drag the folder. Or later the Chrome Web Store, for a one-time fee |
 
 New permissions: none for milestones 1 to 5. Writing events straight to Google or Outlook would need a wider permission there and is asked for separately. Events can be written today through the calendars on the Mac.
+
+## Results, 24 December 2026
+
+**Run:** 196 package tests on the MacBook Pro (macOS 27.3), a Release build, and a click-through of every page on a cloud Mac with sample data (macOS 27.0.1): welcome, island, clipboard, notes, calculator, all main pages, both connect menus, command search, all 23 settings pages, a drag in the layout, downloads, notices, and a real clean into the Trash. All four walks passed at c9ac9f7.
+
+**Seen by the owner:** YouTube in Chrome with Chrome's own option turned on.
+
+**Not tested:** a real Gmail or Google Calendar sign-in, a real Apple Mail account in the new page, YouTube in Safari with controls, Spotify, macOS 14 and 15 with this version, Intel Macs, and the heat of a playing video with and without the app.
+
+**Not available:** direct Outlook sign-in. It needs a Microsoft app registration first.
