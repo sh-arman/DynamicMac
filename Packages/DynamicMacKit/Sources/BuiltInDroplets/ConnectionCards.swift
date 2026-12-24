@@ -19,6 +19,7 @@ struct ConnectMenu: View {
     let app: MacApp?
     var willConnect: () -> Void = {}
     @State private var leaving: OnlineAccount?
+    @State private var isShowingSteps = false
 
     var body: some View {
         let isEmpty = online.connected.isEmpty && app?.isConnected != true
@@ -38,12 +39,15 @@ struct ConnectMenu: View {
                 }
             }
             ForEach(OnlineProvider.allCases) { provider in
-                let isAvailable = OnlineProvider.available.contains(provider)
-                Button(isAvailable ? name(provider) : "\(name(provider)) (coming soon)") {
-                    willConnect()
-                    Task { await online.signIn(to: provider) }
+                if OnlineProvider.available.contains(provider) {
+                    Button(name(provider)) {
+                        willConnect()
+                        Task { await online.signIn(to: provider) }
+                    }
+                    .disabled(online.isSigningIn)
+                } else if app != nil {
+                    Button("\(name(provider))…") { isShowingSteps = true }
                 }
-                .disabled(!isAvailable || online.isSigningIn)
             }
             if let app, !app.isConnected {
                 Button(app.name) {
@@ -55,6 +59,14 @@ struct ConnectMenu: View {
         .fixedSize()
         .accessibilityLabel(isEmpty ? title : "Accounts")
         .accessibilityIdentifier("connect")
+        .sheet(isPresented: $isShowingSteps) {
+            if let app {
+                MacAccountSteps(app: app) {
+                    willConnect()
+                    app.connect()
+                }
+            }
+        }
         .confirmationDialog(
             "Sign out of \(leaving?.address ?? "")?",
             isPresented: Binding {
@@ -68,6 +80,43 @@ struct ConnectMenu: View {
             Text("Its mail and events leave DynamicMac. Nothing changes in the account.")
         }
     }
+}
+
+/// Outlook without a sign-in of its own: macOS holds the account, and its Mail or Calendar app shows it here.
+private struct MacAccountSteps: View {
+    let app: ConnectMenu.MacApp
+    let connect: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.medium) {
+            Text("Outlook through your Mac").font(.title3.bold())
+            Text("Free. Your Mac signs in, and \(app.name) passes it on to DynamicMac.").foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: Spacing.small) {
+                Label("Open Internet Accounts and press Add Account.", systemImage: "1.circle.fill")
+                Label("Choose Microsoft Exchange, also for outlook.com.", systemImage: "2.circle.fill")
+                Label("Sign in, and leave Mail and Calendars on.", systemImage: "3.circle.fill")
+                Label("Come back and press \(finish).", systemImage: "4.circle.fill")
+            }
+            Button("Open Internet Accounts") {
+                Automation.open("x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension")
+            }
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(finish) {
+                    dismiss()
+                    if !app.isConnected { connect() }
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(Spacing.large)
+        .frame(width: 400)
+    }
+
+    private var finish: String { app.isConnected ? "Done" : "Connect \(app.name)" }
 }
 
 extension ConnectMenu {

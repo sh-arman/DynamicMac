@@ -92,16 +92,23 @@ nonisolated struct OnlineEvent: Equatable, Sendable {
 nonisolated enum OnlineError: Error, Equatable {
     case cancelled, offline, signedOut, notAllowed, notSaved, unreadable
     case refused(Int)
+    /// The provider named a reason of its own, such as `invalid_client`.
+    case rejected(String)
+    /// The creator has not turned this service on at Google.
+    case serviceOff(String)
 
     func text(_ provider: String) -> String {
         switch self {
-        case .cancelled: "The sign-in was cancelled."
+        case .cancelled:
+            "The sign-in did not finish. If \(provider) showed “Access blocked”, it is not open to your address yet."
         case .offline: "\(provider) could not be reached. Check the internet connection."
         case .signedOut: "\(provider) needs you to sign in again."
-        case .notAllowed: "\(provider) did not get your permission for this. Connect again and allow it there."
+        case .notAllowed: "\(provider) did not get your permission for this. Connect again and tick every box there."
         case .notSaved: "The sign-in could not be saved in the Keychain."
         case .unreadable: "\(provider) sent an answer DynamicMac does not understand."
         case .refused(let status): "\(provider) refused the request (\(status))."
+        case .rejected(let reason): "\(provider) refused the sign-in (\(reason))."
+        case .serviceOff(let name): "\(name) is not turned on for DynamicMac yet. Only its creator can do that."
         }
     }
 }
@@ -278,8 +285,11 @@ nonisolated struct OnlineClient: Sendable {
         if status == 200 { return try Self.decode(data) }
         nonisolated struct Problem: Decodable { let error: String }
         let problem = try? JSONDecoder().decode(Problem.self, from: data).error
-        throw ["invalid_grant", "interaction_required"].contains(problem)
-            ? OnlineError.signedOut : OnlineError.refused(status)
+        switch problem {
+        case "invalid_grant", "interaction_required": throw OnlineError.signedOut
+        case let reason?: throw OnlineError.rejected(String(reason.prefix(40)))
+        case nil: throw OnlineError.refused(status)
+        }
     }
 
     private static func form(_ address: String, _ values: [String: String]) -> URLRequest {
@@ -512,9 +522,18 @@ nonisolated struct OnlineClient: Sendable {
         let (data, status) = try await load(request)
         switch status {
         case 200: return try Self.decode(data)
-        case 403: throw OnlineError.notAllowed
+        case 403: throw Self.refusal(data, from: url)
         default: throw OnlineError.refused(status)
         }
+    }
+
+    /// Google answers 403 for a missing permission, but also for a service that is off and for too many requests.
+    private static func refusal(_ data: Data, from url: URL) -> OnlineError {
+        let answer = String(decoding: data, as: UTF8.self)
+        if answer.contains("SERVICE_DISABLED") || answer.contains("accessNotConfigured") {
+            return .serviceOff(url.host() == "gmail.googleapis.com" ? "Gmail" : "Google Calendar")
+        }
+        return answer.contains("ateLimitExceeded") ? .refused(429) : .notAllowed
     }
 
     private static func decode<Value: Decodable>(_ data: Data, as type: Value.Type = Value.self) throws -> Value {

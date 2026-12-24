@@ -47,8 +47,7 @@ public final class OnlineAccounts {
             let new = try await signIn.run(OnlineClient(provider: provider, load: load))
             try await add(new, from: provider)
         } catch {
-            let error = error as? OnlineError ?? .offline
-            if error != .cancelled { problem = error.text(provider.name) }
+            problem = (error as? OnlineError ?? .offline).text(provider.name)
         }
     }
 

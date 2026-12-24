@@ -744,6 +744,29 @@ struct AppShellTests {
         }
     }
 
+    @Test func namesWhyGoogleRefuses() async throws {
+        func client(_ status: Int, _ answer: String) -> OnlineClient {
+            OnlineClient(provider: .gmail, clientID: "id") { _ in (Data(answer.utf8), status) }
+        }
+        let (tokens, day) = (try Self.tokens(), DateInterval(start: .now, duration: 60))
+        let account = OnlineAccount(provider: .gmail, address: "a@example.com")
+        let off = client(403, #"{"error":{"details":[{"reason":"SERVICE_DISABLED"}]}}"#)
+        await #expect(throws: OnlineError.serviceOff("Google Calendar")) {
+            _ = try await off.events(tokens, in: day)
+        }
+        await #expect(throws: OnlineError.serviceOff("Gmail")) {
+            _ = try await off.inbox(tokens, of: account, known: [])
+        }
+        let busy = client(403, #"{"error":{"errors":[{"reason":"rateLimitExceeded"}]}}"#)
+        await #expect(throws: OnlineError.refused(429)) { _ = try await busy.events(tokens, in: day) }
+        await #expect(throws: OnlineError.rejected("invalid_client")) {
+            _ = try await client(401, #"{"error":"invalid_client"}"#).exchange("c", verifier: "v")
+        }
+        await #expect(throws: OnlineError.signedOut) {
+            _ = try await client(400, #"{"error":"invalid_grant"}"#).renew("r")
+        }
+    }
+
     @Test func anEventInTwoCalendarsCountsOnce() {
         func event(_ id: String, _ title: String, _ start: Double) -> CalendarDroplet.Event {
             CalendarDroplet.Event(
