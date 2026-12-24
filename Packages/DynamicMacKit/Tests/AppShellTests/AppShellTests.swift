@@ -926,6 +926,23 @@ struct AppShellTests {
         #expect(track.position(at: now.addingTimeInterval(4), checkedAt: now) == 90)
     }
 
+    @Test func aPlayerThatOnlyGoesOnChangesNothing() {
+        let now = Date.now
+        let old = MediaSource.Track(title: "Song", artist: "", duration: 100, position: 10, isPlaying: true)
+        func isAsExpected(_ change: (inout MediaSource.Track) -> Void) -> Bool {
+            var new = old
+            new.position = 14
+            change(&new)
+            return MediaSource.isAsExpected([.music: [new]], after: [.music: [old]], since: now - 4, now: now)
+        }
+        #expect(isAsExpected { _ in })
+        #expect(!isAsExpected { $0.position = 40 })
+        #expect(!isAsExpected { $0.position = 10 })
+        #expect(!isAsExpected { $0.isPlaying = false })
+        #expect(!isAsExpected { $0.title = "Next" })
+        #expect(!MediaSource.isAsExpected([:], after: [.music: [old]], since: now, now: now))
+    }
+
     @Test func readsWhatAYouTubePageReports() {
         let tab = MediaSource.Tab(window: 1, index: 2)
         let live = #"{"title":"Song","artist":"Band","duration":null,"position":3.5,"playing":true}"#

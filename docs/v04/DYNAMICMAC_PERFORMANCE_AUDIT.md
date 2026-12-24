@@ -129,3 +129,15 @@ The same Mac, 23 December 2026, 60 s each, nobody using it, no video. It is stil
 - **Memory:** 71 MB with the window open and 24 MB closed, soon after a start. Build 23 stood at 168 MB after 22 minutes of use. Whether that levels off is not known.
 - **Text in pictures (P8):** 50 pictures in a row end at 26 MB, with a peak of 377 MB.
 - **After an install (P9):** `siriactionsd` again used one core for about three minutes, then went quiet.
+
+The night of 23 December, 60 s each, with the Mac in use, so the other programs vary a lot:
+
+| Case | DynamicMac | WindowServer | Graphics | Memory |
+| --- | --- | --- | --- | --- |
+| Build 24, window open, video in Safari | 12.1% | 25.3% | 26.6% | 133 MB after 4 h 28 min, peak 226 MB |
+| Build 25, window open, video for part of the time | 10.2% | 35.4% | 20.5% | 96 MB |
+| Build 25, window closed, no video (two rounds) | 2.0%, 5.7% | 18.6%, 17.5% | 5.5%, 10.1% | 28 MB, 104 MB |
+| Without the app, no video | – | 18.4% | 8.4% | – |
+
+- **Video with the window open:** about half of the app's work was SwiftUI drawing the card again. Every look at the player changed the position, and with it the whole card. Since build 26 a player that only goes on changes nothing but its time row, and a long title scrolls three times instead of for ever. Not measured yet.
+- **Not measured:** a video with the window closed, with and without the app.

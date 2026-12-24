@@ -61,7 +61,9 @@ public final class MusicDroplet: Droplet {
     private(set) var glow: NSImage?
     /// What each source has open, what plays first.
     private(set) var tracks: [MediaSource: [MediaSource.Track]] = [:]
-    private(set) var checkedAt: Date?
+    /// When the positions in `tracks` were true.
+    private(set) var positionsAt: Date?
+    @ObservationIgnored private var checkedAt: Date?
     private(set) var access: [MediaSource: Automation.Access] = [:]
     /// The user looks at the tab that plays, so a button that shows it would do nothing.
     private(set) var isInView = false
@@ -196,7 +198,8 @@ public final class MusicDroplet: Droplet {
         pageTask?.cancel()
         chrome.stop()
         task = nil
-        (source, track, artwork, checkedAt, guide) = (nil, nil, nil, nil, nil)
+        (source, track, artwork, guide) = (nil, nil, nil, nil)
+        (checkedAt, positionsAt) = (nil, nil)
         tracks = [:]
     }
 
@@ -258,7 +261,12 @@ public final class MusicDroplet: Droplet {
         }
         // It may have been turned off while an app was thinking.
         guard task != nil else { return }
-        if tracks != self.tracks { self.tracks = tracks }
+        // Each change draws the card again, so a player that only went on changes nothing.
+        if MediaSource.isAsExpected(tracks, after: self.tracks, since: positionsAt) {
+            tracks = self.tracks
+        } else {
+            (self.tracks, positionsAt) = (tracks, .now)
+        }
         // What already played when the app started is not news.
         let isFirstLook = checkedAt == nil
         checkedAt = .now
@@ -481,7 +489,7 @@ private struct MusicWidget: View {
         Group {
             if let track = droplet.track, let source = droplet.source {
                 Player(
-                    track: track, source: source, artwork: droplet.artwork, checkedAt: droplet.checkedAt,
+                    track: track, source: source, artwork: droplet.artwork, checkedAt: droplet.positionsAt,
                     send: droplet.send, show: droplet.show
                 ) { droplet.allowControls() }
             } else {
@@ -563,6 +571,7 @@ struct Player: View {
     let send: (MediaSource.Command) -> Void
     let show: () -> Void
     let allowControls: () -> Void
+    @State private var openedAt = Date.now
 
     var body: some View {
         VStack(spacing: Spacing.small) {
@@ -606,7 +615,7 @@ struct Player: View {
 
     /// The players are asked every few seconds. In between, the clock moves the position on.
     private var time: some View {
-        TimelineView(.animation(minimumInterval: 1, paused: !track.isPlaying)) { context in
+        TimelineView(.periodic(from: openedAt, by: track.isPlaying ? 1 : 3600)) { context in
             let position = track.position(at: context.date, checkedAt: checkedAt)
             HStack(spacing: Spacing.small) {
                 clock(TimerDroplet.format(position))
@@ -738,6 +747,24 @@ extension MediaSource {
 
     /// Where the setting is that lets other apps use the player of a page.
     var controlsPlace: String { self == .chrome ? "Menu bar:" : "Safari menu:" }
+}
+
+extension MediaSource {
+    /// Whether the players only went on since the last look, give or take a second.
+    static func isAsExpected(
+        _ new: [MediaSource: [Track]], after old: [MediaSource: [Track]], since date: Date?, now: Date = .now
+    ) -> Bool {
+        new.keys == old.keys
+            && new.allSatisfy { source, tracks in
+                let before = old[source] ?? []
+                return tracks.count == before.count
+                    && zip(tracks, before).allSatisfy { new, old in
+                        var same = old
+                        same.position = new.position
+                        return same == new && abs(old.position(at: now, checkedAt: date) - new.position) < 1
+                    }
+            }
+    }
 }
 
 extension MediaSource.Track {

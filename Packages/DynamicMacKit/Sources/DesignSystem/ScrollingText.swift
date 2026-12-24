@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// One line that scrolls while it is too long for its place. macOS moves the finished text, so nothing is drawn again.
+/// One line that scrolls three times when it is too long for its place. macOS moves the finished text, but it puts the
+/// whole window together again for each step, so the line does not move for ever.
 public struct ScrollingText: View {
     @Environment(\.look) private var look
     private let text: String
@@ -91,7 +92,7 @@ private struct MovingLine: NSViewRepresentable {
             animation.values = [0, 0, -step]
             animation.keyTimes = [0, NSNumber(value: rest / (rest + travel)), 1]
             animation.duration = rest + travel
-            animation.repeatCount = .infinity
+            animation.repeatCount = 3
             animation.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
             line.add(animation, forKey: "scroll")
         }
