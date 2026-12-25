@@ -128,8 +128,8 @@ struct MailWidget: View {
                     .opacity(message.isUnread ? 1 : 0.55)
                     .overlay(alignment: .topLeading) {
                         if message.isUnread {
+                            // Inside the picture, because the list cuts off what sticks out.
                             Circle().fill(.tint).stroke(.background, lineWidth: 1.5).frame(width: 10, height: 10)
-                                .offset(x: -2, y: -2)
                         }
                     }
                     .accessibilityHidden(true)
