@@ -39,6 +39,7 @@
         init(container: AppContainer) { self.container = container }
 
         func run() async {
+            setvbuf(stdout, nil, _IOLBF, 0)
             watchMainThread()
             print("MEASURE start \(Self.sinceLaunch() * 1000) ms from launch to a running app")
             closeWindow()
