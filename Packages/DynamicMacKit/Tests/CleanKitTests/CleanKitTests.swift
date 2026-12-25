@@ -161,5 +161,11 @@ struct CleanKitTests {
         cleaner.cancel()
         try await finish(cleaner)
         #expect(cleaner.phase == .start && cleaner.items.isEmpty && cleaner.selection.isEmpty)
+        // The button on another card starts a search, and does not throw away a list that is still open.
+        cleaner.begin()
+        #expect(cleaner.phase == .scanning)
+        try await finish(cleaner)
+        cleaner.begin()
+        #expect(cleaner.phase == .review)
     }
 }

@@ -97,6 +97,7 @@ public final class SystemDroplet: Droplet {
     @ObservationIgnored private var spaceCheckedAt = Date.distantPast
     @ObservationIgnored private let onNotice: (_ title: String, _ symbol: String, _ tint: Color) -> Void
     @ObservationIgnored private let open: () -> Void
+    @ObservationIgnored private let clean: () -> Void
 
     private struct Counters {
         var ticks: SystemReadings.Ticks?
@@ -109,11 +110,12 @@ public final class SystemDroplet: Droplet {
     public init(
         defaults: UserDefaults,
         onNotice: @escaping (_ title: String, _ symbol: String, _ tint: Color) -> Void = { _, _, _ in },
-        open: @escaping () -> Void = {}
+        open: @escaping () -> Void = {}, clean: @escaping () -> Void = {}
     ) {
         settings = SystemSettings(defaults: defaults)
         self.onNotice = onNotice
         self.open = open
+        self.clean = clean
     }
 
     var current: Sample? { history.last }
@@ -190,7 +192,7 @@ public final class SystemDroplet: Droplet {
 
     public func setAwake(_ isAwake: Bool) { if isAwake { start() } else { stop() } }
 
-    public func makeView() -> AnyView { AnyView(SystemWidget(info: info, droplet: self, open: open)) }
+    public func makeView() -> AnyView { AnyView(SystemWidget(info: info, droplet: self, open: open, clean: clean)) }
 
     var interval: Int {
         let chosen = max(settings.interval, 1)
@@ -378,11 +380,18 @@ private struct SystemWidget: View {
     let info: DropletInfo
     let droplet: SystemDroplet
     let open: () -> Void
+    let clean: () -> Void
 
     var body: some View {
         let current = droplet.current
         VStack(alignment: .leading, spacing: Spacing.small) {
-            WidgetHeader(info: info, open: ("Open System Monitor", open))
+            WidgetHeader(info: info, open: ("Open System Monitor", open)) {
+                Button("Clean", action: clean)
+                    .buttonStyle(.plain)
+                    .font(.detail.weight(.semibold))
+                    .foregroundStyle(.teal)
+                    .help("Look for files you can move to the Trash")
+            }
             HStack(spacing: Spacing.small) {
                 gauge(current?.processor, symbol: "cpu", name: "CPU", color: .orange)
                 gauge(droplet.memory?.share, symbol: "memorychip", name: "Memory", color: .purple)

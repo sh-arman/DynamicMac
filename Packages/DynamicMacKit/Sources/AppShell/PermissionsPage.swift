@@ -42,7 +42,7 @@ struct PermissionsPage: View {
                 }
             }
             PermissionRow(
-                "Read the screen", detail: "Only the area you select for a screenshot or its text.",
+                "Read the screen", detail: screenDetail,
                 state: canReadScreen ? .allowed : .unknown("Not allowed yet"), button: canReadScreen ? nil : "Allow"
             ) {
                 CGRequestScreenCaptureAccess()
@@ -57,6 +57,14 @@ struct PermissionsPage: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             check()
         }
+    }
+
+    /// macOS keeps the switch of an older copy with another signature, shows it as on and does not accept it.
+    private var screenDetail: String {
+        let need = "Only the area you select for a screenshot or its text."
+        guard !canReadScreen else { return need }
+        return need
+            + " Is it on in System Settings already? Remove DynamicMac from that list with −, then take a screenshot again."
     }
 
     private var pasteDetail: String {

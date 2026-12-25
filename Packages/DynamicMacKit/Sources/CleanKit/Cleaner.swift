@@ -153,6 +153,11 @@ public final class Cleaner {
 
     // MARK: Scan and clean
 
+    /// From a button elsewhere: looks at once if a folder is allowed, and leaves a list that is still open alone.
+    public func begin() {
+        if phase == .start || phase == .finished, !allowed.isEmpty { scan() }
+    }
+
     func scan() {
         guard task == nil else { return }
         (phase, items, selection, failures, unreadable) = (.scanning, [], [], [], [])

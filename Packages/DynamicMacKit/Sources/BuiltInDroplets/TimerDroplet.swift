@@ -65,9 +65,13 @@ public final class TimerDroplet: Droplet {
     private(set) var total: TimeInterval = 0
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private let onFinish: (String) -> Void
+    @ObservationIgnored fileprivate let takeScreenshot: () -> Void
 
-    public init(defaults: UserDefaults, onFinish: @escaping (String) -> Void) {
+    public init(
+        defaults: UserDefaults, takeScreenshot: @escaping () -> Void = {}, onFinish: @escaping (String) -> Void
+    ) {
         settings = TimerSettings(defaults: defaults)
+        self.takeScreenshot = takeScreenshot
         self.onFinish = onFinish
     }
 
@@ -182,6 +186,13 @@ private struct TimerWidget: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             WidgetHeader(info: timer.info) {
+                Button(action: timer.takeScreenshot) {
+                    Image(systemName: "camera.viewfinder").font(.badge).foregroundStyle(.secondary)
+                        .frame(width: 24, height: 18).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .help("Take Screenshot")
+                .accessibilityLabel("Take Screenshot")
                 if let session = timer.session {
                     Text("\(session.isBreak ? "Break" : "Focus") \(session.round) of \(timer.settings.rounds)")
                         .font(.detail).foregroundStyle(timer.tint).lineLimit(1)

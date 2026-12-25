@@ -106,7 +106,7 @@ public final class AppContainer {
             ) { link.island?.show($0) })
         self.integrations = integrations
         let tools = Tools(
-            timer: TimerDroplet(defaults: defaults) {
+            timer: TimerDroplet(defaults: defaults, takeScreenshot: { link.takeScreenshot() }) {
                 link.notice(.timer, $0, "bell.fill", .orange, for: .seconds(8))
             },
             battery: BatteryDroplet(defaults: defaults) { link.notice(.battery, $0, $1, $2) },
@@ -115,6 +115,9 @@ public final class AppContainer {
                 link.notice(.system, $0, $1, $2, for: .seconds(5))
             } open: {
                 link.openMain(.system)
+            } clean: {
+                link.openMain(.cleaner)
+                link.clean()
             }, calculator: Calculator(defaults: defaults, pasteboard: pasteboard),
             cleaner: Cleaner(defaults: defaults, present: { link.island?.show($0) }))
         self.tools = tools
@@ -197,6 +200,7 @@ public final class AppContainer {
         link.openSettings = { [weak self] in self?.openSettings() }
         link.openPermissions = { [weak self] in self?.openSettings(.permissions) }
         link.openMain = { [weak self] in self?.openMain($0) }
+        link.clean = { tools.cleaner.begin() }
         link.takeScreenshot = { [weak self] in self?.run(.screenshot) }
         connectNotices()
     }
@@ -208,6 +212,7 @@ public final class AppContainer {
         var openPermissions: () -> Void = {}
         var openMain: (MainView.Place) -> Void = { _ in }
         var takeScreenshot: () -> Void = {}
+        var clean: () -> Void = {}
 
         func notice(
             _ kind: NoticeKind, _ title: String, _ symbol: String, _ tint: Color, for duration: Duration = .seconds(3)
@@ -468,7 +473,10 @@ public final class AppContainer {
                 clipboard.copyText(text)
                 notice("Text copied", "text.viewfinder")
             case .nothingFound: notice("No text found there", "text.viewfinder")
-            case .needsPermission: notice("Allow Screen Recording, then try again", "lock.fill")
+            case .needsPermission:
+                // The page says what to do, also when the switch in System Settings is on already.
+                openSettings(.permissions)
+                notice("macOS does not allow a screenshot yet", "lock.fill")
             case .failed: notice("Could not read the screen", "exclamationmark.circle")
             case .cancelled: break
             }

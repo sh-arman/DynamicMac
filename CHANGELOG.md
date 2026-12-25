@@ -4,6 +4,7 @@
 
 ### Added
 - A Take Screenshot button in the island. Copying text from the screen stays in the command search and on its shortcut.
+- Take Screenshot beside Focus on the timer card, and Clean on the system card, which opens the cleaner and starts looking.
 - Documents for contributing, security, installing and problems.
 
 ### Changed
@@ -12,6 +13,7 @@
 - Low-power mode reaches every part of the app.
 
 ### Fixed
+- When macOS refuses a screenshot although its switch is on, the Permissions page opens and says what to do.
 - The last words of a note are saved when the app quits right after typing.
 - An error in the file tray stays visible.
 - A screenshot from a Retina display is pasted in its real size.

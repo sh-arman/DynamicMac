@@ -15,6 +15,7 @@
 | R9 | Dark look: a thin light frame around the sidebar | Low | Pictures | Fixed, seen in the pictures |
 | R10 | Light look: file icons are white on white in the Downloads card | Low | Pictures | Fixed, seen in the pictures |
 | R11 | Scan in the cleaner is black on dark grey in the drawn picture. Glass may not draw off screen | Unknown | Pictures | To be looked at on a real screen |
+| R12 | Take Screenshot asks for a permission whose switch is on. macOS keeps the switch of a copy from before the signing certificate and does not accept it for the new one (macOS log, 25 December) | Medium | Arman | The app cannot change this. It now opens Permissions and names the way out |
 
 ## Reported by Arman and not confirmed as solved
 

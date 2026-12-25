@@ -84,6 +84,10 @@ final class LaunchTests: XCTestCase {
             expectOneWindow(app)
             capture("7 Main \(place)")
         }
+        main.buttons["place.Dashboard"].click()
+        XCTAssertTrue(main.buttons["Take Screenshot"].waitForExistence(timeout: 3))
+        main.buttons["Clean"].click()
+        XCTAssertTrue(main.buttons["Scan"].waitForExistence(timeout: 3))
         for (place, title, choice) in [
             ("Mail", "Connect Mail", "Gmail"), ("Calendar", "Connect Calendar", "Google Calendar"),
         ] {
