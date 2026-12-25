@@ -7,7 +7,7 @@ A native macOS app that turns the top of your screen into a small workspace. Eve
 [![Version](https://img.shields.io/github/v/release/sh-arman/DynamicMac?label=version)](https://github.com/sh-arman/DynamicMac/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/sh-arman/DynamicMac/total)](https://github.com/sh-arman/DynamicMac/releases)
 
-![The open island with calendar, system, timer and downloads](docs/images/island.webp)
+![The open island with calendar, mail and system](docs/images/island.webp)
 
 ## Download
 
@@ -26,6 +26,8 @@ brew install --cask sh-arman/dynamicmac/dynamicmac
 [The install guide](docs/INSTALL.md) has more: checking the file, updating, removing, and common problems.
 
 ## What it does
+
+![The dashboard of the window](docs/images/dashboard.webp)
 
 | Clipboard in the island | The window |
 | --- | --- |
