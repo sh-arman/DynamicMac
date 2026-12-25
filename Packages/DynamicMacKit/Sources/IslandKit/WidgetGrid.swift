@@ -89,17 +89,29 @@ nonisolated struct WidgetGrid: Layout {
     }
 
     /// The places stay until a card changes. SwiftUI asks for them again whenever a number in a card does.
-    func makeCache(subviews: Subviews) -> [Place] { Self.places(subviews.map { $0[Size.self] }) }
+    struct Cache {
+        private var cards: [Card] = []
+        private(set) var places: [Place] = []
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout [Place]) -> CGSize {
-        CGSize(
-            width: proposal.width ?? 600,
-            height: Self.height(units: Self.units(cache), spacing: spacing, row: row))
+        mutating func update(_ new: [Card]) {
+            guard new != cards else { return }
+            (cards, places) = (new, WidgetGrid.places(new))
+        }
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout [Place]) {
+    func makeCache(subviews: Subviews) -> Cache { Cache() }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        cache.update(subviews.map { $0[Size.self] })
+        return CGSize(
+            width: proposal.width ?? 600,
+            height: Self.height(units: Self.units(cache.places), spacing: spacing, row: row))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        cache.update(subviews.map { $0[Size.self] })
         let column = (bounds.width - spacing * CGFloat(Self.columns - 1)) / CGFloat(Self.columns)
-        for (subview, place) in zip(subviews, cache) {
+        for (subview, place) in zip(subviews, cache.places) {
             subview.place(
                 at: CGPoint(
                     x: bounds.minX + CGFloat(place.column) * (column + spacing),
