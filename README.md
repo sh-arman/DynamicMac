@@ -7,6 +7,8 @@ A native macOS app that turns the top of your screen into a small workspace. Eve
 [![Version](https://img.shields.io/github/v/release/sh-arman/DynamicMac?label=version)](https://github.com/sh-arman/DynamicMac/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/sh-arman/DynamicMac/total)](https://github.com/sh-arman/DynamicMac/releases)
 
+![The open island with calendar, system, timer and downloads](docs/images/island.webp)
+
 ## Download
 
 **[Download DynamicMac for macOS](https://github.com/sh-arman/DynamicMac/releases/latest)** (the `.dmg` file, free, macOS 14 or later)
@@ -25,12 +27,16 @@ brew install --cask sh-arman/dynamicmac/dynamicmac
 
 ## What it does
 
+| Clipboard in the island | The window |
+| --- | --- |
+| ![Clips in the island](docs/images/clipboard.webp) | ![The clipboard page of the window](docs/images/window.webp) |
+
 - **Island:** opens from the notch, or floats at the top of a display without one.
 - **Clipboard history:** search text, links, images, files, code and colors. Pin, favorite and sort clips into categories. Choose which kinds are saved, for how long and how much.
 - **Text in images:** screenshots and pictures become searchable. Copy text from anything on screen.
 - **File tray:** drop files on the island and drag them out later. Your files are never moved.
 - **Now playing:** Music, Spotify, and YouTube and YouTube Music in Safari and Chrome, with play, skip and seek.
-- **Calendar and mail:** your next events with a Join button and reminders, and unread mail, from the calendars and the Mail app of this Mac or straight from Gmail.
+- **Calendar and mail:** your next events with a Join button and reminders, and your mail, read and unread, from the calendars and the Mail app of this Mac or straight from Gmail.
 - **One window:** every feature and all settings are in it. The whole calendar by day, week, month or as a list, where you can add, change and delete events of this Mac. Notes with folders, tags, search and Markdown. A calculator that reads whole formulas. A system monitor.
 - **Command search:** finds every page, action and note from the keyboard, and works out formulas.
 - **Notifications:** new mail, meetings, downloads, timers and warnings, each open, beside the notch or off, with quiet hours.
