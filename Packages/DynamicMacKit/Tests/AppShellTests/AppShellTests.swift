@@ -587,8 +587,9 @@ struct AppShellTests {
         let list = AnyView(CleanView(cleaner: cleaner).padding().background(.black).colorScheme(.dark))
         try await draw("Cleaner list", CGSize(width: 680, height: 480), list, container)
         let quick = SystemTool(
-            button: QuickCleanButton(cleaner: cleaner),
-            panel: QuickCleanPanel(cleaner: cleaner, allow: {}, showFiles: {}), isActive: { cleaner.isQuick })
+            ring: QuickCleanRing(cleaner: cleaner),
+            panel: QuickCleanPanel(cleaner: cleaner, allow: {}, showFiles: {}),
+            close: QuickCleanClose(cleaner: cleaner), isActive: { cleaner.isQuick })
         let system = SystemDroplet(defaults: defaults, tool: quick)
         for name in ["System card", "System card before cleaning", "System card after cleaning"] {
             let card = AnyView(system.makeView().padding().background(.black).colorScheme(.dark))

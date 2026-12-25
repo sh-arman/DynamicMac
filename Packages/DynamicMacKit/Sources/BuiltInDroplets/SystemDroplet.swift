@@ -376,14 +376,17 @@ extension SystemPreferences.Value {
     }
 }
 
-/// Something another module does inside the system card: a button at the top, and a panel in place of the readings.
+/// Something another module does inside the system card: a ring beside the others and, while it is active, a panel in
+/// place of the graph and a button at the top to close it.
 public struct SystemTool {
-    let button: AnyView
+    let ring: AnyView
     let panel: AnyView
+    let close: AnyView
     let isActive: () -> Bool
 
-    public init(button: some View, panel: some View, isActive: @escaping () -> Bool) {
-        (self.button, self.panel, self.isActive) = (AnyView(button), AnyView(panel), isActive)
+    public init(ring: some View, panel: some View, close: some View, isActive: @escaping () -> Bool) {
+        (self.ring, self.panel, self.close) = (AnyView(ring), AnyView(panel), AnyView(close))
+        self.isActive = isActive
     }
 }
 
@@ -396,49 +399,64 @@ private struct SystemWidget: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             WidgetHeader(info: info, open: ("Open System Monitor", open)) {
-                tool?.button
+                tool?.close
             }
-            if let tool, tool.isActive() { tool.panel } else { readings }
+            // The ideal width decides, so that a longer number does not change the layout.
+            ViewThatFits(in: .horizontal) {
+                readings(isNarrow: false).frame(idealWidth: 190, maxWidth: .infinity)
+                readings(isNarrow: true)
+            }
+            if let tool, tool.isActive() {
+                tool.panel
+            } else {
+                let line = droplet.settings.graph.line(droplet.history.suffix(SystemDroplet.shortCapacity))
+                // Until it is full, the line starts with what there is.
+                Sparkline(line, capacity: max(line.count, 8), color: droplet.settings.graph.color)
+                    .frame(maxHeight: .infinity)
+            }
         }
         .whileVisible { await droplet.watch() }
     }
 
-    @ViewBuilder private var readings: some View {
+    private func readings(isNarrow: Bool) -> some View {
         let current = droplet.current
-        HStack(spacing: Spacing.small) {
-            gauge(current?.processor, symbol: "cpu", name: "CPU", color: .orange)
-            gauge(droplet.memory?.share, symbol: "memorychip", name: "Memory", color: .purple)
+        let network = droplet.settings.graph == .network
+        return HStack(alignment: .top, spacing: Spacing.small) {
+            gauge(
+                current?.processor, symbol: "cpu", name: "CPU", color: .orange, isNarrow: isNarrow,
+                detail: network
+                    ? "↓ " + (current?.network.map { SystemDroplet.speed($0.incoming) } ?? "–")
+                    : "\(ProcessInfo.processInfo.activeProcessorCount) cores")
+            gauge(
+                droplet.memory?.share, symbol: "memorychip", name: "Memory", color: .purple, isNarrow: isNarrow,
+                detail: network
+                    ? "↑ " + (current?.network.map { SystemDroplet.speed($0.outgoing) } ?? "–")
+                    : droplet.memory.map(Self.describe) ?? "")
+            tool?.ring
         }
-        HStack(spacing: Spacing.small) {
-            if droplet.settings.graph == .network {
-                caption("↓ " + (current?.network.map { SystemDroplet.speed($0.incoming) } ?? "–"))
-                caption("↑ " + (current?.network.map { SystemDroplet.speed($0.outgoing) } ?? "–"))
-            } else {
-                caption("\(ProcessInfo.processInfo.activeProcessorCount) cores")
-                caption(droplet.memory.map(Self.describe) ?? "")
-            }
-        }
-        let line = droplet.settings.graph.line(droplet.history.suffix(SystemDroplet.shortCapacity))
-        // Until it is full, the line starts with what there is.
-        Sparkline(line, capacity: max(line.count, 8), color: droplet.settings.graph.color)
-            .frame(maxHeight: .infinity)
     }
 
-    private func gauge(_ value: Double?, symbol: String, name: String, color: Color) -> some View {
-        HStack(spacing: Spacing.snug) {
-            Ring(value ?? 0, symbol: symbol, color: color).frame(width: 34, height: 34)
-            VStack(alignment: .leading, spacing: -2) {
-                Share(value.map { Int(($0 * 100).rounded()) })
-                Text(name).font(.detail).foregroundStyle(.secondary).lineLimit(1)
+    /// With little room, the share takes the place of the detail.
+    private func gauge(
+        _ value: Double?, symbol: String, name: String, color: Color, isNarrow: Bool, detail: String
+    ) -> some View {
+        VStack(alignment: isNarrow ? .center : .leading, spacing: Spacing.small) {
+            HStack(spacing: Spacing.snug) {
+                Ring(value ?? 0, symbol: symbol, color: color).frame(width: 34, height: 34)
+                if !isNarrow {
+                    VStack(alignment: .leading, spacing: -2) {
+                        Share(value.map { Int(($0 * 100).rounded()) })
+                        Text(name).font(.detail).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                }
             }
+            Text(isNarrow ? value.map(SystemDroplet.percent) ?? "–" : detail)
+                .font(.detail).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func caption(_ text: String) -> some View {
-        Text(text).font(.detail).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: isNarrow ? .center : .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
+        .accessibilityValue([value.map(SystemDroplet.percent), detail].compactMap(\.self).joined(separator: ", "))
     }
 
     /// "9.9 / 16 GB"

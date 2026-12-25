@@ -200,6 +200,7 @@ public final class Cleaner {
         let rules = CleanRules(
             logDays: max(settings.logDays, 1), downloadDays: max(settings.downloadDays, 7),
             largeMegabytes: max(settings.largeMegabytes, 50), running: Self.runningApps())
+        let start = ContinuousClock.now
         task = Task {
             for kind in allowed {
                 guard let folder = settings.folders[kind.rawValue].flatMap(FileBookmark.resolve),
@@ -222,6 +223,9 @@ public final class Cleaner {
             if Task.isCancelled { items = [] }
             selection = Set(items.filter(\.isSuggested).map(\.url))
             await readSpace()
+            // In the card, a ring that only flashes would look like a mistake.
+            if isQuick, !allowed.isEmpty { try? await Task.sleep(until: start + .milliseconds(900)) }
+            if Task.isCancelled { (items, selection) = ([], []) }
             phase = Task.isCancelled ? .start : .review
             task = nil
         }

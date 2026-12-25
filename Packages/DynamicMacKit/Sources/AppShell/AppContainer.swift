@@ -107,13 +107,13 @@ public final class AppContainer {
         self.integrations = integrations
         let cleaner = Cleaner(defaults: defaults, present: { link.island?.show($0) })
         let quickClean = SystemTool(
-            button: QuickCleanButton(cleaner: cleaner),
+            ring: QuickCleanRing(cleaner: cleaner),
             panel: QuickCleanPanel(cleaner: cleaner) {
                 link.allowClean()
             } showFiles: {
                 cleaner.leaveQuick()
                 link.openMain(.cleaner)
-            }, isActive: { cleaner.isQuick })
+            }, close: QuickCleanClose(cleaner: cleaner), isActive: { cleaner.isQuick })
         let tools = Tools(
             timer: TimerDroplet(defaults: defaults, takeScreenshot: { link.takeScreenshot() }) {
                 link.notice(.timer, $0, "bell.fill", .orange, for: .seconds(8))
