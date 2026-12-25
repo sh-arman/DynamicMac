@@ -1,8 +1,8 @@
 # Privacy Policy
 
-Last changed on 23 December 2026.
+Last changed on 25 December 2026.
 
-DynamicMac works on your Mac. It has no account, no ads and no statistics, and its creator receives nothing from it. It uses the internet for one thing only: your mail and calendar, after you sign in to Gmail or Outlook in DynamicMac.
+DynamicMac works on your Mac. It has no account, no ads and no statistics, and its creator receives nothing from it. It uses the internet for two things only: your mail and calendar, after you sign in to Gmail or Outlook in DynamicMac, and the small pictures of YouTube videos, which you can turn off.
 
 ## What it saves
 

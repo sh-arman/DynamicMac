@@ -65,6 +65,13 @@ public final class AreaCapture {
         }
     }
 
+    /// The size in points tells other apps that a Retina picture has two pixels for each, or they show it twice as big.
+    nonisolated static func png(of image: CGImage, size: CGSize) -> Data? {
+        let picture = NSBitmapImageRep(cgImage: image)
+        picture.size = size
+        return picture.representation(using: .png, properties: [:])
+    }
+
     @concurrent private nonisolated static func read(
         _ area: CGRect, displayID: UInt32, scale: CGFloat, for purpose: Purpose
     ) async -> Outcome {
@@ -80,8 +87,7 @@ public final class AreaCapture {
                 contentFilter: SCContentFilter(display: display, excludingWindows: []), configuration: configuration)
             switch purpose {
             case .picture:
-                return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
-                    .map(Outcome.picture) ?? .failed
+                return png(of: image, size: area.size).map(Outcome.picture) ?? .failed
             case .text(let language):
                 let text = try await TextRecognizer.text(in: image, language: language)
                 return text.isEmpty ? .nothingFound : .text(text)

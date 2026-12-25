@@ -1,0 +1,34 @@
+# Changelog
+
+## Unreleased (1.0.0)
+
+### Added
+- A Take Screenshot button in the island. Copying text from the screen stays in the command search and on its shortcut.
+- Documents for contributing, security, installing and problems.
+
+### Changed
+- The app is 58% smaller: 16.8 MB instead of 39.7 MB.
+- Less processor time at rest and while the island moves. The numbers are in `docs/performance`.
+- Low-power mode reaches every part of the app.
+
+### Fixed
+- The last words of a note are saved when the app quits right after typing.
+- An error in the file tray stays visible.
+- A screenshot from a Retina display is pasted in its real size.
+- No more "Screenshot copied" when nothing could be copied.
+- The privacy policy names both things the app goes online for.
+
+### Removed
+- The helper for a Chrome extension that could no longer be set up. YouTube in Chrome works through Chrome's own setting.
+
+## 0.3.0, December 2026, not published
+
+One window for every feature, the calendar with day, week and month, notes, calculator, system monitor, cleaner, notifications, downloads, command search, Gmail and Google Calendar, YouTube in Chrome and Safari, layouts for the island.
+
+## 0.2.0, December 2026, not published
+
+New design with light, dark and custom looks, settings, media, mail and calendar cards.
+
+## 0.1.0, December 2026, not published
+
+Island, clipboard history, file tray, text in images, timer, battery and stay awake.

@@ -200,15 +200,6 @@ public final class CalendarDroplet: Droplet {
 
     func open() { openWindow() }
 
-    /// Opens the calendar app or page that the events come from.
-    func openSource() {
-        if access != .granted, let account = connected.first {
-            NSWorkspace.shared.open(account.calendarPage)
-        } else {
-            Automation.launch("com.apple.iCal")
-        }
-    }
-
     static func openPrivacySettings() {
         Automation.open("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
     }
@@ -284,12 +275,6 @@ public final class CalendarDroplet: Droplet {
         loadedAt = now
         update()
         refreshOnline()
-    }
-
-    /// Asks the accounts again now, not only when their events are old.
-    func checkAgain() {
-        for index in pages.indices { pages[index].checkedAt = .distantPast }
-        load()
     }
 
     private func update() {

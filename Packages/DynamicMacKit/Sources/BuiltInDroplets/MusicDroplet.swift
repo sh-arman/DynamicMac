@@ -16,19 +16,8 @@ public nonisolated struct MusicPreferences: Preferences {
     var showsArtwork = true
     /// Whether the pictures of videos come from YouTube, which then knows which video it is.
     public var loadsVideoPictures = true
-    /// The version of the extension that has answered from Chrome, or `nil` while none has.
-    var extensionVersion: String?
-    /// Where Chrome looks for its helper, which is this app.
-    var helperPath: String?
 
     public init() {}
-
-    /// A new start for what is a matter of taste. The extension stays set up.
-    public var restored: MusicPreferences {
-        var values = MusicPreferences()
-        (values.extensionVersion, values.helperPath) = (extensionVersion, helperPath)
-        return values
-    }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case sources = "mediaSources"
@@ -37,8 +26,6 @@ public nonisolated struct MusicPreferences: Preferences {
         case keepsCard = "mediaKeepsCard"
         case showsArtwork = "mediaArtwork"
         case loadsVideoPictures = "mediaVideoPictures"
-        case extensionVersion = "mediaChromeVersion"
-        case helperPath = "mediaChromeHelper"
     }
 }
 
@@ -54,7 +41,6 @@ public final class MusicDroplet: Droplet {
         summary: "Music, Spotify, and YouTube in Safari and Chrome.", placement: .widget, units: 3)
 
     public let settings: MusicSettings
-    let chrome: ChromeLink
     private(set) var source: MediaSource?
     private(set) var track: MediaSource.Track?
     private(set) var artwork: NSImage? { didSet { if artwork !== oldValue { glow = artwork?.glow } } }
@@ -96,20 +82,18 @@ public final class MusicDroplet: Droplet {
     @ObservationIgnored private let closeIsland: () -> Void
     @ObservationIgnored private let openPermissions: () -> Void
     @ObservationIgnored private let loadPicture: VideoPicture.Load
-    @ObservationIgnored private var pageTask: Task<Void, Never>?
 
-    /// - Parameter chromeSocket: Where Chrome's helper finds this app.
     public convenience init(
-        defaults: UserDefaults, chromeSocket: URL? = nil, closeIsland: @escaping () -> Void = {},
+        defaults: UserDefaults, closeIsland: @escaping () -> Void = {},
         openPermissions: @escaping () -> Void = {}, present: @escaping (IslandNotice) -> Void = { _ in }
     ) {
         self.init(
-            defaults: defaults, chromeSocket: chromeSocket, closeIsland: closeIsland, openPermissions: openPermissions,
+            defaults: defaults, closeIsland: closeIsland, openPermissions: openPermissions,
             loadPicture: VideoPicture.online, present: present)
     }
 
     init(
-        defaults: UserDefaults, chromeSocket: URL?, closeIsland: @escaping () -> Void,
+        defaults: UserDefaults, closeIsland: @escaping () -> Void,
         openPermissions: @escaping () -> Void, loadPicture: @escaping VideoPicture.Load,
         present: @escaping (IslandNotice) -> Void
     ) {
@@ -118,8 +102,6 @@ public final class MusicDroplet: Droplet {
         self.openPermissions = openPermissions
         self.loadPicture = loadPicture
         self.present = present
-        chrome = ChromeLink(address: chromeSocket)
-        chrome.onChange = { [weak self] in self?.pageChanged() }
     }
 
     public var status: CompactStatus? {
@@ -135,8 +117,6 @@ public final class MusicDroplet: Droplet {
 
     public func start() {
         guard task == nil, !Self.available.isEmpty else { return }
-        // Only for those who set up the extension while the app still offered it.
-        if settings.helperPath != nil { chrome.start() }
         let hearsSound = sound.start()
         // The open widget refreshes itself, and faster.
         task = Task { [weak self] in
@@ -161,7 +141,7 @@ public final class MusicDroplet: Droplet {
         var (wasHeld, lastSeen) = (false, Date.distantPast)
         while !Task.isCancelled {
             if source == chrome { lastSeen = .now }
-            guard lastSeen.timeIntervalSinceNow > -60, !self.chrome.isConnected else { break }
+            guard lastSeen.timeIntervalSinceNow > -60 else { break }
             let isHeld = VideoLock.isHeld(by: chrome.bundleID)
             if isHeld != wasHeld {
                 wasHeld = isHeld
@@ -172,22 +152,6 @@ public final class MusicDroplet: Droplet {
             try? await Task.sleep(for: .milliseconds(pace == .saving ? 1000 : 500), tolerance: .milliseconds(150))
         }
         if !Task.isCancelled { videoTask = nil }
-    }
-
-    /// A page has news. The title of a new video arrives a moment after the video.
-    private func pageChanged() {
-        if let version = chrome.version {
-            // It could only connect because Chrome knows where this app is.
-            (settings.extensionVersion, settings.helperPath) = (version, ChromeHelper.path)
-        }
-        let isPause = chrome.tracks(on: sites).contains { !$0.isPlaying && $0.title == track?.title }
-        pageTask?.cancel()
-        pageTask = Task { [weak self] in
-            if !isPause { try? await Task.sleep(for: .milliseconds(600)) }
-            while self?.isRefreshing == true, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
-            guard !Task.isCancelled else { return }
-            await self?.refresh()
-        }
     }
 
     /// The video was paused, or it is only out of sight. It is a pause if the user still has the tab in front.
@@ -206,8 +170,6 @@ public final class MusicDroplet: Droplet {
     public func stop() {
         task?.cancel()
         videoTask?.cancel()
-        pageTask?.cancel()
-        chrome.stop()
         sound.stop()
         (task, videoTask) = (nil, nil)
         (source, track, artwork, guide) = (nil, nil, nil, nil)
@@ -232,7 +194,7 @@ public final class MusicDroplet: Droplet {
 
     /// Running apps the user has not decided about yet.
     var undecided: [MediaSource] {
-        active.filter { access[$0] == .undecided && !($0 == .chrome && settings.extensionVersion != nil) }
+        active.filter { access[$0] == .undecided }
     }
 
     /// Every running player and browser refuses to answer.
@@ -258,11 +220,6 @@ public final class MusicDroplet: Droplet {
         for source in Self.available {
             guard Automation.isRunning(source.bundleID) else {
                 if access[source] != .notRunning { access[source] = .notRunning }
-                continue
-            }
-            if source == .chrome, chrome.isConnected {
-                access[source] = .granted
-                if settings.sources.contains(source) { tracks[source] = chrome.tracks(on: sites) }
                 continue
             }
             let answer = await Automation.access(to: source.bundleID, asking: false)
@@ -293,7 +250,7 @@ public final class MusicDroplet: Droplet {
         let current = playing ?? (keepsPausedUntil > .now ? paused : nil)
         let isNew = current?.track.title != track?.title || current?.source != source
         if source != current?.source { source = current?.source }
-        if source == .chrome, videoTask == nil, !chrome.isConnected {
+        if source == .chrome, videoTask == nil {
             videoTask = Task { [weak self] in await self?.watchVideo() }
         }
         if track != current?.track { track = current?.track }
@@ -323,7 +280,6 @@ public final class MusicDroplet: Droplet {
         {
             return image
         }
-        if let page = track.page { return await chrome.artwork(of: page) }
         return await source.artwork(of: track)
     }
 
@@ -367,7 +323,7 @@ public final class MusicDroplet: Droplet {
             keepsPausedUntil = max(keepsPausedUntil, .now.addingTimeInterval(10))
         }
         Task {
-            if let page = track.page { chrome.send(command, to: page) } else { await source.send(command, to: track) }
+            await source.send(command, to: track)
             try? await Task.sleep(for: .milliseconds(250))
             await refresh()
         }
@@ -377,12 +333,7 @@ public final class MusicDroplet: Droplet {
     func show() {
         guard let source, let track else { return }
         closeIsland()
-        if let page = track.page {
-            chrome.show(page)
-            Automation.launch(source.bundleID)
-        } else {
-            Task { await source.show(track) }
-        }
+        Task { await source.show(track) }
     }
 
     /// Leads to the page with every permission, where the missing one says what it needs.

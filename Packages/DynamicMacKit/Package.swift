@@ -53,7 +53,6 @@ let package = Package(
         ),
         .target(
             name: "BuiltInDroplets", dependencies: ["CoreKit", "DesignSystem", "DropletKit", "PlatformKit"],
-            resources: [.copy("ChromeExtension")],
             swiftSettings: mainActor),
         .target(
             name: "AppShell",

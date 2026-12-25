@@ -1,6 +1,6 @@
-# DynamicMac: what it cannot do, and why
+# What DynamicMac cannot do, and why
 
-23 December 2026. Each line is a limit of macOS, of a provider, or of this version. The app says the same where the feature is.
+Each line is a limit of macOS, of a provider, or of this version. The app says the same where the feature is.
 
 | Area | Limit | Why |
 | --- | --- | --- |
@@ -9,7 +9,7 @@
 | Media keys | Not used | Since macOS 27.3 an app that presses keys needs a permission for the whole Mac, with strong warnings |
 | Safari | A setting in its Developer menu before the controls work | An extension needs a paid Apple developer account |
 | YouTube | "Previous" starts a single video over | A single video has no previous one |
-| Spotify | No cover | Spotify offers it only online, and the app goes online only for mail and calendars |
+| Spotify | No cover | Spotify offers it only online, and the app goes online only for mail, calendars and the pictures of YouTube videos |
 | Gmail | Search covers the newest messages, not the whole mailbox | The smallest permission, without the text of messages, does not allow a search at Google |
 | Gmail | Google shows a warning page at sign-in, and only test users can sign in at first | The app is not verified by Google |
 | Outlook | No sign-in in the app itself. The free way goes through macOS: add the account as Microsoft Exchange in Internet Accounts, then connect Apple Mail or Apple Calendar | The app has no registration with Microsoft. The code for it is there and tested against made-up answers only |
@@ -22,4 +22,5 @@
 | System monitor | No graphics load, no temperature in degrees | No public way to read them. macOS tells only a heat level |
 | System monitor | Helper processes, such as browser tabs, are not in the list of apps | The sandbox hides them |
 | Cleaner | Only folders you allow, only to the Trash | On purpose |
-| Heat | See the performance audit. No claim is made beyond what was measured there | |
+| Opening the app | macOS warns the first time | The app is not notarized, which needs a paid Apple developer account. See [INSTALL.md](INSTALL.md) |
+| Heat and battery | No claim | Only processor time and energy were measured, in [docs/performance](performance) |

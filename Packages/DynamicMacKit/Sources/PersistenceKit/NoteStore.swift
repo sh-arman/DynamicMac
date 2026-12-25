@@ -66,21 +66,38 @@ public struct NoteStore: Sendable {
     /// An empty note is not worth keeping, so this removes it.
     @concurrent public func save(_ note: Note) async throws {
         guard !note.isEmpty else { return try await remove(note.id) }
-        try await pool.write { db in
-            try db.execute(
-                sql: """
-                    INSERT INTO note (id, body, is_pinned, folder, created_at, changed_at) VALUES (?, ?, ?, ?, ?, ?)
-                    ON CONFLICT (id) DO UPDATE
-                    SET body = excluded.body, is_pinned = excluded.is_pinned, folder = excluded.folder,
-                        changed_at = excluded.changed_at
-                    """,
-                arguments: [
-                    note.id.uuidString, note.body, note.isPinned, note.folder, note.createdAt.timeIntervalSince1970,
-                    note.changedAt.timeIntervalSince1970,
-                ])
-        }
+        try await pool.write { try Self.save(note, in: $0) }
         // The text from before an edit would stay readable in the log.
         database.foldLog()
+    }
+
+    /// The same without waiting for a turn, for the moment the app quits.
+    public func saveNow(_ notes: some Collection<Note>) throws {
+        guard !notes.isEmpty else { return }
+        try pool.write { db in
+            for note in notes {
+                if note.isEmpty {
+                    try db.execute(sql: "DELETE FROM note WHERE id = ?", arguments: [note.id.uuidString])
+                } else {
+                    try Self.save(note, in: db)
+                }
+            }
+        }
+        database.foldLog()
+    }
+
+    private static func save(_ note: Note, in db: Database) throws {
+        try db.execute(
+            sql: """
+                INSERT INTO note (id, body, is_pinned, folder, created_at, changed_at) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (id) DO UPDATE
+                SET body = excluded.body, is_pinned = excluded.is_pinned, folder = excluded.folder,
+                    changed_at = excluded.changed_at
+                """,
+            arguments: [
+                note.id.uuidString, note.body, note.isPinned, note.folder, note.createdAt.timeIntervalSince1970,
+                note.changedAt.timeIntervalSince1970,
+            ])
     }
 
     public func remove(_ id: UUID) async throws {

@@ -151,9 +151,7 @@ public final class NotesService {
         if case .folder(let name) = filter, !folders.contains(name) { filter = .all }
     }
 
-    /// Whether the last copy is text that may be kept. Password managers mark what must not be.
-    public var canInsertCopy: Bool { copiedText != nil }
-
+    /// The last copy, if it is text that may be kept. Password managers mark what must not be.
     private var copiedText: String? {
         let marks = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"]
         guard pasteboard.availableType(from: marks.map { NSPasteboard.PasteboardType($0) }) == nil,
@@ -237,19 +235,26 @@ public final class NotesService {
         }
     }
 
+    /// A note counts as unsaved until it is written, so quitting in between loses nothing.
     func flush() async {
         saving = nil
-        let changes = unsaved
-        unsaved = [:]
-        for note in changes.values {
+        for id in unsaved.keys {
+            guard let note = unsaved[id] else { continue }
             do {
                 try await store.save(note)
+                if unsaved[id] == note { unsaved[id] = nil }
                 hasProblem = false
             } catch {
-                if unsaved[note.id] == nil { unsaved[note.id] = note }
                 failed(error)
             }
         }
+    }
+
+    /// Writes at once and waits for it. Only for the moment the app quits.
+    public func saveNow() {
+        saving?.cancel()
+        do { try store.saveNow(unsaved.values) } catch { failed(error) }
+        unsaved = [:]
     }
 
     private func failed(_ error: any Error) {

@@ -30,6 +30,7 @@ Separate what was run, what a person saw, and what is untested. A CI pass is not
 ## Where to look
 
 - Module boundaries and concurrency: `ARCHITECTURE.md`
-- Milestones, acceptance criteria, risks: `IMPLEMENTATION_PLAN.md`
-- Test levels and the manual script: `TESTING.md`
-- Audit, bug report, design and plan for 0.3: `docs/v03/`. It replaces the order in the older files in `docs/`
+- Test levels, targets and the manual script: `TESTING.md`
+- What the app cannot do, and why: `docs/LIMITS.md`
+- Measurements: `docs/performance/`
+- Audit, bugs and plan for 1.0: `docs/release/`. Older plans are in `docs/history/` and no longer count

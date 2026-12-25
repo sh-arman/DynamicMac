@@ -4,7 +4,7 @@ description: Performance targets and how to measure them in DynamicMac. Use for 
 ---
 # Performance review
 
-Measure a release build on a real Mac against the targets in `IMPLEMENTATION_PLAN.md`. CI timings do not count.
+Measure a release build on a real Mac against the targets in `TESTING.md`. CI timings do not count.
 
 - **Idle:** Activity Monitor or `top` over 10 minutes, with the app closed to the menu bar.
 - **Animation:** the Animation Hitches and SwiftUI instruments while expanding and collapsing.

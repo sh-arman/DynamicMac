@@ -71,13 +71,6 @@ nonisolated struct OnlineAccount: Codable, Hashable, Identifiable, Sendable {
         case .outlook: URL(string: "https://outlook.office.com/mail/?login_hint=\(address.formEncoded)")!
         }
     }
-
-    var calendarPage: URL {
-        switch provider {
-        case .gmail: URL(string: "https://calendar.google.com/calendar/?authuser=\(address.formEncoded)")!
-        case .outlook: URL(string: "https://outlook.office.com/calendar/?login_hint=\(address.formEncoded)")!
-        }
-    }
 }
 
 nonisolated struct OnlineEvent: Equatable, Sendable {
@@ -194,7 +187,7 @@ nonisolated struct Keychain: TokenVault {
 
 // MARK: Requests
 
-/// Everything DynamicMac ever sends to the internet.
+/// Everything DynamicMac sends to the internet, except for `VideoPicture`.
 nonisolated struct OnlineClient: Sendable {
     typealias Load = @Sendable (URLRequest) async throws -> (Data, Int)
 

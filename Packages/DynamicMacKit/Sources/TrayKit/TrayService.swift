@@ -250,12 +250,16 @@ public final class TrayService {
     }
 
     private func change(_ work: (TrayStore) async throws -> Void) async {
+        let failure: (any Error)?
         do {
             try await work(store)
+            failure = nil
         } catch {
-            report(error, "Could not change the tray.")
+            failure = error
         }
+        // Reading the list again clears an old problem, so a new one is told after it.
         await reload()
+        if let failure { report(failure, "Could not change the tray.") }
     }
 
     private func report(_ error: any Error, _ message: String) {

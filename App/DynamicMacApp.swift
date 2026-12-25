@@ -5,7 +5,8 @@ import SwiftUI
 @main
 enum Main {
     @MainActor static func main() {
-        AppContainer.helpChromeIfAsked()
+        // Up to version 0.3 Chrome could start the app as a helper of its extension, which no longer exists.
+        if CommandLine.arguments.dropFirst().first?.hasPrefix("chrome-extension://") == true { return }
         DynamicMacApp.main()
     }
 }
@@ -27,6 +28,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         container.start()
     }
+
+    func applicationWillTerminate(_ notification: Notification) { container.finish() }
 
     /// Opening the app again leads to its main window, also when the menu bar icon is hidden.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {

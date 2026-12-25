@@ -38,15 +38,14 @@ nonisolated enum MediaState: Equatable {
 
     init(
         isAvailable: Bool, isInstalled: Bool, isUsed: Bool, access: Automation.Access?, isBrowser: Bool,
-        isLinked: Bool, wasLinked: Bool, canControl: Bool?
+        canControl: Bool?
     ) {
         self =
             if !isAvailable { .unavailable } else if !isInstalled { .missing } else if !isUsed { .off } else {
                 switch access {
-                case .notRunning, nil: wasLinked ? .waiting : .closed
-                case _ where isLinked: .connected
-                case .undecided: wasLinked ? .waiting : .undecided
-                case .denied: wasLinked ? .waiting : .denied
+                case .notRunning, nil: .closed
+                case .undecided: .undecided
+                case .denied: .denied
                 case .granted where !isBrowser || canControl == true: .connected
                 case .granted where canControl == false: .titlesOnly
                 case .granted: .waiting
@@ -74,8 +73,6 @@ extension MusicDroplet {
         MediaState(
             isAvailable: Self.available.contains(source), isInstalled: Automation.isInstalled(source.bundleID),
             isUsed: settings.sources.contains(source), access: access[source], isBrowser: source.isBrowser,
-            isLinked: source == .chrome && chrome.isConnected,
-            wasLinked: source == .chrome && settings.extensionVersion != nil,
             canControl: tracks[source]?.first?.isControllable)
     }
 }

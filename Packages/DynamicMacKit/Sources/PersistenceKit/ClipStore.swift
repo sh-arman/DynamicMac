@@ -172,10 +172,6 @@ public actor ClipStore {
         }
     }
 
-    public func setKind(_ kind: ClipKind, _ id: Int64) throws {
-        try pool.write { try $0.execute(sql: "UPDATE clip SET kind = ? WHERE id = ?", arguments: [kind.rawValue, id]) }
-    }
-
     public func categories() throws -> [ClipCategory] {
         try pool.read {
             try Row.fetchAll($0, sql: "SELECT id, name FROM category ORDER BY sort_order")

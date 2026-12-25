@@ -51,6 +51,18 @@ final class TrayServiceTests {
         #expect(FileManager.default.fileExists(atPath: file.path()))
     }
 
+    @Test func aFailedChangeIsTold() async throws {
+        try await drop([try makeFile("a.txt") as NSURL], expecting: 1)
+        try await AppDatabase.open(in: directory).pool.write {
+            try $0.execute(
+                sql: "CREATE TRIGGER keep BEFORE DELETE ON tray_item BEGIN SELECT RAISE(ABORT, 'kept'); END")
+        }
+        await tray.remove(tray.items)
+        #expect(tray.items.count == 1 && tray.problem != nil)
+        await tray.reload()
+        #expect(tray.problem == nil)
+    }
+
     @Test func showsAMissingFileInsteadOfDroppingIt() async throws {
         let file = try makeFile("a.txt")
         try await drop([file as NSURL], expecting: 1)

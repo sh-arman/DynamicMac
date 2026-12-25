@@ -4,10 +4,22 @@
 | --- | --- | --- |
 | Unit and integration | Swift Testing, in the package | Logic, real SQLite in temporary folders, view models with fake services |
 | UI | XCUITest, in `UITests` | One walk through welcome, copying, history, search, island, settings and quit |
-| Performance | Instruments | The targets in `IMPLEMENTATION_PLAN.md` |
+| Performance | Instruments | The targets below |
 | Manual | The script below | Anything that depends on real windows, displays, permissions or other apps |
 
 Commands are in `CLAUDE.md`. CI runs formatting, package tests, the UI walk and a release build on macOS 27, on pull requests and when started by hand.
+
+## Targets
+
+With a release build on a real Mac.
+
+| Measure | Target |
+| --- | --- |
+| Idle CPU | Under 0.5% average over 10 minutes |
+| Idle memory with 10,000 clips | Under 150 MB |
+| Copy to saved | Under 1 second for text, 2 seconds for a 20 MB image |
+| Hover to first frame | Under 50 ms |
+| Search over 10,000 clips | Under 50 ms at the 95th percentile |
 
 ## Rules
 
@@ -27,7 +39,6 @@ Record a result for each step. Nothing below is proved by CI.
 5. Connect and remove a display. Each display follows its own setting, and an open island stays open.
 6. Turn on Reduce Motion, then Reduce Transparency. The island fades, then turns solid.
 7. Open a full-screen video. The island stays away unless the setting allows it.
-
 8. Press Escape or the close button with the pointer on the notch. The island stays closed until the pointer has left.
 9. Pin the island and click elsewhere. It stays. Unpin it and click elsewhere. It closes.
 10. Start a 5-minute timer and keep the island open. "Time is up" appears inside it.
@@ -66,7 +77,7 @@ Record a result for each step. Nothing below is proved by CI.
 5. Under Settings, Downloads, choose the Downloads folder. Download a large file in Safari and one in Chrome. The percentage shows beside the notch, and a notice with Show comes at the end.
 6. Under Settings, Notifications, set New mail to Beside the notch and Copies to Off. Send yourself a mail and copy something.
 7. Turn on quiet hours around the current time. No mail notice comes. A timer still ends with a notice.
-8. Copy text from the screen. macOS asks for Screen Recording the first time.
+8. Take a screenshot from the island. macOS asks for Screen Recording the first time. Paste it into Notes: it has the size it had on the screen. Copy text from the screen with ⌃⌥T.
 
 **Droplets and system**
 

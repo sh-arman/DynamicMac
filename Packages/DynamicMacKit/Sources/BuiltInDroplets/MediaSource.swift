@@ -55,8 +55,6 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
         var volume: Double?
         /// Where a browser plays it.
         var tab: Tab?
-        /// The page, when Chrome's extension tells about it.
-        var page: ChromeLink.Page?
         var site: MediaSite?
         /// The ID YouTube gave the video, which leads to its picture.
         var video: String?
@@ -112,7 +110,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
 
     /// Whether the user looks at this tab already.
     func isInView(_ track: Track) -> Bool {
-        track.isInFront && (track.page != nil || track.tab?.window == 1)
+        track.isInFront && track.tab?.window == 1
             && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID
     }
 

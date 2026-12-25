@@ -42,6 +42,15 @@ final class NotesServiceTests {
         #expect(try await store.notes().map(\.body) == ["First\nline"])
     }
 
+    @Test func quittingRightAfterTypingLosesNothing() async throws {
+        await notes.load()
+        _ = add("Last words")
+        notes.saveNow()
+        #expect(try await store.notes().map(\.body) == ["Last words"])
+        await notes.flush()
+        #expect(!notes.hasProblem)
+    }
+
     @Test func deletingCanBeUndoneOnce() async throws {
         let (first, second) = (add("First"), add("Second"))
         notes.delete(second)
@@ -114,7 +123,7 @@ final class NotesServiceTests {
         pasteboard.clearContents()
         pasteboard.setString("Secret", forType: .string)
         pasteboard.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
-        #expect(!notes.insertCopy() && !notes.canInsertCopy)
+        #expect(!notes.insertCopy())
     }
 
     @Test func readsTheCommonPartOfMarkdown() {

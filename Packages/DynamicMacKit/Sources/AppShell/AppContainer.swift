@@ -78,7 +78,7 @@ public final class AppContainer {
 
     public init(
         dataDirectory: URL, defaults: UserDefaults, pasteboard: NSPasteboard, loginItem: any LoginItem,
-        keyPoster: any KeyPoster = SystemKeyPoster(), chromeSocket: URL? = nil
+        keyPoster: any KeyPoster = SystemKeyPoster()
     ) {
         self.dataDirectory = dataDirectory
         general = GeneralSettings(defaults: defaults)
@@ -101,7 +101,7 @@ public final class AppContainer {
             },
             mail: MailDroplet(defaults: defaults, online: online) { link.island?.show($0) },
             music: MusicDroplet(
-                defaults: defaults, chromeSocket: chromeSocket, closeIsland: { link.island?.close() },
+                defaults: defaults, closeIsland: { link.island?.close() },
                 openPermissions: { link.openPermissions() }
             ) { link.island?.show($0) })
         self.integrations = integrations
@@ -219,14 +219,11 @@ public final class AppContainer {
         }
     }
 
-    /// Chrome starts this app a second time to reach its extension. Such a copy ends in here.
-    public nonisolated static func helpChromeIfAsked() { ChromeLink.helpIfAsked() }
-
     public static func live(arguments: [String] = ProcessInfo.processInfo.arguments) -> AppContainer {
         guard arguments.contains(temporaryDataArgument) else {
             return AppContainer(
                 dataDirectory: URL.applicationSupportDirectory.appending(path: "DynamicMac"), defaults: .standard,
-                pasteboard: .general, loginItem: SystemLoginItem(), chromeSocket: ChromeLink.socket)
+                pasteboard: .general, loginItem: SystemLoginItem())
         }
         let name = "DynamicMac.\(UUID().uuidString)"
         // A UI test passes the name of its own pasteboard after the argument.
@@ -295,7 +292,7 @@ public final class AppContainer {
         tools.cleaner.settings.values = tools.cleaner.settings.values.restored
         integrations.calendar.settings.reset()
         integrations.mail.settings.reset()
-        integrations.music.settings.values = integrations.music.settings.values.restored
+        integrations.music.settings.reset()
         guard let storage else { return }
         storage.clipboard.settings.values = storage.clipboard.settings.values.restored
         storage.notes.settings.reset()
@@ -452,17 +449,23 @@ public final class AppContainer {
         return menu
     }
 
+    /// The app is about to quit, so nothing may wait any longer.
+    public func finish() { storage?.notes.saveNow() }
+
     private func capture(_ purpose: AreaCapture.Purpose) {
         guard areaCapture == nil else { return }
+        guard let clipboard = storage?.clipboard else {
+            return notice("Could not open the clipboard history", "exclamationmark.circle")
+        }
         let capture = AreaCapture(purpose) { [weak self] outcome in
             guard let self else { return }
             areaCapture = nil
             switch outcome {
             case .picture(let png):
-                storage?.clipboard.copyPicture(png)
+                clipboard.copyPicture(png)
                 notice("Screenshot copied", "camera.viewfinder")
             case .text(let text):
-                storage?.clipboard.copyText(text)
+                clipboard.copyText(text)
                 notice("Text copied", "text.viewfinder")
             case .nothingFound: notice("No text found there", "text.viewfinder")
             case .needsPermission: notice("Allow Screen Recording, then try again", "lock.fill")
