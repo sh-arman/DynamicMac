@@ -136,7 +136,7 @@ public struct Pane<S: InsettableShape>: View {
     public var body: some View {
         let current = fill ?? look.window
         ZStack {
-            if reduceTransparency || current.backdrop == .solid {
+            if reduceTransparency || current.backdrop == .solid || isInMotion && Variant.has("noglass") {
                 shape.fill(base).shadow(color: .black.opacity(shadow(0.25)), radius: isInMotion ? 0 : 20, y: 8)
                 if !reduceTransparency, let tint = current.tint { shape.fill(tint.opacity(0.3)) }
             } else {

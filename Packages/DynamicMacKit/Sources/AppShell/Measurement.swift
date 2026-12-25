@@ -44,6 +44,14 @@
             print("MEASURE start \(Self.sinceLaunch() * 1000) ms from launch to a running app")
             closeWindow()
             await pause(8)
+            if ProcessInfo.processInfo.environment["ISLAND_ONLY"] != nil {
+                for _ in 0..<2 { await openIsland() }
+                container.openMain(.calculator)
+                await pause(3)
+                await measure("page Calculator", 12)
+                print("MEASURE done")
+                NSApp.terminate(nil)
+            }
             await measure("closed window, resting", 60)
             await fill()
             await measure("closed window, 1000 clips", 30)
