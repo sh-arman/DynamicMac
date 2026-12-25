@@ -13,6 +13,9 @@
 - Tabs and buttons of the island each stand in one bar.
 - A long title scrolls once, and again under the pointer. The bars of the player move in steps.
 
+### Fixed
+- A meeting that was over showed a negative time in the week and month of the calendar card.
+
 ## 1.0.0 (25 December 2026)
 
 ### Added

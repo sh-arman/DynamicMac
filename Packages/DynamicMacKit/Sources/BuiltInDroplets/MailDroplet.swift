@@ -220,14 +220,15 @@ public final class MailDroplet: Droplet {
         settings.showsSubjects && settings.showsPreviews ? previews[message.id].flatMap { $0.isEmpty ? nil : $0 } : nil
     }
 
-    /// Asks Mail for the first words of messages that have none yet, a few at a time and only while someone looks.
+    /// Asks Mail for the first words of messages that have none yet, two at a time and only while someone looks. More
+    /// could take longer than an answer may, and then Mail would be left alone for a minute.
     /// - Parameter first: The place of the first message in the inbox.
     private func readPreviews(of messages: [Message], from first: Int) async {
         guard settings.showsSubjects, settings.showsPreviews else { return }
         let missing = messages.indices.filter { previews[messages[$0].id] == nil }
-        for start in stride(from: 0, to: missing.count, by: 5) {
+        for start in stride(from: 0, to: missing.count, by: 2) {
             guard watchers > 0, !Task.isCancelled else { return }
-            let places = missing[start..<min(start + 5, missing.count)].map { first + $0 }
+            let places = missing[start..<min(start + 2, missing.count)].map { first + $0 }
             guard let found = await Automation.run(Self.previewScript(places), in: Self.bundleID)?.items else { return }
             var new = previews
             for row in found.map(\.items) where row.count == 2 {

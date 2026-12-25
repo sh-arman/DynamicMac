@@ -89,7 +89,8 @@ public struct Bar<Content: View>: View {
         HStack(spacing: Spacing.hair) { content }
             .padding(Spacing.hair)
             .background(.primary.opacity(0.07), in: .capsule)
-            .overlay { Capsule().strokeBorder(.primary.opacity(0.14)) }
+            // The continuous style draws short lines beside its round ends.
+            .overlay { Capsule(style: .circular).strokeBorder(.primary.opacity(0.14)) }
             .environment(\.isInBar, true)
     }
 }

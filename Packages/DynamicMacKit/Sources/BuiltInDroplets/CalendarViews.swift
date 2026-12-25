@@ -188,8 +188,10 @@ private struct DaysView: View {
     }
 
     @ViewBuilder private var events: some View {
-        let events = droplet.events(on: droplet.day)
         let isToday = Calendar.current.isDateInToday(droplet.day)
+        let all = droplet.events(on: droplet.day)
+        // What is over makes room for what comes next.
+        let events = isToday ? all.filter { $0.end > droplet.now } + all.filter { $0.end <= droplet.now } : all
         if !events.isEmpty {
             EventList(events: events, now: droplet.now)
         } else if isToday, let next = droplet.events.first(where: { $0.end > droplet.now }) {
@@ -263,9 +265,11 @@ private struct DayCell: View {
                 )
                 .overlay(alignment: .bottom) {
                     HStack(spacing: 2) {
-                        ForEach(colors.indices, id: \.self) { Circle().fill(colors[$0]).frame(width: 3, height: 3) }
+                        ForEach(colors.indices, id: \.self) {
+                            Circle().fill(isPicked && isToday ? .white : colors[$0]).frame(width: 3, height: 3)
+                        }
                     }
-                    .offset(y: 1)
+                    .offset(y: isPicked ? -2 : 1)
                 }
                 .contentShape(.rect)
         }
@@ -300,7 +304,7 @@ private struct EventRow: View {
     let event: CalendarDroplet.Event
     let now: Date
 
-    private var isNow: Bool { !event.isAllDay && event.start <= now }
+    private var isNow: Bool { !event.isAllDay && event.start <= now && event.end > now }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.tiny) {

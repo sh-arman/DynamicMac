@@ -404,14 +404,17 @@ private struct SystemWidget: View {
     let open: () -> Void
     let tool: SystemTool?
 
-    /// Texts beside the rings in one row, below them, or only the numbers below them.
+    /// Texts beside the rings in one row, only the numbers beside them, texts below them, or only the numbers below.
     private enum Room {
-        case wide, narrow, small
+        case wide, tight, narrow, small
+
+        var isFlat: Bool { self == .wide || self == .tight }
+        var hasNotes: Bool { self == .wide || self == .narrow }
 
         var ring: CGFloat {
             switch self {
             case .wide: 40
-            case .narrow: 34
+            case .tight, .narrow: 34
             case .small: 28
             }
         }
@@ -423,7 +426,9 @@ private struct SystemWidget: View {
     var body: some View {
         // The ideal width decides, so that a longer number does not change the layout.
         ViewThatFits(in: .horizontal) {
-            flat.frame(idealWidth: 380, maxWidth: .infinity)
+            flat(.wide).frame(idealWidth: 380, maxWidth: .infinity)
+            // Two columns of a narrow island. Texts below the rings would need a taller card.
+            flat(.tight).frame(idealWidth: 310, maxWidth: .infinity)
             content(.narrow).frame(idealWidth: 185, maxWidth: .infinity)
             content(.small)
         }
@@ -432,14 +437,24 @@ private struct SystemWidget: View {
     }
 
     /// The graph beside the title and everything else in one row.
-    private var flat: some View {
+    private func flat(_ room: Room) -> some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
-            header { graph(.wide).frame(maxWidth: .infinity).frame(height: 16).padding(.leading, Spacing.medium) }
+            header { graph(room).frame(maxWidth: .infinity).frame(height: 16).padding(.leading, Spacing.medium) }
             HStack(spacing: Spacing.medium) {
-                if let tool, tool.isActive() { tool.panel } else { gauges(.wide) }
-                cleaner(.wide)
+                gauges(room).opacity(tool?.isActive() == true ? 0 : 1)
+                cleaner(room)
             }
             .frame(maxHeight: .infinity)
+            .overlay {
+                // In place of the three rings, so that the button stays where it was clicked.
+                if let tool, tool.isActive() {
+                    GeometryReader { proxy in
+                        tool.panel.frame(
+                            width: (proxy.size.width + Spacing.medium) * 0.75 - Spacing.medium,
+                            height: proxy.size.height)
+                    }
+                }
+            }
         }
     }
 
@@ -482,12 +497,10 @@ private struct SystemWidget: View {
                 // The button says it by itself.
                 Group {
                     Text(tool.name).font(room == .wide ? .cardTitle : Self.value)
-                    if room != .small { Text(tool.detail).font(Self.note).foregroundStyle(.secondary) }
+                    if room.hasNotes { Text(tool.detail).font(Self.note).foregroundStyle(.secondary) }
                 }
                 .accessibilityHidden(true)
             }
-            // Beside the panel it takes no more than it needs.
-            .fixedSize(horizontal: room == .wide && tool.isActive(), vertical: false)
         }
     }
 
@@ -503,7 +516,7 @@ private struct SystemWidget: View {
             } else {
                 Text(share).font(Self.value).monospacedDigit()
             }
-            if room != .small { Text(name).font(Self.note).foregroundStyle(.secondary) }
+            if room.hasNotes { Text(name).font(Self.note).foregroundStyle(.secondary) }
         }
         .help("\(name): \(share), \(detail)")
         .accessibilityElement(children: .ignore)
@@ -516,8 +529,8 @@ private struct SystemWidget: View {
         _ room: Room, @ViewBuilder circle: () -> some View, @ViewBuilder texts: () -> some View
     ) -> some View {
         let circle = circle().frame(width: room.ring, height: room.ring)
-        if room == .wide {
-            HStack(spacing: Spacing.small) {
+        if room.isFlat {
+            HStack(spacing: room == .wide ? Spacing.small : Spacing.snug) {
                 circle
                 VStack(alignment: .leading, spacing: -1) { texts() }
             }

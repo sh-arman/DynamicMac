@@ -4,6 +4,7 @@ import CleanKit
 import ClipboardKit
 import DesignSystem
 import DropletKit
+import IslandKit
 import NotesKit
 import SwiftUI
 import TrayKit

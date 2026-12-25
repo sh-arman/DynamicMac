@@ -156,7 +156,12 @@ private struct CardRow: View {
                             .foregroundStyle(message.isUnread ? .primary : .secondary).lineLimit(1)
                             .layoutPriority(1)
                         if let account {
-                            Text(account).font(.badge).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.middle)
+                            // A letter or two of it would say nothing.
+                            ViewThatFits(in: .horizontal) {
+                                Text(account).lineLimit(1).truncationMode(.middle).frame(idealWidth: 60)
+                                Color.clear.frame(width: 0, height: 0)
+                            }
+                            .font(.badge).foregroundStyle(.tertiary)
                         }
                         Spacer(minLength: 0)
                         Text(message.date, format: .relative(presentation: .numeric, unitsStyle: .narrow))

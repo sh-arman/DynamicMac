@@ -20,7 +20,12 @@ struct WidgetHeader<Accessory: View>: View {
     var body: some View {
         HStack(spacing: Spacing.snug) {
             Image(systemName: info.symbol).font(.badge).foregroundStyle(.secondary).accessibilityHidden(true)
-            Text(info.name).font(.cardTitle).lineLimit(1).layoutPriority(2)
+            // The symbol says it too, and a shortened name would only be dots.
+            ViewThatFits(in: .horizontal) {
+                Text(info.name).font(.cardTitle).lineLimit(1).fixedSize()
+                Color.clear.frame(width: 0, height: 0).accessibilityLabel(info.name)
+            }
+            .layoutPriority(2)
             Spacer(minLength: 0)
             accessory.layoutPriority(1)
             if let open {
