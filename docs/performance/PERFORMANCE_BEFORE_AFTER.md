@@ -36,3 +36,26 @@ MacBook Pro 16 inch, M2 Pro, macOS 27.3, on mains power, nobody at the Mac. The 
 **Goal missed:** half the processor time and half the WindowServer load. Which part of the island causes them is being tested.
 
 **Worse:** the app's own graphics time during the movement, about 1.0 to 1.5 ms per second. Music and Video 0.25 to 0.42% CPU in this one run, to be repeated.
+
+## 1.0.0 against 1.1.0 (637caf7 and 1a4c03b)
+
+A made-up song with a long title and the island open. The graphics chip is not corrected for its clock speed.
+
+| | 1.0.0 | 1.1.0 |
+| --- | --- | --- |
+| Island open 60 s, graphics chip | 28.3 / 14.3% | 2.1 / 2.1% |
+| The same, WindowServer | 14.0 / 7.5% | 6.6 / 6.5% |
+| The same, CPU of the app | 0.67 / 0.72% | 1.07 / 1.08% |
+| The same, wakeups/s | 3.5 / 3.3 | 3.3 / 3.1 |
+| Island opens and closes 20 times, CPU | 31.7 / 31.5% | 30.6 / 30.5% |
+| The same, energy of the app | 199 / 192 mW | 146 / 143 mW |
+| The same, graphics chip | 26.7 / 29.4% | 18.4 / 19.4% |
+| The same, longest stall | 66 / 63 ms | 69 / 65 ms |
+
+Something else was drawing during the first run of 1.0.0, so compare with its second run.
+
+**Better:** the graphics chip while a song plays. The title now scrolls once, and the bars jump together three times a second.
+
+**Worse:** the CPU of the app while a song plays. Suspected: the new grid and the System card measured several layouts for each new number. Changed since, to be measured.
+
+**Still open:** WindowServer stays at about 45% while the island moves, even when the island is empty. So the cards are not the cause.
