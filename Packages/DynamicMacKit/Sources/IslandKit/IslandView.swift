@@ -41,7 +41,7 @@ struct IslandView: View {
                     shape: shape, isOpen: phase != .compact,
                     headerHeight: phase == .notice ? layout.headerHeight : IslandLayout.barHeight)
             }
-            .clipShape(Variant.has("noclip") ? AnyShape(Rectangle()) : AnyShape(shape))
+            .clipShape(shape)
             .contentShape(shape)
             .animation(.easeOut(duration: 0.15)) {
                 $0.shadow(color: .black.opacity(shadow), radius: shadow > 0 ? 12 : 0, y: shadow > 0 ? 6 : 0)
@@ -122,20 +122,10 @@ struct IslandView: View {
             case .expanded:
                 // Laid out once at its final size, which keeps opening cheap.
                 let size = controller.openSize
-                Group {
-                    if Variant.has("empty") {
-                        Color.clear
-                    } else if Variant.has("group") {
-                        ExpandedIsland(controller: controller).geometryGroup()
-                    } else if Variant.has("composite") {
-                        ExpandedIsland(controller: controller).compositingGroup()
-                    } else {
-                        ExpandedIsland(controller: controller)
-                    }
-                }
-                .frame(width: size.width, height: size.height)
-                .animation(nil, value: size)
-                .transition(emerging(width: Variant.has("noscale") ? nil : size.width))
+                ExpandedIsland(controller: controller)
+                    .frame(width: size.width, height: size.height)
+                    .animation(nil, value: size)
+                    .transition(emerging(width: size.width))
             }
         }
     }

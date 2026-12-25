@@ -5,7 +5,13 @@ import SwiftUI
 /// Shown on the About page.
 private enum Creator {
     static let name = "Shajedul Hasan Arman"
-    static let description = "Computer Science PhD researcher and software developer."
+    static let description = """
+        Computer Science PhD student at the University of Central Florida (UCF), and AI and machine learning researcher.
+        """
+    static let story = """
+        Arman's research applies machine learning to healthcare, including knee osteoarthritis and dental health. \
+        With professional experience as a software engineer, Arman created DynamicMac as an open-source project.
+        """
     static let emails = ["armanhassan504@gmail.com", "arman98.uap@gmail.com"]
     static let links: [(title: String, symbol: String, address: String)] = [
         ("LinkedIn", "person.crop.square", "https://www.linkedin.com/in/armanhasan98/"),
@@ -33,6 +39,7 @@ struct AboutPage: View {
                 Text(Creator.name).font(.headline)
                 Text(Creator.description).foregroundStyle(.secondary)
             }
+            Text(Creator.story).foregroundStyle(.secondary)
             ForEach(Creator.links, id: \.address) { link in
                 if let url = URL(string: link.address) {
                     Link(destination: url) { Label(link.title, systemImage: link.symbol) }

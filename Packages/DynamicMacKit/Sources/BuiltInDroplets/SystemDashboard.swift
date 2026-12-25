@@ -69,7 +69,9 @@ public struct SystemDashboard: View {
             apps = Self.listed(all).map { use in
                 var use = use
                 let app = NSRunningApplication(processIdentifier: use.id)
-                (use.name, use.bundleID) = (app?.localizedName ?? "Unknown", app?.bundleIdentifier)
+                (use.name, use.bundleID) = (
+                    Self.name(app?.localizedName, app?.bundleURL ?? app?.executableURL), app?.bundleIdentifier
+                )
                 return use
             }
             last = new
@@ -175,18 +177,23 @@ public struct SystemDashboard: View {
     }
 
     private func graph(_ values: [Double], _ color: Color) -> some View {
-        Sparkline(values, capacity: max(values.count, SystemDroplet.shortCapacity), color: color).frame(height: 56)
-            .overlay(alignment: .bottomLeading) {
-                if values.count > 1 {
-                    Text("Last \(Self.text(for: droplet.span))").font(.caption2).foregroundStyle(.tertiary)
-                }
-            }
+        VStack(alignment: .leading, spacing: Spacing.hair) {
+            Sparkline(values, capacity: max(values.count, SystemDroplet.shortCapacity), color: color).frame(height: 56)
+            Text(values.count > 1 ? "Last \(Self.text(for: droplet.span))" : " ")
+                .font(.caption2).foregroundStyle(.tertiary)
+        }
     }
 
     // MARK: Text
 
     static func text(for seconds: TimeInterval) -> String {
         seconds < 120 ? "\(Int(seconds.rounded())) seconds" : "\(Int(seconds / 60)) minutes"
+    }
+
+    /// Some helpers have an empty name. Then the file says which app it is.
+    static func name(_ name: String?, _ file: URL?) -> String {
+        if let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return name }
+        return file?.deletingPathExtension().lastPathComponent ?? "Unknown"
     }
 
     /// The five busiest, and always this app, so that nobody has to wonder what it costs.

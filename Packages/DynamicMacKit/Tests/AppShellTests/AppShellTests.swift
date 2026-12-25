@@ -273,6 +273,8 @@ struct AppShellTests {
         let others = (1...6).map { use(own + $0) }
         #expect(SystemDashboard.listed(others + [use(own)]).map(\.id) == others.prefix(5).map(\.id) + [own])
         #expect(SystemDashboard.listed([use(own)] + others).count == 5)
+        #expect(SystemDashboard.name("", URL(filePath: "/Sample/Helper.app")) == "Helper")
+        #expect(SystemDashboard.name("Sample", nil) == "Sample" && SystemDashboard.name(" ", nil) == "Unknown")
         #expect(SystemDashboard.text(for: 90.4) == "90 seconds" && SystemDashboard.text(for: 600) == "10 minutes")
     }
 
