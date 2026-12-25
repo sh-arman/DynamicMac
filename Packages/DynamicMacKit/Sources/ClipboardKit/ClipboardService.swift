@@ -283,6 +283,12 @@ public final class ClipboardService {
         pasteboard.setString(text, forType: .string)
     }
 
+    /// The same for a picture.
+    public func copyPicture(_ png: Data) {
+        pasteboard.clearContents()
+        pasteboard.setData(png, forType: .png)
+    }
+
     func open(_ clip: Clip) async {
         guard clip.kind == .url, let url = TextClassifier.webURL(clip.excerpt) else { return }
         NSWorkspace.shared.open(url)

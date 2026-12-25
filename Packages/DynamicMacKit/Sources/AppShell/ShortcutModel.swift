@@ -4,7 +4,7 @@ import Observation
 import PlatformKit
 
 enum AppCommand: String, CaseIterable, Identifiable {
-    case palette, history, island, window, newNote, screenText, pause
+    case palette, history, island, window, newNote, screenshot, screenText, pause
 
     var id: String { rawValue }
 
@@ -15,6 +15,7 @@ enum AppCommand: String, CaseIterable, Identifiable {
         case .window: "Open the main window"
         case .newNote: "New note"
         case .island: "Open the island"
+        case .screenshot: "Take a screenshot"
         case .screenText: "Copy text from the screen"
         case .pause: "Pause or resume the clipboard"
         }
@@ -26,7 +27,7 @@ enum AppCommand: String, CaseIterable, Identifiable {
         case .history: Shortcut(keyCode: kVK_ANSI_V, modifiers: cmdKey | shiftKey)
         case .island: Shortcut(keyCode: kVK_ANSI_I, modifiers: controlKey | optionKey)
         case .screenText: Shortcut(keyCode: kVK_ANSI_T, modifiers: controlKey | optionKey)
-        case .window, .newNote, .pause: nil
+        case .window, .newNote, .screenshot, .pause: nil
         }
     }
 }

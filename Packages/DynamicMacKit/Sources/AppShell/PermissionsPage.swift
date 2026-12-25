@@ -42,7 +42,7 @@ struct PermissionsPage: View {
                 }
             }
             PermissionRow(
-                "Read the screen", detail: "Only the area you select with Copy Text from Screen.",
+                "Read the screen", detail: "Only the area you select for a screenshot or its text.",
                 state: canReadScreen ? .allowed : .unknown("Not allowed yet"), button: canReadScreen ? nil : "Allow"
             ) {
                 CGRequestScreenCaptureAccess()

@@ -32,7 +32,7 @@ Sign Out deletes the key from your Keychain, and also cancels it at Google. At M
 
 Only what you connect. From Mail: the sender, subject, date and state (read, flagged) of the newest messages, the number of unread messages and the names of your accounts. From your calendars: the title, time, place, notes and link of events, to show them and to find the meeting link, and the guests, repeats and reminder of an event you open. The calendar page can also add, change and delete events in the calendars on this Mac, each time only after you press Save or confirm Delete. macOS then passes the change on to the service the calendar belongs to, such as iCloud. From Music and Spotify: what plays. From Safari and Chrome: the addresses of your tabs, to find YouTube, and the player on YouTube pages.
 
-When you use Copy Text from Screen, it reads one picture of the area you select and does not keep it.
+When you use Copy Text from Screen, it reads one picture of the area you select and does not keep it. Take Screenshot puts the picture on the clipboard, and it is saved to your history like any other copy.
 
 The cleaner looks only in the folders you allow for it, and only when you press Scan. It reads names, sizes and dates, never the content. Files go to the Trash after you confirm. It keeps a list of dates, counts and sizes, without names.
 

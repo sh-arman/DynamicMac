@@ -39,7 +39,9 @@ struct CapturePage: View {
             Text("The text is read on this Mac. The language also applies to Copy Text from Screen, and to new images.")
         }
         Section {
-            Text("Use Copy Text from Screen in the menu, or its shortcut, and drag over any text you can see.")
+            Text(
+                "Find Copy Text from Screen in Command Search, or use its shortcut, and drag over any text you can see."
+            )
         } footer: {
             Text("macOS asks for Screen Recording access the first time. The picture is read once and never saved.")
         }

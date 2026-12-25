@@ -63,6 +63,19 @@ private nonisolated final class FakeKeyPoster: KeyPoster {
         #expect(await titles(after: "after") == ["after"])
     }
 
+    @Test func aScreenshotIsCopiedAndSaved() async throws {
+        service.refresh()
+        let bitmap = try #require(
+            NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: 8, pixelsHigh: 8, bitsPerSample: 8, samplesPerPixel: 4,
+                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        let png = try #require(bitmap.representation(using: .png, properties: [:]))
+        service.copyPicture(png)
+        #expect(pasteboard.data(forType: .png) == png)
+        for _ in 0..<60 where service.recent.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(service.recent.map(\.kind) == [.image])
+    }
+
     @Test(arguments: PasteboardReader.privateMarkers.sorted())
     func neverSavesMarkedCopies(_ marker: String) async throws {
         service.refresh()

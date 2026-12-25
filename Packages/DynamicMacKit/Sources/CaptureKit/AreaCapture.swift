@@ -2,9 +2,16 @@ import AppKit
 import CoreKit
 import ScreenCaptureKit
 
-/// Lets the user drag a box over anything on screen and copies the text inside it.
-public final class ScreenTextCapture {
+/// Lets the user drag a box over anything on screen, and hands over a picture of it or the text inside.
+public final class AreaCapture {
+    public enum Purpose: Sendable {
+        case picture
+        case text(language: String?)
+    }
+
     public enum Outcome: Sendable, Equatable {
+        /// As PNG.
+        case picture(Data)
         case text(String)
         case nothingFound
         case needsPermission
@@ -13,11 +20,11 @@ public final class ScreenTextCapture {
     }
 
     private var windows: [SelectionWindow] = []
-    private let language: String?
+    private let purpose: Purpose
     private let onFinish: (Outcome) -> Void
 
-    public init(language: String?, onFinish: @escaping (Outcome) -> Void) {
-        self.language = language
+    public init(_ purpose: Purpose, onFinish: @escaping (Outcome) -> Void) {
+        self.purpose = purpose
         self.onFinish = onFinish
     }
 
@@ -54,12 +61,12 @@ public final class ScreenTextCapture {
         Task {
             // Gives the window server time to remove the selection windows.
             try? await Task.sleep(for: .milliseconds(60))
-            onFinish(await Self.recognize(area, displayID: displayID, scale: scale, language: language))
+            onFinish(await Self.read(area, displayID: displayID, scale: scale, for: purpose))
         }
     }
 
-    @concurrent private nonisolated static func recognize(
-        _ area: CGRect, displayID: UInt32, scale: CGFloat, language: String?
+    @concurrent private nonisolated static func read(
+        _ area: CGRect, displayID: UInt32, scale: CGFloat, for purpose: Purpose
     ) async -> Outcome {
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
@@ -71,10 +78,16 @@ public final class ScreenTextCapture {
             configuration.showsCursor = false
             let image = try await SCScreenshotManager.captureImage(
                 contentFilter: SCContentFilter(display: display, excludingWindows: []), configuration: configuration)
-            let text = try await TextRecognizer.text(in: image, language: language)
-            return text.isEmpty ? .nothingFound : .text(text)
+            switch purpose {
+            case .picture:
+                return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+                    .map(Outcome.picture) ?? .failed
+            case .text(let language):
+                let text = try await TextRecognizer.text(in: image, language: language)
+                return text.isEmpty ? .nothingFound : .text(text)
+            }
         } catch {
-            Log.app.error("Screen text capture failed: \(error.localizedDescription, privacy: .private)")
+            Log.app.error("Screen capture failed: \(error.localizedDescription, privacy: .private)")
             return .failed
         }
     }
@@ -108,7 +121,7 @@ private final class SelectionView: NSView {
     init(onSelect: @escaping (CGRect?) -> Void) {
         self.onSelect = onSelect
         super.init(frame: .zero)
-        setAccessibilityLabel("Drag to select the text to copy. Press Escape to cancel.")
+        setAccessibilityLabel("Drag to select an area. Press Escape to cancel.")
     }
 
     @available(*, unavailable)

@@ -74,7 +74,7 @@ public final class AppContainer {
     @ObservationIgnored private var activity: SystemActivity?
     @ObservationIgnored private(set) lazy var palette = PaletteModel { [weak self] in self?.answers(to: $0) ?? [] }
     @ObservationIgnored private var clipboardPage: ClipboardDroplet?
-    @ObservationIgnored private var textCapture: ScreenTextCapture?
+    @ObservationIgnored private var areaCapture: AreaCapture?
 
     public init(
         dataDirectory: URL, defaults: UserDefaults, pasteboard: NSPasteboard, loginItem: any LoginItem,
@@ -127,9 +127,10 @@ public final class AppContainer {
             tools.timer,
             tools.battery,
             ActionDroplet(
-                id: "screenText", name: "Copy Text from Screen", symbol: "text.viewfinder",
-                summary: "A button that reads the text in an area you select."
-            ) { link.captureScreenText() },
+                // The id is from the button it replaced, so that it keeps the place the user gave it.
+                id: "screenText", name: "Take Screenshot", symbol: "camera.viewfinder",
+                summary: "A button that copies a picture of an area you select."
+            ) { link.takeScreenshot() },
             AwakeDroplet(),
             apps,
             integrations.mail,
@@ -196,7 +197,7 @@ public final class AppContainer {
         link.openSettings = { [weak self] in self?.openSettings() }
         link.openPermissions = { [weak self] in self?.openSettings(.permissions) }
         link.openMain = { [weak self] in self?.openMain($0) }
-        link.captureScreenText = { [weak self] in self?.run(.screenText) }
+        link.takeScreenshot = { [weak self] in self?.run(.screenshot) }
         connectNotices()
     }
 
@@ -206,7 +207,7 @@ public final class AppContainer {
         var openSettings: () -> Void = {}
         var openPermissions: () -> Void = {}
         var openMain: (MainView.Place) -> Void = { _ in }
-        var captureScreenText: () -> Void = {}
+        var takeScreenshot: () -> Void = {}
 
         func notice(
             _ kind: NoticeKind, _ title: String, _ symbol: String, _ tint: Color, for duration: Duration = .seconds(3)
@@ -309,7 +310,8 @@ public final class AppContainer {
         case .newNote: writeNote()
         case .history: searchClipboard()
         case .island: island.toggle()
-        case .screenText: captureScreenText()
+        case .screenshot: capture(.picture)
+        case .screenText: capture(.text(language: storage?.captureSettings.language))
         case .pause:
             guard let clipboard = storage?.clipboard else { return }
             if clipboard.status == .paused { clipboard.resume() } else { clipboard.pause(for: nil) }
@@ -450,12 +452,15 @@ public final class AppContainer {
         return menu
     }
 
-    private func captureScreenText() {
-        guard textCapture == nil else { return }
-        let capture = ScreenTextCapture(language: storage?.captureSettings.language) { [weak self] outcome in
+    private func capture(_ purpose: AreaCapture.Purpose) {
+        guard areaCapture == nil else { return }
+        let capture = AreaCapture(purpose) { [weak self] outcome in
             guard let self else { return }
-            textCapture = nil
+            areaCapture = nil
             switch outcome {
+            case .picture(let png):
+                storage?.clipboard.copyPicture(png)
+                notice("Screenshot copied", "camera.viewfinder")
             case .text(let text):
                 storage?.clipboard.copyText(text)
                 notice("Text copied", "text.viewfinder")
@@ -465,7 +470,7 @@ public final class AppContainer {
             case .cancelled: break
             }
         }
-        textCapture = capture
+        areaCapture = capture
         capture.start()
     }
 

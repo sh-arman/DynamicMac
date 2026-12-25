@@ -29,7 +29,7 @@ public struct MenuBarScene: Scene {
                 if container.storage != nil { Button("New Note") { container.writeNote() } }
                 Button("Open Island") { container.run(.island) }
                 Button("System Monitor") { container.openMain(.system) }
-                Button("Copy Text from Screen") { container.run(.screenText) }
+                Button("Take Screenshot") { container.run(.screenshot) }
             }
             CommandGroup(replacing: .help) {}
         }
@@ -53,7 +53,7 @@ private struct MenuBarContent: View {
         Button("Open DynamicMac") { container.openMain() }
         Button("Command Search") { container.run(.palette) }
         Button("Open Island") { container.run(.island) }
-        Button("Copy Text from Screen") { container.run(.screenText) }
+        Button("Take Screenshot") { container.run(.screenshot) }
         Button("System Monitor") { container.openMain(.system) }
         Divider()
         Button("Settings…") { container.openSettings() }

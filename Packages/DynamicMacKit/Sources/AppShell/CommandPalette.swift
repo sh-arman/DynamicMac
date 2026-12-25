@@ -238,6 +238,13 @@ extension AppContainer {
         }
         list.append(
             action(
+                "Take Screenshot", "camera.viewfinder", .purple, detail: shortcut(.screenshot),
+                words: "capture picture area"
+            ) {
+                self.run(.screenshot)
+            })
+        list.append(
+            action(
                 "Copy Text from Screen", "text.viewfinder", .purple, detail: shortcut(.screenText), words: "ocr read"
             ) {
                 self.run(.screenText)
