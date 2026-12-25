@@ -64,7 +64,13 @@ public final class AppContainer {
         let history: HistoryModel
     }
 
-    @ObservationIgnored private let windows = WindowPresenter()
+    @ObservationIgnored private lazy var windows = WindowPresenter { [weak self] in self?.releaseMemorySoon() }
+    @ObservationIgnored private var powerSource: PowerSource?
+    @ObservationIgnored private var isOnBattery = false
+    @ObservationIgnored private var isUnattended = false
+    @ObservationIgnored private var attendanceTask: Task<Void, Never>?
+    @ObservationIgnored private var releaseTask: Task<Void, Never>?
+    @ObservationIgnored private var pressureSource: (any DispatchSourceMemoryPressure)?
     @ObservationIgnored private var activity: SystemActivity?
     @ObservationIgnored private(set) lazy var palette = PaletteModel { [weak self] in self?.answers(to: $0) ?? [] }
     @ObservationIgnored private var clipboardPage: ClipboardDroplet?
@@ -239,6 +245,8 @@ public final class AppContainer {
         NotificationCenter.default.addObserver(
             forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.applyPower() } }
+        watchPower()
+        watchMemory()
         droplets.start()
         island.start()
         if let storage {
@@ -311,13 +319,60 @@ public final class AppContainer {
         }
     }
 
+    private func watchPower() {
+        isOnBattery = PowerSource.isBattery
+        powerSource = PowerSource { [weak self] in
+            self?.isOnBattery = PowerSource.isBattery
+            self?.applyPower()
+        }
+        attendanceTask = Task { [weak self] in
+            while !Task.isCancelled {
+                // Once nobody is there, a short look now and then notices when someone is back.
+                let pause = self?.isUnattended == true ? 15.0 : 60
+                try? await Task.sleep(for: .seconds(pause), tolerance: .seconds(pause / 4))
+                guard let self else { return }
+                let isUnattended = PowerSource.secondsWithoutInput > 120
+                guard isUnattended != self.isUnattended else { continue }
+                self.isUnattended = isUnattended
+                applyPower()
+            }
+        }
+        applyPower()
+    }
+
+    /// Pictures that nobody sees are read again when they are needed.
+    private func watchMemory() {
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        source.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.releaseMemory() } }
+        source.activate()
+        pressureSource = source
+    }
+
+    /// A window that was closed is often opened again right away, so this waits a little.
+    private func releaseMemorySoon() {
+        releaseTask?.cancel()
+        releaseTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5), tolerance: .seconds(1))
+            if !Task.isCancelled { self?.releaseMemory() }
+        }
+    }
+
+    private func releaseMemory() {
+        storage?.clipboard.releaseMemory()
+        storage?.tray.releaseMemory()
+        AppIcon.releaseMemory()
+        // Gives pages that hold nothing any more back to macOS.
+        malloc_zone_pressure_relief(nil, 0)
+    }
+
     /// Everything that looks again and again, and everything that moves, follows low-power mode.
     func applyPower() {
         let isSaving =
             general.savesPower || general.followsLowPowerMode && ProcessInfo.processInfo.isLowPowerModeEnabled
         appearance.savesPower = isSaving
-        droplets.setSaving(isSaving)
-        storage?.clipboard.savesPower = isSaving
+        let pace = Pace(isSaving: isSaving, isOnBattery: isOnBattery, isUnattended: isUnattended)
+        droplets.setPace(pace)
+        storage?.clipboard.pace = pace
     }
 
     /// Without the Dock icon the app also has no menus of its own.
@@ -332,6 +387,7 @@ public final class AppContainer {
     private func open(_ route: Navigation.Route? = nil) {
         if let route, route != navigation.route { navigation.route = route }
         palette.close()
+        releaseTask?.cancel()
         windows.show { MainView(container: self).styled(by: appearance) }
     }
 

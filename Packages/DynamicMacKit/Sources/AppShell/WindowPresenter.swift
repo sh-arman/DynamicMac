@@ -5,6 +5,9 @@ import SwiftUI
 /// Owns the one ordinary window of the app. A menu bar app is never frontmost, so it has to step forward first.
 final class WindowPresenter {
     private lazy var window = makeWindow()
+    private let onClose: () -> Void
+
+    init(onClose: @escaping () -> Void) { self.onClose = onClose }
 
     var isShowing: Bool { window.isKeyWindow }
 
@@ -51,15 +54,22 @@ final class WindowPresenter {
         window.isOpaque = false
         window.backgroundColor = .clear
         window.center()
+        window.onClose = onClose
         return window
     }
 }
 
 /// Keeps its place after closing but not its content, which would otherwise go on working unseen.
 private final class ContentWindow: NSWindow {
+    var onClose: () -> Void = {}
+
     override func close() {
         super.close()
         // The button that closed it may be inside the content, so that has to finish first.
-        Task { if !isVisible { contentView = nil } }
+        Task {
+            guard !isVisible else { return }
+            contentView = nil
+            onClose()
+        }
     }
 }

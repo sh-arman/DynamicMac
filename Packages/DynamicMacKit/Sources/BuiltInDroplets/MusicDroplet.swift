@@ -85,7 +85,7 @@ public final class MusicDroplet: Droplet {
     /// How many open widgets and pages refresh this themselves, and how many of them also show what is paused.
     @ObservationIgnored private var watchers = 0
     @ObservationIgnored private var closeWatchers = 0
-    @ObservationIgnored private var isSaving = false
+    @ObservationIgnored private var pace = Pace.full
     /// A video has no picture until its first frame is there, so an empty answer is asked for again.
     @ObservationIgnored private var artworkTries = 0
 
@@ -151,7 +151,7 @@ public final class MusicDroplet: Droplet {
 
     /// While nothing plays, sound ends the pause. A silent video, or music on another speaker, waits for its end.
     private func pause(hearsSound: Bool) -> Double {
-        track == nil && hearsSound ? (isSaving ? 60 : 15) : isSaving ? 10 : 4
+        track == nil && hearsSound ? pace.pick(15, easy: 30, saving: 60) : pace.pick(4, easy: 5, saving: 10)
     }
 
     /// Sees a pause in Chrome at once, instead of at the next look or when Chrome closes its sound. It ends a minute
@@ -169,7 +169,7 @@ public final class MusicDroplet: Droplet {
                 while isRefreshing, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
                 await refresh()
             }
-            try? await Task.sleep(for: .milliseconds(isSaving ? 1000 : 500), tolerance: .milliseconds(150))
+            try? await Task.sleep(for: .milliseconds(pace == .saving ? 1000 : 500), tolerance: .milliseconds(150))
         }
         if !Task.isCancelled { videoTask = nil }
     }
@@ -226,7 +226,7 @@ public final class MusicDroplet: Droplet {
         }
     }
 
-    public func setSaving(_ isSaving: Bool) { self.isSaving = isSaving }
+    public func setPace(_ pace: Pace) { self.pace = pace }
 
     public func makeView() -> AnyView { AnyView(MusicWidget(info: info, droplet: self)) }
 
@@ -345,7 +345,7 @@ public final class MusicDroplet: Droplet {
         try? await Task.sleep(for: .milliseconds(600))
         if isWatched, !Task.isCancelled { await refresh(isWatched: true) }
         while !Task.isCancelled {
-            let pause = (track?.isPlaying == true ? 2.0 : 5) * (isSaving ? 2 : 1)
+            let pause = (track?.isPlaying == true ? 2.0 : 5) * (pace == .saving ? 2 : 1)
             if Self.isDue(checkedAt, after: pause) { await refresh(isWatched: closeWatchers > 0) }
             try? await Task.sleep(for: .seconds(pause), tolerance: .seconds(pause / 10))
         }

@@ -108,7 +108,7 @@ public final class MailDroplet: Droplet {
     @ObservationIgnored private var watchers = 0
     /// How many inbox pages are on the screen. They also show what was read.
     @ObservationIgnored private var readers = 0
-    @ObservationIgnored private var isSaving = false
+    @ObservationIgnored private var pace = Pace.full
     @ObservationIgnored private let present: (IslandNotice) -> Void
 
     public init(defaults: UserDefaults, online: OnlineAccounts, present: @escaping (IslandNotice) -> Void) {
@@ -201,15 +201,16 @@ public final class MailDroplet: Droplet {
                     checkedAt = .now
                     await self?.refresh()
                 }
-                try? await Task.sleep(for: .seconds(self?.isSaving == true ? 60 : 30), tolerance: .seconds(5))
+                try? await Task.sleep(for: .seconds(self?.pace == .full ? 30 : 60), tolerance: .seconds(5))
                 await self?.look()
             }
         }
     }
 
-    private var interval: TimeInterval { Double(settings.minutes * (isSaving ? 120 : 60)) }
+    /// The chosen time is for a Mac that is plugged in and in use.
+    var interval: TimeInterval { Double(max(settings.minutes, pace.pick(1, easy: 5, saving: 10)) * 60) }
 
-    public func setSaving(_ isSaving: Bool) { self.isSaving = isSaving }
+    public func setPace(_ pace: Pace) { self.pace = pace }
 
     /// Someone who reads in Mail expects the island to follow. Otherwise this only has to see what was read elsewhere.
     private var isReading: Bool {
@@ -222,7 +223,7 @@ public final class MailDroplet: Droplet {
         readTask = Task { [weak self] in
             while !Task.isCancelled, self?.isReading == true {
                 await self?.look()
-                try? await Task.sleep(for: .seconds(self?.isSaving == true ? 6 : 3))
+                try? await Task.sleep(for: .seconds(self?.pace == .saving ? 6 : 3), tolerance: .milliseconds(500))
             }
             if !Task.isCancelled { self?.readTask = nil }
         }
@@ -254,8 +255,9 @@ public final class MailDroplet: Droplet {
         }
         await refresh(olderThan: 60)
         while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(60))
-            if !Task.isCancelled { await refreshAccounts(olderThan: 50) }
+            let pause = pace.pick(60.0, easy: 120, saving: 300)
+            try? await Task.sleep(for: .seconds(pause), tolerance: .seconds(5))
+            if !Task.isCancelled { await refreshAccounts(olderThan: pause - 10) }
         }
     }
 

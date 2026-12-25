@@ -96,7 +96,7 @@ struct PerformancePage: View {
             }
         } footer: {
             Text(
-                "Looks for changes about half as often, with solid backgrounds and no movement."
+                "Checks less often, with solid backgrounds and no movement. On battery it slows down a little by itself."
             )
         }
         .onChange(of: general.values) { container.applyPower() }

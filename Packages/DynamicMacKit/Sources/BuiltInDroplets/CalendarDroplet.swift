@@ -106,6 +106,7 @@ public final class CalendarDroplet: Droplet {
     @ObservationIgnored private var observer: (any NSObjectProtocol)?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var onlineTask: Task<Void, Never>?
+    @ObservationIgnored private var pace = Pace.full
     @ObservationIgnored private var isOn = false
     private(set) var loadedAt = Date.distantPast
     @ObservationIgnored private var reminded: Set<String> = []
@@ -166,10 +167,12 @@ public final class CalendarDroplet: Droplet {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 self?.tick()
-                try? await Task.sleep(for: .seconds(30))
+                try? await Task.sleep(for: .seconds(30), tolerance: .seconds(3))
             }
         }
     }
+
+    public func setPace(_ pace: Pace) { self.pace = pace }
 
     public func setAwake(_ isAwake: Bool) {
         task?.cancel()
@@ -224,7 +227,7 @@ public final class CalendarDroplet: Droplet {
 
     /// Reading events is the slow part, and macOS reports changes, so most ticks only move the clock.
     private func tick() {
-        if Date.now.timeIntervalSince(loadedAt) > 300 {
+        if Date.now.timeIntervalSince(loadedAt) > pace.pick(300, easy: 900, saving: 900) {
             load()
         } else {
             now = .now

@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import ClipboardKit
+import CoreKit
 import CryptoKit
 import DesignSystem
 import DropletKit
@@ -227,14 +228,34 @@ struct AppShellTests {
         container.general.followsLowPowerMode = false
         container.applyPower()
         let (system, clipboard) = (container.tools.system, container.storage?.clipboard)
-        #expect(system.interval == 3 && clipboard?.savesPower == false)
+        #expect(system.interval == 3 && clipboard?.pace == .full)
         container.general.savesPower = true
         container.applyPower()
-        #expect(system.interval == 6 && clipboard?.savesPower == true)
+        #expect(system.interval == 6 && clipboard?.pace == .saving)
+        #expect(container.integrations.mail.interval == 600)
         #expect(container.appearance.look.motion == .subtle && container.appearance.look.window.backdrop == .solid)
         // It changes how things look, but not what the user chose.
         #expect(AppearanceSettings(defaults: defaults).values == AppearancePreferences())
         #expect(container.appearance.backdrop == .frosted)
+    }
+
+    @Test func batteryAndAnEmptyRoomSlowThingsDown() {
+        #expect(Pace(isSaving: false, isOnBattery: false, isUnattended: false) == .full)
+        #expect(Pace(isSaving: false, isOnBattery: true, isUnattended: false) == .easy)
+        #expect(Pace(isSaving: false, isOnBattery: false, isUnattended: true) == .easy)
+        #expect(Pace(isSaving: true, isOnBattery: true, isUnattended: true) == .saving)
+        let (mail, system) = (
+            MailDroplet(defaults: defaults, online: OnlineAccounts(defaults: defaults)) { _ in },
+            SystemDroplet(defaults: defaults)
+        )
+        #expect(mail.interval == 120 && system.interval == 3)
+        mail.setPace(.easy)
+        system.setPace(.easy)
+        #expect(mail.interval == 300 && system.interval == 5)
+        // A longer time that the user chose stays.
+        mail.settings.minutes = 15
+        mail.setPace(.saving)
+        #expect(mail.interval == 900)
     }
 
     @Test func watchersShareTheLooks() {

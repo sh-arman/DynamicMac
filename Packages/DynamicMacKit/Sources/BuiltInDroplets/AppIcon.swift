@@ -23,6 +23,8 @@ public struct AppIcon: View {
         return icons
     }()
 
+    public static func releaseMemory() { icons.removeAllObjects() }
+
     /// Finding an app and opening its icon takes long, and lists that change every few seconds show the same ones.
     private static func icon(of bundleID: String) -> NSImage? {
         if let icon = icons.object(forKey: bundleID as NSString) { return icon }

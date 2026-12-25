@@ -1,4 +1,5 @@
 import AppKit
+import CoreKit
 import SwiftUI
 
 public struct DropletInfo: Identifiable, Sendable, Hashable {
@@ -87,8 +88,8 @@ public protocol Droplet: AnyObject {
     func stop()
     /// Told when the display goes to sleep and wakes up. Checks that nobody can see should pause.
     func setAwake(_ isAwake: Bool)
-    /// Told when low-power mode begins and ends. What looks again and again should look less often.
-    func setSaving(_ isSaving: Bool)
+    /// Told on battery, while nobody is there and in low-power mode. What looks again and again should look less often.
+    func setPace(_ pace: Pace)
     func makeView() -> AnyView
 }
 
@@ -97,7 +98,7 @@ extension Droplet {
     public var badge: Int? { nil }
     public var hasContent: Bool { true }
     public func setAwake(_ isAwake: Bool) {}
-    public func setSaving(_ isSaving: Bool) {}
+    public func setPace(_ pace: Pace) {}
 }
 
 /// Gives the island the keyboard, for a text field that a button brings up. SwiftUI can compare this, unlike a closure.

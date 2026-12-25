@@ -91,7 +91,7 @@ public final class SystemDroplet: Droplet {
     @ObservationIgnored private var lastDisk: (traffic: SystemReadings.Traffic, date: ContinuousClock.Instant)?
     @ObservationIgnored private var diskRate: SystemReadings.Rate?
     @ObservationIgnored private var heatObserver: (any NSObjectProtocol)?
-    @ObservationIgnored private var isSaving = false
+    @ObservationIgnored private var pace = Pace.full
     @ObservationIgnored private var isObserving = false
     @ObservationIgnored private var pressureSource: (any DispatchSourceMemoryPressure)?
     @ObservationIgnored private var spaceCheckedAt = Date.distantPast
@@ -192,9 +192,12 @@ public final class SystemDroplet: Droplet {
 
     public func makeView() -> AnyView { AnyView(SystemWidget(info: info, droplet: self, open: open)) }
 
-    var interval: Int { max(settings.interval, 1) * (isSaving ? 2 : 1) }
+    var interval: Int {
+        let chosen = max(settings.interval, 1)
+        return pace.pick(chosen, easy: max(chosen, 5), saving: chosen * 2)
+    }
 
-    public func setSaving(_ isSaving: Bool) { self.isSaving = isSaving }
+    public func setPace(_ pace: Pace) { self.pace = pace }
 
     /// Without anyone who looks there is nothing to read. macOS reports heat and memory pressure by itself.
     var isNeeded: Bool { watchers > 0 || settings.besideNotch != nil || settings.warnsAboutProcessor }

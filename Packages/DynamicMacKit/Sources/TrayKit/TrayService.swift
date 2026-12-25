@@ -47,7 +47,7 @@ public final class TrayService {
         self.settings = settings
         self.store = store
         self.pasteboard = pasteboard
-        thumbnails.countLimit = 200
+        thumbnails.countLimit = 60
     }
 
     public func start() async {
@@ -231,6 +231,8 @@ public final class TrayService {
     public func clear() async {
         await remove(items.filter { !$0.record.isPinned })
     }
+
+    public func releaseMemory() { thumbnails.removeAllObjects() }
 
     func thumbnail(for item: TrayItem) async -> NSImage? {
         let key = NSNumber(value: item.id)

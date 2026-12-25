@@ -51,7 +51,7 @@ public final class ClipboardService {
         self.pasteboard = pasteboard
         self.keyPoster = keyPoster
         // One drawn picture takes up to 1.6 MB, however small its file is.
-        thumbnails.totalCostLimit = 24 << 20
+        thumbnails.totalCostLimit = 12 << 20
     }
 
     // MARK: Watching
@@ -94,7 +94,7 @@ public final class ClipboardService {
     }
 
     /// Looks at the clipboard less often. A copy then takes a moment longer to appear.
-    @ObservationIgnored public var savesPower = false
+    @ObservationIgnored public var pace = Pace.full
 
     public func setAwake(_ isAwake: Bool) {
         guard isAwake != self.isAwake else { return }
@@ -145,13 +145,14 @@ public final class ClipboardService {
             frontApp = app?.bundleID
         }
         recentApps = Set([frontApp].compactMap(\.self))
-        if savesPower { return .seconds(1.5) }
-        return Self.pace(after: lastChange.duration(to: .now))
+        return Self.pause(after: lastChange.duration(to: .now), at: pace)
     }
 
     /// Copies often come in groups, so right after one the next check comes sooner.
-    static func pace(after quiet: Duration) -> Duration {
-        quiet < .seconds(60) ? .milliseconds(300) : quiet < .seconds(120) ? .milliseconds(700) : .seconds(1)
+    static func pause(after quiet: Duration, at pace: Pace) -> Duration {
+        if pace == .saving { return .seconds(1.5) }
+        return quiet < .seconds(60)
+            ? .milliseconds(300) : pace == .full && quiet < .seconds(120) ? .milliseconds(700) : .seconds(1)
     }
 
     private func capture(from app: SourceApp?, isManual: Bool) {
@@ -237,6 +238,9 @@ public final class ClipboardService {
         thumbnails.setObject(image, forKey: hash as NSString, cost: pixels * 4)
         return image
     }
+
+    /// Pictures come back from the disk when they are shown again.
+    public func releaseMemory() { thumbnails.removeAllObjects() }
 
     // MARK: Using clips
 
