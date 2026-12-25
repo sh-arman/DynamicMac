@@ -439,11 +439,11 @@ private struct SystemWidget: View {
             HStack(alignment: .top, spacing: room == .wide ? Spacing.medium : Spacing.tiny) {
                 let battery = droplet.power.battery
                 gauge(
-                    "CPU", droplet.current?.processor, symbol: "cpu", color: .orange, room: room,
-                    detail: "\(ProcessInfo.processInfo.activeProcessorCount) cores")
-                gauge(
                     "Battery", battery.map { Double($0.percent) / 100 }, symbol: battery?.symbol ?? "powerplug.fill",
                     color: battery?.tint ?? .gray, room: room, detail: battery?.detail ?? "No battery")
+                gauge(
+                    "CPU", droplet.current?.processor, symbol: "cpu", color: .orange, room: room,
+                    detail: "\(ProcessInfo.processInfo.activeProcessorCount) cores")
                 gauge(
                     "Memory", droplet.memory?.share, symbol: "memorychip", color: .purple, room: room,
                     detail: droplet.memory.map(Self.describe) ?? "")

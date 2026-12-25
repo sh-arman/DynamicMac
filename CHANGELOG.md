@@ -4,7 +4,7 @@
 
 ### Added
 - A Take Screenshot button in the island. Copying text from the screen stays in the command search and on its shortcut.
-- Take Screenshot beside Focus on the timer card, and a new, smaller system card with processor, battery, memory and a round Clean button, which moves app caches and old logs to the Trash with one press.
+- Take Screenshot beside Focus on the timer card, and a new, smaller system card with battery, processor, memory and a round Clean button, which moves app caches and old logs to the Trash with one press.
 - Documents for contributing, security, installing and problems.
 
 ### Changed
