@@ -169,6 +169,7 @@ final class LaunchTests: XCTestCase {
         settings.buttons["place.Dashboard"].click()
         Thread.sleep(forTimeInterval: 3)
         capture("8 Overview dashboard")
+        settings.buttons[XCUIIdentifierCloseWindow].click()
         choose("Open Island", in: app)
         Thread.sleep(forTimeInterval: 1)
         capture("8 Overview island")
@@ -183,7 +184,8 @@ final class LaunchTests: XCTestCase {
         let battery = settings.staticTexts["Battery"].firstMatch
         let timer = settings.staticTexts["Timer"].firstMatch
         let middle = settings.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.7))
-        for _ in 0..<10 where !(battery.exists && battery.isHittable && timer.exists && timer.isHittable) {
+        // Near the lower edge the page would scroll away under the pointer.
+        for _ in 0..<10 where !(battery.exists && timer.exists && timer.frame.maxY < settings.frame.maxY - 100) {
             middle.scroll(byDeltaX: 0, deltaY: -50)
             Thread.sleep(forTimeInterval: 0.5)
         }

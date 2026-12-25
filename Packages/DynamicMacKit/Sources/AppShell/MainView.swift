@@ -83,7 +83,9 @@ struct MainView: View {
                                 Divider().opacity(0.5)
                                 SettingsForm(container: container, page: shown, isBeside: true).frame(width: 330)
                             }
-                            .background { if !isBeside { Color(nsColor: .windowBackgroundColor) } }
+                            .background {
+                                if !isBeside { Color(nsColor: .windowBackgroundColor).padding(.top, -Spacing.hair) }
+                            }
                         }
                     }
             }

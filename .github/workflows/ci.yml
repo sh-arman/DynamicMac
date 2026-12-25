@@ -1,6 +1,7 @@
 name: CI
 
-# Cloud Macs cost money while the repository is private, so nothing runs on a plain push.
+# Cloud Macs cost money while the repository is private, so until it is public nothing runs on a push or a pull request.
+# Only a start by hand does.
 on:
   pull_request:
   workflow_dispatch:
@@ -20,7 +21,7 @@ concurrency:
 
 jobs:
   package:
-    if: ${{ github.event_name == 'pull_request' || contains(fromJSON('["package", "all"]'), inputs.scope) }}
+    if: ${{ (github.event_name == 'pull_request' && !github.event.repository.private) || contains(fromJSON('["package", "all"]'), inputs.scope) }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -32,7 +33,7 @@ jobs:
         run: swift test --package-path Packages/DynamicMacKit
 
   walkthrough:
-    if: ${{ github.event_name == 'pull_request' || contains(fromJSON('["walkthrough", "all"]'), inputs.scope) }}
+    if: ${{ (github.event_name == 'pull_request' && !github.event.repository.private) || contains(fromJSON('["walkthrough", "all"]'), inputs.scope) }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -61,7 +62,7 @@ jobs:
           path: Launch.xcresult
 
   release:
-    if: ${{ github.event_name == 'pull_request' || contains(fromJSON('["release", "all"]'), inputs.scope) }}
+    if: ${{ (github.event_name == 'pull_request' && !github.event.repository.private) || contains(fromJSON('["release", "all"]'), inputs.scope) }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
