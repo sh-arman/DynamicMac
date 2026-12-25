@@ -169,7 +169,7 @@ struct AppShellTests {
     }
 
     @Test func aClosedWindowDropsItsContent() async throws {
-        let presenter = WindowPresenter()
+        let presenter = WindowPresenter {}
         let window = presenter.prepare { Text("Content") }
         #expect(window.contentView is NSHostingView<AnyView>)
         window.close()
