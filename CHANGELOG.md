@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (1.0.0)
+## 1.0.0 (25 December 2026)
 
 ### Added
 - A Take Screenshot button in the island. Copying text from the screen stays in the command search and on its shortcut.

@@ -1,11 +1,11 @@
 # Functional test report
 
-State on 25 December 2026, version 1.0.0 (31), commit 0c0edc6. Mac: MacBook Pro 16-inch 2023, M2 Pro, macOS 27.3. This report grows until the release.
+State on 25 December 2026, version 1.0.0 (38), commit 637caf7. Mac: MacBook Pro 16-inch 2023, M2 Pro, macOS 27.3. The app in the release is built from this commit; later commits change documents only.
 
 | Word | Meaning |
 | --- | --- |
-| Pass (auto) | An automatic test of the logic passes, 199 in all. Nobody clicked it in this version |
-| Pass (click) | The click-through did it on this version, with made-up data on a cloud Mac without a notch, macOS 27 (run 51733338253) |
+| Pass (auto) | An automatic test of the logic passes, 204 in all. Nobody clicked it in this version |
+| Pass (click) | The click-through did it on this version, with made-up data on a cloud Mac without a notch, macOS 27 (run 51754310297) |
 | Pass (person) | A person did it. The build is named |
 | Older | It passed on an older build and was not repeated |
 | Open | Not tested |
@@ -14,7 +14,7 @@ State on 25 December 2026, version 1.0.0 (31), commit 0c0edc6. Mac: MacBook Pro 
 
 | Module | Check | Result |
 | --- | --- | --- |
-| Start | The app from the DMG starts on empty data, runs 20 seconds and quits without a crash report | Pass |
+| Start | The app from the DMG starts on empty data, runs 20 seconds and quits without a crash report | Older, build 31. Build 38 was installed on the Mac from the same source and runs |
 | Island | States, layout, swipes, notices | Pass (auto). Pass (click) |
 | Island | Beside the real notch, two displays, full-screen video | Open |
 | Clipboard | Saving, limits, private copies, search, copying again, text in pictures | Pass (auto). Pass (click) |
@@ -25,11 +25,15 @@ State on 25 December 2026, version 1.0.0 (31), commit 0c0edc6. Mac: MacBook Pro 
 | YouTube in Chrome | Title, picture and controls | Pass (person), Arman, build 26. The code that read a removed extension has changed since |
 | YouTube in Safari | The same | Open |
 | Mail | Reading, filters, answers of Gmail and Outlook made up for the test | Pass (auto) |
+| Mail | Scrolling through read and unread mail, loading older mail | Pass (auto) with made-up mail. With real mail, and with a swipe in the island: Open |
 | Mail | Gmail with a real account | Blocked. Google refused the sign-in on 24 December. Another try by Arman is needed |
 | Mail | Outlook sign-in in the app | Unsupported. The way through macOS: Open |
 | Calendar | Events, repeats, time zones, meeting links | Pass (auto) |
 | Calendar | Real calendars on this Mac | Blocked. macOS has no permission for it yet |
 | System monitor | Readings and their limits | Pass (auto). Pass (click) |
+| System card | Battery level and state | Pass (auto). Compared with `pmset` once at 80%, plugged in. Unplugging and charging live: Open |
+| System card | Clean, before the folder is allowed | Pass (click) |
+| System card | A real clean of app caches and old logs | Open. The same moves pass automatically with made-up files |
 | Notes | Writing, tags, folders, undo, last words before quitting | Pass (auto). Pass (click) |
 | Calculator | Formulas, history | Pass (auto). Pass (click) |
 | Screenshot | A Retina picture keeps its size | Pass (auto) |
