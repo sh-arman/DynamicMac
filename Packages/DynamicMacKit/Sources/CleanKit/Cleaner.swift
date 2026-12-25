@@ -73,6 +73,10 @@ public final class Cleaner {
     private(set) var removed: (count: Int, size: Int64) = (0, 0)
     private(set) var space: Space?
     var selection: Set<URL> = []
+    /// Whether a card shows this clean from start to end, without the page.
+    public private(set) var isQuick = false
+    private(set) var quickProblem: String?
+    @ObservationIgnored var isQuickVisible = false
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private let home: URL
     @ObservationIgnored private let trash: @Sendable (URL) throws -> Void
@@ -153,13 +157,38 @@ public final class Cleaner {
 
     // MARK: Scan and clean
 
-    /// From a button elsewhere: looks at once if a folder is allowed, and leaves a list that is still open alone.
-    public func begin() {
-        if phase == .start || phase == .finished, !allowed.isEmpty { scan() }
+    /// Apps make caches again, and nobody misses old logs. A quick clean leaves the user's own files alone.
+    private static let quickKinds: [CleanKind] = [.caches, .logs]
+
+    var needsQuickFolder: Bool {
+        let folders = allowed.filter(Self.quickKinds.contains)
+        return folders.isEmpty || phase == .review && items.isEmpty && unreadable.isSuperset(of: folders)
     }
 
-    func scan() {
+    public func beginQuick() {
         guard task == nil else { return }
+        scan(Self.quickKinds)
+        isQuick = true
+    }
+
+    public func endQuick() {
+        cancel()
+        (isQuick, quickProblem) = (false, nil)
+        if task == nil { (phase, items, selection) = (.start, [], []) }
+    }
+
+    /// The page goes on with what the card found.
+    public func leaveQuick() { isQuick = false }
+
+    public func allowQuick() {
+        quickProblem = choose(.caches)
+        beginQuick()
+    }
+
+    func scan(_ kinds: [CleanKind] = CleanKind.allCases) {
+        guard task == nil else { return }
+        isQuick = false
+        let allowed = allowed.filter(kinds.contains)
         (phase, items, selection, failures, unreadable) = (.scanning, [], [], [], [])
         let rules = CleanRules(
             logDays: max(settings.logDays, 1), downloadDays: max(settings.downloadDays, 7),
@@ -223,6 +252,7 @@ public final class Cleaner {
             await readSpace()
             phase = .finished
             task = nil
+            guard !(isQuick && isQuickVisible) else { return }
             let text = Self.summary(removed.count, removed.size)
             present(
                 IslandNotice(duration: .seconds(5)) {

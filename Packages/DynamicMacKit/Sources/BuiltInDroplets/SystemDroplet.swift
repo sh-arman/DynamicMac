@@ -97,7 +97,7 @@ public final class SystemDroplet: Droplet {
     @ObservationIgnored private var spaceCheckedAt = Date.distantPast
     @ObservationIgnored private let onNotice: (_ title: String, _ symbol: String, _ tint: Color) -> Void
     @ObservationIgnored private let open: () -> Void
-    @ObservationIgnored private let clean: () -> Void
+    @ObservationIgnored private let tool: SystemTool?
 
     private struct Counters {
         var ticks: SystemReadings.Ticks?
@@ -108,14 +108,14 @@ public final class SystemDroplet: Droplet {
     }
 
     public init(
-        defaults: UserDefaults,
+        defaults: UserDefaults, tool: SystemTool? = nil,
         onNotice: @escaping (_ title: String, _ symbol: String, _ tint: Color) -> Void = { _, _, _ in },
-        open: @escaping () -> Void = {}, clean: @escaping () -> Void = {}
+        open: @escaping () -> Void = {}
     ) {
         settings = SystemSettings(defaults: defaults)
         self.onNotice = onNotice
         self.open = open
-        self.clean = clean
+        self.tool = tool
     }
 
     var current: Sample? { history.last }
@@ -192,7 +192,7 @@ public final class SystemDroplet: Droplet {
 
     public func setAwake(_ isAwake: Bool) { if isAwake { start() } else { stop() } }
 
-    public func makeView() -> AnyView { AnyView(SystemWidget(info: info, droplet: self, open: open, clean: clean)) }
+    public func makeView() -> AnyView { AnyView(SystemWidget(info: info, droplet: self, open: open, tool: tool)) }
 
     var interval: Int {
         let chosen = max(settings.interval, 1)
@@ -376,41 +376,52 @@ extension SystemPreferences.Value {
     }
 }
 
+/// Something another module does inside the system card: a button at the top, and a panel in place of the readings.
+public struct SystemTool {
+    let button: AnyView
+    let panel: AnyView
+    let isActive: () -> Bool
+
+    public init(button: some View, panel: some View, isActive: @escaping () -> Bool) {
+        (self.button, self.panel, self.isActive) = (AnyView(button), AnyView(panel), isActive)
+    }
+}
+
 private struct SystemWidget: View {
     let info: DropletInfo
     let droplet: SystemDroplet
     let open: () -> Void
-    let clean: () -> Void
+    let tool: SystemTool?
 
     var body: some View {
-        let current = droplet.current
         VStack(alignment: .leading, spacing: Spacing.small) {
             WidgetHeader(info: info, open: ("Open System Monitor", open)) {
-                Button("Clean", action: clean)
-                    .buttonStyle(.plain)
-                    .font(.detail.weight(.semibold))
-                    .foregroundStyle(.teal)
-                    .help("Look for files you can move to the Trash")
+                tool?.button
             }
-            HStack(spacing: Spacing.small) {
-                gauge(current?.processor, symbol: "cpu", name: "CPU", color: .orange)
-                gauge(droplet.memory?.share, symbol: "memorychip", name: "Memory", color: .purple)
-            }
-            HStack(spacing: Spacing.small) {
-                if droplet.settings.graph == .network {
-                    caption("↓ " + (current?.network.map { SystemDroplet.speed($0.incoming) } ?? "–"))
-                    caption("↑ " + (current?.network.map { SystemDroplet.speed($0.outgoing) } ?? "–"))
-                } else {
-                    caption("\(ProcessInfo.processInfo.activeProcessorCount) cores")
-                    caption(droplet.memory.map(Self.describe) ?? "")
-                }
-            }
-            let line = droplet.settings.graph.line(droplet.history.suffix(SystemDroplet.shortCapacity))
-            // Until it is full, the line starts with what there is.
-            Sparkline(line, capacity: max(line.count, 8), color: droplet.settings.graph.color)
-                .frame(maxHeight: .infinity)
+            if let tool, tool.isActive() { tool.panel } else { readings }
         }
         .whileVisible { await droplet.watch() }
+    }
+
+    @ViewBuilder private var readings: some View {
+        let current = droplet.current
+        HStack(spacing: Spacing.small) {
+            gauge(current?.processor, symbol: "cpu", name: "CPU", color: .orange)
+            gauge(droplet.memory?.share, symbol: "memorychip", name: "Memory", color: .purple)
+        }
+        HStack(spacing: Spacing.small) {
+            if droplet.settings.graph == .network {
+                caption("↓ " + (current?.network.map { SystemDroplet.speed($0.incoming) } ?? "–"))
+                caption("↑ " + (current?.network.map { SystemDroplet.speed($0.outgoing) } ?? "–"))
+            } else {
+                caption("\(ProcessInfo.processInfo.activeProcessorCount) cores")
+                caption(droplet.memory.map(Self.describe) ?? "")
+            }
+        }
+        let line = droplet.settings.graph.line(droplet.history.suffix(SystemDroplet.shortCapacity))
+        // Until it is full, the line starts with what there is.
+        Sparkline(line, capacity: max(line.count, 8), color: droplet.settings.graph.color)
+            .frame(maxHeight: .infinity)
     }
 
     private func gauge(_ value: Double?, symbol: String, name: String, color: Color) -> some View {

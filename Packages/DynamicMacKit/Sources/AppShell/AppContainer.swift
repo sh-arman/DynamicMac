@@ -105,21 +105,27 @@ public final class AppContainer {
                 openPermissions: { link.openPermissions() }
             ) { link.island?.show($0) })
         self.integrations = integrations
+        let cleaner = Cleaner(defaults: defaults, present: { link.island?.show($0) })
+        let quickClean = SystemTool(
+            button: QuickCleanButton(cleaner: cleaner),
+            panel: QuickCleanPanel(cleaner: cleaner) {
+                link.allowClean()
+            } showFiles: {
+                cleaner.leaveQuick()
+                link.openMain(.cleaner)
+            }, isActive: { cleaner.isQuick })
         let tools = Tools(
             timer: TimerDroplet(defaults: defaults, takeScreenshot: { link.takeScreenshot() }) {
                 link.notice(.timer, $0, "bell.fill", .orange, for: .seconds(8))
             },
             battery: BatteryDroplet(defaults: defaults) { link.notice(.battery, $0, $1, $2) },
             downloads: DownloadsDroplet(defaults: defaults) { link.island?.show($0) },
-            system: SystemDroplet(defaults: defaults) {
+            system: SystemDroplet(defaults: defaults, tool: quickClean) {
                 link.notice(.system, $0, $1, $2, for: .seconds(5))
             } open: {
                 link.openMain(.system)
-            } clean: {
-                link.openMain(.cleaner)
-                link.clean()
             }, calculator: Calculator(defaults: defaults, pasteboard: pasteboard),
-            cleaner: Cleaner(defaults: defaults, present: { link.island?.show($0) }))
+            cleaner: cleaner)
         self.tools = tools
         let apps = AppsDroplet(defaults: defaults)
         var droplets: [any Droplet] = [
@@ -200,7 +206,7 @@ public final class AppContainer {
         link.openSettings = { [weak self] in self?.openSettings() }
         link.openPermissions = { [weak self] in self?.openSettings(.permissions) }
         link.openMain = { [weak self] in self?.openMain($0) }
-        link.clean = { tools.cleaner.begin() }
+        link.allowClean = { [weak self] in self?.allowClean() }
         link.takeScreenshot = { [weak self] in self?.run(.screenshot) }
         connectNotices()
     }
@@ -212,7 +218,7 @@ public final class AppContainer {
         var openPermissions: () -> Void = {}
         var openMain: (MainView.Place) -> Void = { _ in }
         var takeScreenshot: () -> Void = {}
-        var clean: () -> Void = {}
+        var allowClean: () -> Void = {}
 
         func notice(
             _ kind: NoticeKind, _ title: String, _ symbol: String, _ tint: Color, for duration: Duration = .seconds(3)
@@ -483,6 +489,15 @@ public final class AppContainer {
         }
         areaCapture = capture
         capture.start()
+    }
+
+    /// The panel of macOS would open behind the island.
+    private func allowClean() {
+        let wasOpen = island.isOpen(page: "home")
+        island.close()
+        NSApp.activate()
+        tools.cleaner.allowQuick()
+        if wasOpen { island.open(page: "home") }
     }
 
     private func notice(_ title: String, _ symbol: String) {

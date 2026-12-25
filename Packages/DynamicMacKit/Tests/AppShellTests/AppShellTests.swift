@@ -586,6 +586,16 @@ struct AppShellTests {
         for _ in 0..<200 where cleaner.isBusy { try await Task.sleep(for: .milliseconds(10)) }
         let list = AnyView(CleanView(cleaner: cleaner).padding().background(.black).colorScheme(.dark))
         try await draw("Cleaner list", CGSize(width: 680, height: 480), list, container)
+        let quick = SystemTool(
+            button: QuickCleanButton(cleaner: cleaner),
+            panel: QuickCleanPanel(cleaner: cleaner, allow: {}, showFiles: {}), isActive: { cleaner.isQuick })
+        let system = SystemDroplet(defaults: defaults, tool: quick)
+        for name in ["System card", "System card before cleaning", "System card after cleaning"] {
+            let card = AnyView(system.makeView().padding().background(.black).colorScheme(.dark))
+            try await draw(name, CGSize(width: 230, height: 150), card, container)
+            if cleaner.isQuick { cleaner.clean() } else { cleaner.beginQuick() }
+            for _ in 0..<200 where cleaner.isBusy { try await Task.sleep(for: .milliseconds(10)) }
+        }
         let music = container.integrations.music
         let picture = NSImage(size: NSSize(width: 320, height: 180), flipped: false) { rect in
             NSColor.systemTeal.setFill()

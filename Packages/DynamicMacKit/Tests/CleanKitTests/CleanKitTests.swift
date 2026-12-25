@@ -161,11 +161,30 @@ struct CleanKitTests {
         cleaner.cancel()
         try await finish(cleaner)
         #expect(cleaner.phase == .start && cleaner.items.isEmpty && cleaner.selection.isEmpty)
-        // The button on another card starts a search, and does not throw away a list that is still open.
-        cleaner.begin()
-        #expect(cleaner.phase == .scanning)
+    }
+
+    @Test func aQuickCleanLeavesTheUsersFilesAlone() async throws {
+        defer { try? files.removeItem(at: home) }
+        let cleaner = makeCleaner()
+        cleaner.beginQuick()
         try await finish(cleaner)
-        cleaner.begin()
-        #expect(cleaner.phase == .review)
+        #expect(cleaner.isQuick && cleaner.needsQuickFolder)
+        let log = try file("Library/Logs/old.log", days: 30)
+        let installer = try file("Downloads/old.dmg", days: 30)
+        #expect(cleaner.allow(home.appending(path: "Library/Logs"), for: .logs) == nil)
+        #expect(cleaner.allow(home.appending(path: "Downloads"), for: .downloads) == nil)
+        cleaner.beginQuick()
+        try await finish(cleaner)
+        #expect(!cleaner.needsQuickFolder && cleaner.selected.map(\.url.lastPathComponent) == ["old.log"])
+        #expect(exists(log))
+        cleaner.clean()
+        try await finish(cleaner)
+        #expect(cleaner.phase == .finished && cleaner.removed.count == 1 && !exists(log) && exists(installer))
+        cleaner.endQuick()
+        #expect(!cleaner.isQuick && cleaner.phase == .start)
+        // The page looks everywhere again.
+        cleaner.scan()
+        #expect(!cleaner.isQuick)
+        try await finish(cleaner)
     }
 }

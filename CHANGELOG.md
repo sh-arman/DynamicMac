@@ -4,7 +4,7 @@
 
 ### Added
 - A Take Screenshot button in the island. Copying text from the screen stays in the command search and on its shortcut.
-- Take Screenshot beside Focus on the timer card, and Clean on the system card, which opens the cleaner and starts looking.
+- Take Screenshot beside Focus on the timer card, and Clean on the system card, which cleans app caches and old logs right there after one confirmation.
 - Documents for contributing, security, installing and problems.
 
 ### Changed

@@ -87,7 +87,10 @@ final class LaunchTests: XCTestCase {
         main.buttons["place.Dashboard"].click()
         XCTAssertTrue(main.buttons["Take Screenshot"].waitForExistence(timeout: 3))
         main.buttons["Clean"].click()
-        XCTAssertTrue(main.buttons["Scan"].waitForExistence(timeout: 3))
+        XCTAssertTrue(main.buttons["Allow App Caches…"].waitForExistence(timeout: 3))
+        capture("7 Main quick clean")
+        main.buttons["Done Cleaning"].click()
+        XCTAssertTrue(main.buttons["Clean"].waitForExistence(timeout: 3))
         for (place, title, choice) in [
             ("Mail", "Connect Mail", "Gmail"), ("Calendar", "Connect Calendar", "Google Calendar"),
         ] {
