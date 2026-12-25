@@ -1,0 +1,9 @@
+How to open DynamicMac
+
+1. Drag DynamicMac to Applications, then eject this disk.
+2. Open DynamicMac. macOS says that it could not check the app. Press Done.
+3. Open System Settings, Privacy & Security, and scroll down to Security.
+4. Press Open Anyway, and confirm.
+
+You do this once. macOS asks because DynamicMac is free and is not notarized by Apple.
+More help: https://github.com/sh-arman/DynamicMac/blob/HEAD/docs/INSTALL.md

@@ -79,6 +79,7 @@ public struct Chip: View {
     private let symbol: String
     private let isSelected: Bool
     private let action: () -> Void
+    @Environment(\.look) private var look
     @State private var isHovered = false
 
     public init(_ title: String, symbol: String, isSelected: Bool, action: @escaping () -> Void) {
@@ -97,7 +98,8 @@ public struct Chip: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(
-                    isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(isHovered ? 0.12 : 0.06)),
+                    // The tint is lighter in the dark, too light for white text.
+                    isSelected ? AnyShapeStyle(look.accent) : AnyShapeStyle(.primary.opacity(isHovered ? 0.12 : 0.06)),
                     in: .capsule
                 )
                 .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))

@@ -123,14 +123,17 @@ public struct Pane<S: InsettableShape>: View {
     private let shape: S
     private let fill: Look.Fill?
     private let isInMotion: Bool
+    private let hasEdge: Bool
 
     /// Without a fill, the pane looks like the app's windows.
     /// - Parameter isInMotion: Whether the shape changes while it is on the screen. A gradient along a changing edge is
     ///   painted by the processor for each picture, so the edge is plain then, and the shadow is left to the owner.
-    public init(shape: S, fill: Look.Fill? = nil, isInMotion: Bool = false) {
+    /// - Parameter hasEdge: Off for a pane that fills a window, whose own edge is enough.
+    public init(shape: S, fill: Look.Fill? = nil, isInMotion: Bool = false, hasEdge: Bool = true) {
         self.shape = shape
         self.fill = fill
         self.isInMotion = isInMotion
+        self.hasEdge = hasEdge
     }
 
     public var body: some View {
@@ -148,7 +151,7 @@ public struct Pane<S: InsettableShape>: View {
             if isInMotion {
                 shape.strokeBorder(
                     contrast == .increased ? AnyShapeStyle(.primary.opacity(0.6)) : AnyShapeStyle(.white.opacity(edge)))
-            } else {
+            } else if hasEdge {
                 LitEdge(shape: shape, top: 0.45, bottom: 0.12)
             }
         }

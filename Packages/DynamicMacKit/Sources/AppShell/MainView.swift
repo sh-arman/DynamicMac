@@ -53,10 +53,10 @@ struct MainView: View {
             if navigation.route == .welcome {
                 OnboardingView(container: container)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background { Pane(shape: .rect) }
+                    .background { Pane(shape: .rect, hasEdge: false) }
             } else {
                 HStack(spacing: 0) {
-                    Sidebar(container: container).background { Pane(shape: .rect) }
+                    Sidebar(container: container).background { Pane(shape: .rect, hasEdge: false) }
                     page
                 }
             }

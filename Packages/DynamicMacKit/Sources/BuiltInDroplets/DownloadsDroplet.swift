@@ -206,7 +206,10 @@ private struct FileIcon: View {
 
     var body: some View {
         Image(nsImage: NSWorkspace.shared.icon(forFile: file.path(percentEncoded: false)))
-            .resizable().scaledToFit().accessibilityHidden(true)
+            .resizable().scaledToFit()
+            // Documents are white, and so are the cards in the light look.
+            .shadow(color: .black.opacity(0.3), radius: 1)
+            .accessibilityHidden(true)
     }
 }
 

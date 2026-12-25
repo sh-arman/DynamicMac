@@ -1247,8 +1247,8 @@ struct AppShellTests {
             CGContext(
                 data: nil, width: 200, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        let png = try #require(
-            AreaCapture.png(of: try #require(context.makeImage()), size: CGSize(width: 100, height: 50)))
+        let image = try #require(context.makeImage())
+        let png = try #require(AreaCapture.png(of: image, size: CGSize(width: 100, height: 50)))
         let picture = try #require(NSBitmapImageRep(data: png))
         #expect(picture.pixelsWide == 200 && abs(picture.size.width - 100) < 1 && abs(picture.size.height - 50) < 1)
     }

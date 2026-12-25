@@ -192,6 +192,7 @@ private struct KeyButton: View {
     let size: CGFloat
     let style: Style
     let action: () -> Void
+    @Environment(\.look) private var look
     @State private var isHovered = false
 
     var body: some View {
@@ -205,7 +206,7 @@ private struct KeyButton: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(
                     style == .equals
-                        ? AnyShapeStyle(.tint.opacity(isHovered ? 0.8 : 1))
+                        ? AnyShapeStyle(look.accent.opacity(isHovered ? 0.8 : 1))
                         : AnyShapeStyle(.primary.opacity((style == .quiet ? 0.05 : 0.1) + (isHovered ? 0.08 : 0))),
                     in: .rect(cornerRadius: Radius.control, style: .continuous)
                 )
