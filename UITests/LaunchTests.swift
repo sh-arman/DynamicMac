@@ -89,6 +89,7 @@ final class LaunchTests: XCTestCase {
         main.buttons["Clean"].click()
         XCTAssertTrue(main.buttons["Allow App Caches…"].waitForExistence(timeout: 3))
         capture("7 Main quick clean")
+        XCTAssertTrue(main.buttons["Done Cleaning"].waitForExistence(timeout: 5))
         main.buttons["Done Cleaning"].click()
         XCTAssertTrue(main.buttons["Clean"].waitForExistence(timeout: 3))
         for (place, title, choice) in [

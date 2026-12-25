@@ -222,7 +222,8 @@ public final class Cleaner {
             }
             if Task.isCancelled { items = [] }
             selection = Set(items.filter(\.isSuggested).map(\.url))
-            await readSpace()
+            // The card does not show the space, and macOS can take seconds to work it out.
+            if !isQuick { await readSpace() }
             // In the card, a ring that only flashes would look like a mistake.
             if isQuick, !allowed.isEmpty { try? await Task.sleep(until: start + .milliseconds(900)) }
             if Task.isCancelled { (items, selection) = ([], []) }
@@ -262,7 +263,7 @@ public final class Cleaner {
                     date: .now, count: removed.count, size: removed.size, failures: failures.count)
                 settings.log = Array(([record] + settings.log).prefix(30))
             }
-            await readSpace()
+            if !isQuick { await readSpace() }
             phase = .finished
             task = nil
             guard !(isQuick && isQuickVisible) else { return }
