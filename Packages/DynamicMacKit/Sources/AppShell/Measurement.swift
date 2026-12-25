@@ -44,6 +44,11 @@
             print("MEASURE start \(Self.sinceLaunch() * 1000) ms from launch to a running app")
             closeWindow()
             await pause(8)
+            if ProcessInfo.processInfo.environment["PLAYER_ONLY"] != nil {
+                await play()
+                print("MEASURE done")
+                NSApp.terminate(nil)
+            }
             await measure("closed window, resting", 60)
             await fill()
             await measure("closed window, 1000 clips", 30)
@@ -60,8 +65,24 @@
             closeWindow()
             await pause(8)
             await measure("closed window, after all", 60)
+            await play()
             print("MEASURE done")
             NSApp.terminate(nil)
+        }
+
+        private func play() async {
+            container.integrations.music.pretendToPlay(cover: Self.picture(1))
+            await pause(5)
+            await measure("a song plays, all closed", 20)
+            container.island.toggle()
+            await pause(3)
+            await measure("a song plays, island open", 20)
+            container.island.close()
+            container.openMain(.music)
+            await pause(3)
+            await measure("a song plays, page Music and Video", 20)
+            closeWindow()
+            await pause(3)
         }
 
         private func openIsland() async {

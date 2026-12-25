@@ -496,6 +496,20 @@ struct ControlsGuide: View {
     }
 }
 
+#if MEASURE
+    extension MusicDroplet {
+        /// A made-up song, so that the cost of a player can be measured without playing anything.
+        public func pretendToPlay(cover: Data) {
+            stop()
+            (source, artwork, positionsAt) = (.music, NSImage(data: cover), .now)
+            track = MediaSource.Track(
+                title: "A sample title that is long enough to move along", artist: "Sample", duration: 3600,
+                position: 0,
+                isPlaying: true)
+        }
+    }
+#endif
+
 private struct MusicWidget: View {
     @Environment(\.look) private var look
     let info: DropletInfo
