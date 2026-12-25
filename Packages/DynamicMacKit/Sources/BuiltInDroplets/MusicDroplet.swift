@@ -611,11 +611,14 @@ struct Player: View {
     }
 
     private var controls: some View {
-        HStack(spacing: Spacing.large) {
+        // The gaps shrink in a narrow card.
+        HStack(spacing: 0) {
             PlayerButton("Previous", symbol: "backward.fill", size: 16) { send(.previous) }
+            Spacer(minLength: 0).frame(maxWidth: Spacing.large)
             PlayerButton(track.isPlaying ? "Pause" : "Play", symbol: track.isPlaying ? "pause.fill" : "play.fill") {
                 send(.playPause)
             }
+            Spacer(minLength: 0).frame(maxWidth: Spacing.large)
             PlayerButton("Next", symbol: "forward.fill", size: 16) { send(.next) }
         }
         .frame(maxWidth: .infinity)
