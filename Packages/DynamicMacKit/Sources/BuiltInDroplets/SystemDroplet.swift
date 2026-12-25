@@ -55,9 +55,10 @@ public nonisolated struct SystemPreferences: Preferences {
 public final class SystemDroplet: Droplet {
     public let info = DropletInfo(
         id: "system", name: "System", symbol: "gauge.with.dots.needle.33percent",
-        summary: "How busy the processor, memory, disk and network are.", placement: .widget, units: 3)
+        summary: "How busy the processor, memory, disk and network are.", placement: .widget)
 
     public let settings: SystemSettings
+    @ObservationIgnored let power: BatteryMonitor
 
     /// macOS only says when this changes. Until then all is well, as far as anyone knows.
     enum Pressure: Equatable { case normal, warning, critical }
@@ -108,7 +109,7 @@ public final class SystemDroplet: Droplet {
     }
 
     public init(
-        defaults: UserDefaults, tool: SystemTool? = nil,
+        defaults: UserDefaults, power: BatteryMonitor = BatteryMonitor(), tool: SystemTool? = nil,
         onNotice: @escaping (_ title: String, _ symbol: String, _ tint: Color) -> Void = { _, _, _ in },
         open: @escaping () -> Void = {}
     ) {
@@ -116,6 +117,7 @@ public final class SystemDroplet: Droplet {
         self.onNotice = onNotice
         self.open = open
         self.tool = tool
+        self.power = power
     }
 
     var current: Sample? { history.last }
@@ -376,17 +378,22 @@ extension SystemPreferences.Value {
     }
 }
 
-/// Something another module does inside the system card: a ring beside the others and, while it is active, a panel in
-/// place of the graph and a button at the top to close it.
+/// Something another module does inside the system card: a round button beside the rings and, while it is active, a
+/// panel in place of the graph and a button at the top to close it.
 public struct SystemTool {
-    let ring: AnyView
+    let name: String
+    let detail: String
+    let button: AnyView
     let panel: AnyView
     let close: AnyView
     let isActive: () -> Bool
 
-    public init(ring: some View, panel: some View, close: some View, isActive: @escaping () -> Bool) {
-        (self.ring, self.panel, self.close) = (AnyView(ring), AnyView(panel), AnyView(close))
-        self.isActive = isActive
+    public init(
+        name: String, detail: String, button: some View, panel: some View, close: some View,
+        isActive: @escaping () -> Bool
+    ) {
+        (self.name, self.detail, self.isActive) = (name, detail, isActive)
+        (self.button, self.panel, self.close) = (AnyView(button), AnyView(panel), AnyView(close))
     }
 }
 
@@ -396,88 +403,123 @@ private struct SystemWidget: View {
     let open: () -> Void
     let tool: SystemTool?
 
+    /// Texts beside the rings, below them, or only the numbers below them.
+    private enum Room {
+        case wide, narrow, small
+
+        var ring: CGFloat {
+            switch self {
+            case .wide: 40
+            case .narrow: 34
+            case .small: 28
+            }
+        }
+    }
+
+    private static let note = Font.system(size: 10.5, weight: .medium)
+
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.small) {
+        VStack(alignment: .leading, spacing: Spacing.snug) {
             WidgetHeader(info: info, open: ("Open System Monitor", open)) {
                 tool?.close
             }
             // The ideal width decides, so that a longer number does not change the layout.
             ViewThatFits(in: .horizontal) {
-                content(.wide).frame(idealWidth: 230, maxWidth: .infinity)
-                ViewThatFits(in: .vertical) {
-                    content(.narrow)
-                    content(.small)
-                }
+                content(.wide).frame(idealWidth: 380, maxWidth: .infinity)
+                content(.narrow).frame(idealWidth: 185, maxWidth: .infinity)
+                content(.small)
             }
         }
         .whileVisible { await droplet.watch() }
+        .whileVisible { await droplet.power.watch() }
     }
-
-    /// Texts beside the rings, below them, or only the numbers below them.
-    private enum Room { case wide, narrow, small }
 
     private func content(_ room: Room) -> some View {
-        VStack(alignment: .leading, spacing: room == .small ? Spacing.tiny : Spacing.small) {
-            readings(room)
-            if let tool, tool.isActive() {
-                tool.panel
-            } else {
-                let line = droplet.settings.graph.line(droplet.history.suffix(SystemDroplet.shortCapacity))
-                // Until it is full, the line starts with what there is.
-                Sparkline(line, capacity: max(line.count, 8), color: droplet.settings.graph.color)
-                    .frame(maxHeight: .infinity)
+        VStack(alignment: .leading, spacing: Spacing.snug) {
+            HStack(alignment: .top, spacing: room == .wide ? Spacing.medium : Spacing.tiny) {
+                let battery = droplet.power.battery
+                gauge(
+                    "CPU", droplet.current?.processor, symbol: "cpu", color: .orange, room: room,
+                    detail: "\(ProcessInfo.processInfo.activeProcessorCount) cores")
+                gauge(
+                    "Battery", battery.map { Double($0.percent) / 100 }, symbol: battery?.symbol ?? "powerplug.fill",
+                    color: battery?.tint ?? .gray, room: room, detail: battery?.detail ?? "No battery")
+                gauge(
+                    "Memory", droplet.memory?.share, symbol: "memorychip", color: .purple, room: room,
+                    detail: droplet.memory.map(Self.describe) ?? "")
+                if let tool {
+                    place(room, detail: tool.detail) {
+                        tool.button
+                    } texts: {
+                        // The button says it by itself.
+                        Text(tool.name).font(room == .wide ? .cardTitle : Self.note)
+                            .foregroundStyle(room == .wide ? .primary : .secondary).accessibilityHidden(true)
+                    }
+                }
             }
-        }
-    }
-
-    private func readings(_ room: Room) -> some View {
-        let current = droplet.current
-        let network = droplet.settings.graph == .network
-        return HStack(alignment: .top, spacing: Spacing.small) {
-            gauge(
-                current?.processor, symbol: "cpu", name: "CPU", color: .orange, room: room,
-                detail: network
-                    ? "↓ " + (current?.network.map { SystemDroplet.speed($0.incoming) } ?? "–")
-                    : "\(ProcessInfo.processInfo.activeProcessorCount) cores")
-            gauge(
-                droplet.memory?.share, symbol: "memorychip", name: "Memory", color: .purple, room: room,
-                detail: network
-                    ? "↑ " + (current?.network.map { SystemDroplet.speed($0.outgoing) } ?? "–")
-                    : droplet.memory.map(Self.describe) ?? "")
-            // As wide as the others where the texts are below the rings.
-            tool?.ring.frame(maxWidth: room == .wide ? nil : .infinity)
+            if let tool, tool.isActive() { tool.panel } else { graph(room) }
         }
     }
 
     private func gauge(
-        _ value: Double?, symbol: String, name: String, color: Color, room: Room, detail: String
+        _ name: String, _ value: Double?, symbol: String, color: Color, room: Room, detail: String
     ) -> some View {
         let share = value.map(SystemDroplet.percent) ?? "–"
-        return VStack(alignment: room == .wide ? .leading : .center, spacing: Spacing.tiny) {
-            HStack(spacing: Spacing.snug) {
-                Ring(value ?? 0, symbol: symbol, color: color).frame(width: 34, height: 34)
-                if room == .wide {
-                    VStack(alignment: .leading, spacing: -2) {
-                        Share(value.map { Int(($0 * 100).rounded()) })
-                        Text(name).font(.detail).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                }
+        return place(room, detail: detail) {
+            Ring(value ?? 0, symbol: symbol, color: color)
+        } texts: {
+            if room == .wide {
+                Share(value.map { Int(($0 * 100).rounded()) })
+            } else {
+                Text(share).font(.system(size: 12, weight: .semibold)).monospacedDigit()
             }
-            VStack(spacing: 0) {
-                switch room {
-                case .wide: Text(detail).foregroundStyle(.secondary)
-                case .narrow:
-                    Text(name).foregroundStyle(.secondary)
-                    Text(share).fontWeight(.semibold)
-                case .small: Text(share).foregroundStyle(.secondary)
-                }
-            }
-            .font(.detail).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+            if room != .small { Text(name).font(Self.note).foregroundStyle(.secondary) }
         }
-        .frame(maxWidth: .infinity, alignment: room == .wide ? .leading : .center)
+        .help("\(name): \(share), \(detail)")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
-        .accessibilityValue([value.map(SystemDroplet.percent), detail].compactMap(\.self).joined(separator: ", "))
+        .accessibilityValue("\(share), \(detail)")
+    }
+
+    /// The same frame for all four, so that they stand in line.
+    @ViewBuilder private func place(
+        _ room: Room, detail: String, @ViewBuilder circle: () -> some View, @ViewBuilder texts: () -> some View
+    ) -> some View {
+        let circle = circle().frame(width: room.ring, height: room.ring)
+        if room == .wide {
+            VStack(alignment: .leading, spacing: Spacing.tiny) {
+                HStack(spacing: Spacing.small) {
+                    circle
+                    VStack(alignment: .leading, spacing: -1) { texts() }
+                }
+                Text(detail).font(Self.note).monospacedDigit().foregroundStyle(.secondary)
+            }
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            VStack(spacing: Spacing.hair) {
+                circle
+                // The panel of the tool needs the room.
+                if tool?.isActive() != true { texts() }
+            }
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func graph(_ room: Room) -> some View {
+        let graph = droplet.settings.graph
+        let line = graph.line(droplet.history.suffix(SystemDroplet.shortCapacity))
+        return HStack(spacing: Spacing.small) {
+            // Until it is full, the line spreads over the whole width.
+            Sparkline(line, capacity: line.count, color: graph.color)
+            if graph == .network, room == .wide, let network = droplet.current?.network {
+                Text("↓ \(SystemDroplet.speed(network.incoming))  ↑ \(SystemDroplet.speed(network.outgoing))")
+                    .font(Self.note).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+            }
+        }
+        .frame(maxHeight: .infinity)
+        .help("\(graph.title) over the last moments")
     }
 
     /// "9.9 / 16 GB"

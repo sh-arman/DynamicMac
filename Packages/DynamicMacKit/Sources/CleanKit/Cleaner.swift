@@ -228,10 +228,12 @@ public final class Cleaner {
             if Task.isCancelled { (items, selection) = ([], []) }
             phase = Task.isCancelled ? .start : .review
             task = nil
+            // One press does it all. What goes is only what apps make again, and it stays in the Trash.
+            if isQuick { clean() }
         }
     }
 
-    /// Moves what is selected to the Trash. The view has asked the user before.
+    /// Moves what is selected to the Trash. The page asks before, and the button of the card is for this alone.
     func clean() {
         guard task == nil, phase == .review, !selected.isEmpty else { return }
         let chosen = selected

@@ -34,7 +34,7 @@ Only what you connect. From Mail: the sender, subject, date and state (read, fla
 
 When you use Copy Text from Screen, it reads one picture of the area you select and does not keep it. Take Screenshot puts the picture on the clipboard, and it is saved to your history like any other copy.
 
-The cleaner looks only in the folders you allow for it, and only when you press Scan. It reads names, sizes and dates, never the content. Files go to the Trash after you confirm. It keeps a list of dates, counts and sizes, without names.
+The cleaner looks only in the folders you allow for it, and only when you press Scan, or Clean on the system card. It reads names, sizes and dates, never the content. Scan shows you the files, and they go to the Trash after you confirm. Clean on the system card moves app caches and old logs to the Trash right away, and nothing else. It keeps a list of dates, counts and sizes, without names.
 
 ## How to delete it
 

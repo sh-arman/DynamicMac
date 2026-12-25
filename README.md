@@ -12,7 +12,7 @@ A native macOS app that turns the top of your screen into a small workspace. Eve
 - **Command search:** finds every page, action and note from the keyboard, and works out formulas.
 - **Notifications:** new mail, meetings, downloads, timers and warnings, each open, beside the notch or off, with quiet hours.
 - **Focus timer and downloads:** focus and breaks in turn, and the progress of files on their way to a folder you pick.
-- **Cleaner:** app caches, old logs, old downloads and large files, only in folders you allow. You see every file first, and what you confirm goes to the Trash.
+- **Cleaner:** app caches, old logs, old downloads and large files, only in folders you allow. You see every file first, and what you confirm goes to the Trash. Clean on the system card moves app caches and old logs there with one press.
 - **Your layout:** drag features in, out and around the island, and add the apps you use most.
 - **Your look:** light, dark or Custom: glass, colors, cards, edges, shadows, corners and motion, with a live preview.
 
@@ -48,7 +48,7 @@ Change them in Settings. If you hide the menu bar icon, open DynamicMac again fr
 | Calendar | You connect Calendar | Showing your events and meeting links, and adding, changing or deleting an event when you press Save or confirm Delete |
 | Automation | You connect Now Playing or Mail, for each app | Controlling Music, Spotify and YouTube pages, and reading the sender, subject and date of new mail |
 
-The app moves files only in the cleaner, to the Trash, after you allowed the folder, saw the list and confirmed.
+The app moves files only in the cleaner, to the Trash, in folders you allowed: after you saw the list and confirmed, or, for app caches and old logs, when you press Clean on the system card.
 
 All of them are optional. Settings, Privacy shows which ones are allowed. The full [privacy policy](Packages/DynamicMacKit/Sources/AppShell/Resources/PrivacyPolicy.md) is in the app too.
 

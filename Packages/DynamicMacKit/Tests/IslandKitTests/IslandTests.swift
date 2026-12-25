@@ -128,12 +128,13 @@ struct IslandTests {
     @Test func theOriginalArrangementHasNoGaps() {
         typealias Card = WidgetGrid.Card
         // Player, calendar, system, timer, battery.
-        let cards = [4, 2, 3, 2, 1].map { Card(columns: 1, units: $0) }
+        let cards = [4, 2, 2, 2, 1].map { Card(columns: 1, units: $0) }
         let places = WidgetGrid.places(cards)
-        #expect(places.map(\.card) == cards)
+        // The last one takes the place below it too.
+        #expect(places.map(\.card.units) == [4, 2, 2, 2, 2] && places.allSatisfy { $0.card.columns == 1 })
         #expect(
             places.map { SIMD2($0.column, $0.row) } == [
-                SIMD2(0, 0), SIMD2(1, 0), SIMD2(2, 0), SIMD2(1, 2), SIMD2(2, 3),
+                SIMD2(0, 0), SIMD2(1, 0), SIMD2(2, 0), SIMD2(1, 2), SIMD2(2, 2),
             ])
     }
 

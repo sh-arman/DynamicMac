@@ -77,7 +77,9 @@ struct PrivacyPage: View {
                 Button("Settings") { container.openSettings(.cleaner) }
             } label: {
                 Text("Cleaner")
-                Text("Looks only in the folders you allow, and only when you press Scan. Names are never saved.")
+                Text(
+                    "Looks only in the folders you allow, and only when you press Scan or Clean. Names are never saved."
+                )
             }
             LabeledContent {
                 Button("Settings") { container.openSettings(.notes) }

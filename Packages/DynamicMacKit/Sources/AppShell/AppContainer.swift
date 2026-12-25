@@ -107,20 +107,21 @@ public final class AppContainer {
         self.integrations = integrations
         let cleaner = Cleaner(defaults: defaults, present: { link.island?.show($0) })
         let quickClean = SystemTool(
-            ring: QuickCleanRing(cleaner: cleaner),
+            name: "Clean", detail: "Caches and logs", button: QuickCleanButton(cleaner: cleaner),
             panel: QuickCleanPanel(cleaner: cleaner) {
                 link.allowClean()
             } showFiles: {
                 cleaner.leaveQuick()
                 link.openMain(.cleaner)
             }, close: QuickCleanClose(cleaner: cleaner), isActive: { cleaner.isQuick })
+        let power = BatteryMonitor()
         let tools = Tools(
             timer: TimerDroplet(defaults: defaults, takeScreenshot: { link.takeScreenshot() }) {
                 link.notice(.timer, $0, "bell.fill", .orange, for: .seconds(8))
             },
-            battery: BatteryDroplet(defaults: defaults) { link.notice(.battery, $0, $1, $2) },
+            battery: BatteryDroplet(defaults: defaults, monitor: power) { link.notice(.battery, $0, $1, $2) },
             downloads: DownloadsDroplet(defaults: defaults) { link.island?.show($0) },
-            system: SystemDroplet(defaults: defaults, tool: quickClean) {
+            system: SystemDroplet(defaults: defaults, power: power, tool: quickClean) {
                 link.notice(.system, $0, $1, $2, for: .seconds(5))
             } open: {
                 link.openMain(.system)

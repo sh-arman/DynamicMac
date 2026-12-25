@@ -13,16 +13,47 @@ struct BatteryState: Equatable {
     var minutesLeft: Int?
     /// What macOS says about its condition, such as "Good". Not every Mac tells.
     var health: String?
+    /// macOS has stopped charging, because it is full.
+    var isCharged = false
+
+    enum Power { case charging, full, pluggedIn, onBattery }
+
+    /// macOS can also hold the charge while the Mac is plugged in, to spare the battery.
+    var power: Power {
+        guard isPluggedIn else { return .onBattery }
+        return isCharging ? .charging : isCharged || percent >= 100 ? .full : .pluggedIn
+    }
 
     var symbol: String {
-        if isPluggedIn { return "battery.100percent.bolt" }
-        return switch percent {
-        case ..<13: "battery.0percent"
-        case ..<38: "battery.25percent"
-        case ..<63: "battery.50percent"
-        case ..<88: "battery.75percent"
-        default: "battery.100percent"
+        switch power {
+        case .charging: "battery.100percent.bolt"
+        case .full: "battery.100percent"
+        case .pluggedIn: "powerplug.fill"
+        case .onBattery:
+            switch percent {
+            case ..<13: "battery.0percent"
+            case ..<38: "battery.25percent"
+            case ..<63: "battery.50percent"
+            case ..<88: "battery.75percent"
+            default: "battery.100percent"
+            }
         }
+    }
+
+    var title: String {
+        switch power {
+        case .charging: "Charging"
+        case .full: "Fully charged"
+        case .pluggedIn: "Plugged in"
+        case .onBattery: "On battery"
+        }
+    }
+
+    /// The time, where macOS knows it.
+    var detail: String {
+        guard let minutesLeft, power == .charging || power == .onBattery else { return title }
+        let time = Duration.seconds(minutesLeft * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow))
+        return power == .charging ? "\(time) until full" : "\(time) left"
     }
 
     var tint: Color { isPluggedIn ? .green : percent <= 20 ? .red : .mint }
@@ -44,9 +75,60 @@ struct BatteryState: Equatable {
             return BatteryState(
                 percent: capacity * 100 / maximum, isCharging: isCharging,
                 isPluggedIn: values[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue,
-                minutesLeft: minutes.flatMap { $0 > 0 ? $0 : nil }, health: values[kIOPSBatteryHealthKey] as? String)
+                minutesLeft: minutes.flatMap { $0 > 0 ? $0 : nil }, health: values[kIOPSBatteryHealthKey] as? String,
+                isCharged: values[kIOPSIsChargedKey] as? Bool ?? false)
         }
         return nil
+    }
+}
+
+/// The one place that reads the battery. macOS says when something changes, so nobody has to keep asking.
+@Observable
+public final class BatteryMonitor {
+    var battery: BatteryState?
+    /// Takes the changes instead, because it compares them with what was before.
+    @ObservationIgnored var onChange: ((BatteryState?) -> Void)?
+    @ObservationIgnored private var users = 0
+    @ObservationIgnored private var source: CFRunLoopSource?
+    @ObservationIgnored private let read: () -> BatteryState?
+
+    public convenience init() { self.init(read: BatteryState.current) }
+
+    init(read: @escaping () -> BatteryState?) { self.read = read }
+
+    func start() {
+        users += 1
+        guard users == 1 else { return }
+        battery = read()
+        // Whoever started it holds it until `stop`, which removes the source, so the unretained pointer stays valid.
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        source = IOPSNotificationCreateRunLoopSource(
+            { context in
+                guard let context else { return }
+                let monitor = Unmanaged<BatteryMonitor>.fromOpaque(context).takeUnretainedValue()
+                MainActor.assumeIsolated { monitor.update() }
+            }, context)?.takeRetainedValue()
+        if let source { CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes) }
+    }
+
+    func stop() {
+        guard users > 0 else { return }
+        users -= 1
+        guard users == 0, let source else { return }
+        CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+        self.source = nil
+    }
+
+    /// Keeps it current for as long as someone looks.
+    func watch() async {
+        start()
+        defer { stop() }
+        await Task.waitForCancellation()
+    }
+
+    private func update() {
+        let new = read()
+        if let onChange { onChange(new) } else if new != battery { battery = new }
     }
 }
 
@@ -71,48 +153,45 @@ public final class BatteryDroplet: Droplet {
         placement: .widget, units: 1)
 
     public let settings: BatterySettings
-    private(set) var battery: BatteryState?
+    var battery: BatteryState? { monitor.battery }
     private(set) var isRunning = false
-    @ObservationIgnored private var source: CFRunLoopSource?
+    @ObservationIgnored private let monitor: BatteryMonitor
     @ObservationIgnored private let onNotice: (_ title: String, _ symbol: String, _ tint: Color) -> Void
 
     public init(
-        defaults: UserDefaults, onNotice: @escaping (_ title: String, _ symbol: String, _ tint: Color) -> Void
+        defaults: UserDefaults, monitor: BatteryMonitor = BatteryMonitor(),
+        onNotice: @escaping (_ title: String, _ symbol: String, _ tint: Color) -> Void
     ) {
+        self.monitor = monitor
         settings = BatterySettings(defaults: defaults)
         self.onNotice = onNotice
     }
 
     public func start() {
-        guard source == nil else { return }
+        guard !isRunning else { return }
         isRunning = true
-        battery = BatteryState.current()
-        // The app keeps this Droplet until it quits, so the unretained pointer stays valid.
-        let context = Unmanaged.passUnretained(self).toOpaque()
-        source = IOPSNotificationCreateRunLoopSource(
-            { context in
-                guard let context else { return }
-                let droplet = Unmanaged<BatteryDroplet>.fromOpaque(context).takeUnretainedValue()
-                MainActor.assumeIsolated { droplet.update(BatteryState.current()) }
-            }, context)?.takeRetainedValue()
-        if let source { CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes) }
+        monitor.onChange = { [weak self] in self?.update($0) }
+        monitor.start()
     }
 
     public func stop() {
-        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
-        (source, isRunning) = (nil, false)
+        guard isRunning else { return }
+        isRunning = false
+        monitor.onChange = nil
+        monitor.stop()
     }
 
     public func makeView() -> AnyView { AnyView(BatteryWidget(info: info, droplet: self)) }
 
     func update(_ new: BatteryState?) {
         let old = battery
-        battery = new
+        guard new != old else { return }
+        monitor.battery = new
         guard let old, let new else { return }
         if new.isPluggedIn != old.isPluggedIn {
             guard settings.announcesPower else { return }
             onNotice(
-                new.isPluggedIn ? "Charging, \(new.percent)%" : "On battery, \(new.percent)%", new.symbol, new.tint)
+                "\(new.title), \(new.percent)%", new.symbol, new.tint)
         } else if settings.warnsWhenLow, !new.isPluggedIn,
             [20, 10, 5].contains(where: { old.percent > $0 && new.percent <= $0 })
         {
@@ -128,15 +207,12 @@ private struct BatteryWidget: View {
     var body: some View {
         HStack(spacing: Spacing.medium) {
             if let battery = droplet.battery {
-                Ring(
-                    Double(battery.percent) / 100, symbol: battery.isPluggedIn ? "bolt.fill" : "battery.75percent",
-                    color: battery.tint
-                )
-                .frame(maxHeight: 58)
-                .fixedSize(horizontal: true, vertical: false)
+                Ring(Double(battery.percent) / 100, symbol: battery.symbol, color: battery.tint)
+                    .frame(maxHeight: 58)
+                    .fixedSize(horizontal: true, vertical: false)
                 VStack(alignment: .leading, spacing: -2) {
                     Share(battery.percent)
-                    Text(detail(battery)).font(.detail).foregroundStyle(.secondary).lineLimit(1)
+                    Text(battery.detail).font(.detail).foregroundStyle(.secondary).lineLimit(1)
                 }
             } else {
                 Image(systemName: "powerplug.fill").font(.title3).foregroundStyle(.secondary).frame(width: 34)
@@ -151,14 +227,6 @@ private struct BatteryWidget: View {
         }
         .frame(maxHeight: .infinity)
         .accessibilityElement(children: .combine)
-    }
-
-    private func detail(_ battery: BatteryState) -> String {
-        guard let minutes = battery.minutesLeft else {
-            return battery.isCharging ? "Charging" : battery.isPluggedIn ? "Plugged in" : "On battery"
-        }
-        let time = Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow))
-        return battery.isCharging ? "\(time) until full" : "\(time) left"
     }
 }
 

@@ -147,6 +147,40 @@ struct AppShellTests {
         #expect(notices.count == 2)
     }
 
+    @Test func theBatteryTellsItsStatesApart() {
+        func state(_ percent: Int, _ isCharging: Bool, _ isPluggedIn: Bool, _ isCharged: Bool = false) -> BatteryState {
+            BatteryState(
+                percent: percent, isCharging: isCharging, isPluggedIn: isPluggedIn, minutesLeft: 65,
+                isCharged: isCharged)
+        }
+        #expect(state(50, true, true).power == .charging && state(50, true, true).detail == "1h 5m until full")
+        #expect(state(80, false, true).power == .pluggedIn && state(80, false, true).detail == "Plugged in")
+        #expect(state(98, false, true, true).power == .full && state(100, false, true).power == .full)
+        #expect(state(50, false, false).power == .onBattery && state(50, false, false).detail == "1h 5m left")
+        #expect(state(100, false, false).power == .onBattery)
+        #expect(state(15, false, false).tint == .red && state(15, true, true).tint == .green)
+    }
+
+    @Test func theBatteryIsReadOnceForAll() {
+        var reads = 0
+        let monitor = BatteryMonitor {
+            reads += 1
+            return BatteryState(percent: 50, isCharging: false, isPluggedIn: false)
+        }
+        let droplet = BatteryDroplet(defaults: defaults, monitor: monitor) { _, _, _ in }
+        monitor.start()
+        droplet.start()
+        droplet.start()
+        #expect(reads == 1 && droplet.battery?.percent == 50)
+        droplet.stop()
+        droplet.update(BatteryState(percent: 49, isCharging: false, isPluggedIn: false))
+        #expect(monitor.battery?.percent == 49)
+        monitor.stop()
+        monitor.start()
+        #expect(reads == 2 && monitor.battery?.percent == 50)
+        monitor.stop()
+    }
+
     @Test func systemReadsRealNumbers() async throws {
         let droplet = SystemDroplet(defaults: defaults)
         droplet.sample()
@@ -587,16 +621,48 @@ struct AppShellTests {
         let list = AnyView(CleanView(cleaner: cleaner).padding().background(.black).colorScheme(.dark))
         try await draw("Cleaner list", CGSize(width: 680, height: 480), list, container)
         let quick = SystemTool(
-            ring: QuickCleanRing(cleaner: cleaner),
+            name: "Clean", detail: "Caches and logs", button: QuickCleanButton(cleaner: cleaner),
             panel: QuickCleanPanel(cleaner: cleaner, allow: {}, showFiles: {}),
             close: QuickCleanClose(cleaner: cleaner), isActive: { cleaner.isQuick })
-        let system = SystemDroplet(defaults: defaults, tool: quick)
-        for name in ["System card", "System card before cleaning", "System card after cleaning"] {
-            let card = AnyView(system.makeView().padding().background(.black).colorScheme(.dark))
-            try await draw(name, CGSize(width: 230, height: 150), card, container)
-            if cleaner.isQuick { cleaner.clean() } else { cleaner.beginQuick() }
-            for _ in 0..<200 where cleaner.isBusy { try await Task.sleep(for: .milliseconds(10)) }
+        let states: [(name: String, battery: BatteryState?)] = [
+            ("on battery", BatteryState(percent: 64, isCharging: false, isPluggedIn: false, minutesLeft: 312)),
+            ("low", BatteryState(percent: 9, isCharging: false, isPluggedIn: false)),
+            ("charging", BatteryState(percent: 85, isCharging: true, isPluggedIn: true, minutesLeft: 41)),
+            ("plugged in", BatteryState(percent: 80, isCharging: false, isPluggedIn: true)),
+            ("full", BatteryState(percent: 100, isCharging: false, isPluggedIn: true, isCharged: true)),
+            ("no battery", nil),
+        ]
+        func drawSystem(_ name: String, _ width: CGFloat, _ system: SystemDroplet, isDark: Bool = true) async throws {
+            let card = system.makeView().padding(Spacing.card).cardSurface(radius: Radius.widget)
+                .background(isDark ? .black : .white).colorScheme(isDark ? .dark : .light)
+            try await draw("System \(Int(width)) \(name)", CGSize(width: width, height: 132), AnyView(card), container)
         }
+        func fill(_ system: SystemDroplet) {
+            system.sample()
+            for step in 0..<30 {
+                let share = 0.3 + 0.2 * sin(Double(step) / 3)
+                system.add(.init(processor: share, memory: 0.7, network: .init(incoming: share * 2e6, outgoing: 4000)))
+            }
+        }
+        for (name, battery) in states {
+            let system = SystemDroplet(defaults: defaults, power: BatteryMonitor { battery }, tool: quick)
+            fill(system)
+            for width in [472, 227] as [CGFloat] { try await drawSystem(name, width, system) }
+        }
+        let system = SystemDroplet(defaults: defaults, power: BatteryMonitor { states[2].battery }, tool: quick)
+        fill(system)
+        for width in [472, 340, 227, 169] as [CGFloat] {
+            try await drawSystem("light", width, system, isDark: false)
+            try await drawSystem("dark", width, system)
+        }
+        system.settings.graph = .network
+        try await drawSystem("network", 472, system)
+        cleaner.beginQuick()
+        for width in [472, 227, 169] as [CGFloat] { try await drawSystem("looking", width, system) }
+        for _ in 0..<300 where cleaner.isBusy { try await Task.sleep(for: .milliseconds(10)) }
+        for width in [472, 227, 169] as [CGFloat] { try await drawSystem("cleaned", width, system) }
+        #expect(cleaner.phase == .finished)
+        cleaner.endQuick()
         let music = container.integrations.music
         let picture = NSImage(size: NSSize(width: 320, height: 180), flipped: false) { rect in
             NSColor.systemTeal.setFill()

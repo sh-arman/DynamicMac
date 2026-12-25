@@ -6,7 +6,6 @@ import SwiftUI
 /// Everything about the Mac that the island card has no room for.
 public struct SystemDashboard: View {
     private let droplet: SystemDroplet
-    @State private var battery: BatteryState?
     @State private var apps: [SystemReadings.AppUse]?
 
     public init(droplet: SystemDroplet) { self.droplet = droplet }
@@ -36,12 +35,7 @@ public struct SystemDashboard: View {
         // Read only while someone can see this page.
         .whileVisible { await droplet.watch(everything: true) }
         .whileVisible(id: droplet.interval) { await watchApps() }
-        .whileVisible {
-            while !Task.isCancelled {
-                battery = BatteryState.current()
-                try? await Task.sleep(for: .seconds(60), tolerance: .seconds(10))
-            }
-        }
+        .whileVisible { await droplet.power.watch() }
     }
 
     private func watchApps() async {
@@ -146,12 +140,14 @@ public struct SystemDashboard: View {
         }
     }
 
+    private var battery: BatteryState? { droplet.power.battery }
+
     private var power: some View {
         Card("Battery", symbol: "battery.75percent", color: .green) {
             Text(battery.map { "\($0.percent)%" } ?? "None")
         } content: {
             if let battery {
-                Row("Power", battery.isCharging ? "Charging" : battery.isPluggedIn ? "Plugged in" : "On battery")
+                Row("Power", battery.title)
                 if let minutes = battery.minutesLeft {
                     Row(
                         battery.isCharging ? "Full in" : "Lasts",
