@@ -86,7 +86,13 @@ public final class SystemDroplet: Droplet {
     @ObservationIgnored private var task: Task<Void, Never>?
     /// How many cards and pages show the numbers now.
     @ObservationIgnored private var watchers = 0
+    /// How many of them show the disk too.
+    @ObservationIgnored private var diskWatchers = 0
+    @ObservationIgnored private var lastDisk: (traffic: SystemReadings.Traffic, date: ContinuousClock.Instant)?
+    @ObservationIgnored private var diskRate: SystemReadings.Rate?
+    @ObservationIgnored private var heatObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var isSaving = false
+    @ObservationIgnored private var isObserving = false
     @ObservationIgnored private var pressureSource: (any DispatchSourceMemoryPressure)?
     @ObservationIgnored private var spaceCheckedAt = Date.distantPast
     @ObservationIgnored private let onNotice: (_ title: String, _ symbol: String, _ tint: Color) -> Void
@@ -95,8 +101,9 @@ public final class SystemDroplet: Droplet {
     private struct Counters {
         var ticks: SystemReadings.Ticks?
         var network: SystemReadings.Interfaces?
-        var disk: SystemReadings.Traffic?
         var date: ContinuousClock.Instant
+        /// Whether there was an earlier look to compare with.
+        var hasRate = false
     }
 
     public init(
@@ -131,17 +138,40 @@ public final class SystemDroplet: Droplet {
     public func start() {
         guard task == nil else { return }
         watchPressure()
+        watchHeat()
         run()
+        observeSettings()
+    }
+
+    /// Another setting can be the reason to start reading.
+    private func observeSettings() {
+        guard !isObserving else { return }
+        isObserving = true
+        withObservationTracking {
+            _ = settings.values
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.isObserving = false
+                guard self.task != nil else { return }
+                self.run()
+                self.observeSettings()
+            }
+        }
     }
 
     private func run() {
         task?.cancel()
         task = Task { [weak self] in
             while !Task.isCancelled {
-                self?.sample()
                 await self?.checkSpace()
+                guard self?.isNeeded == true else {
+                    try? await Task.sleep(for: .seconds(600), tolerance: .seconds(60))
+                    continue
+                }
+                self?.sample()
                 // The first look has nothing to compare with, so the second one comes sooner.
-                let pause: Duration = self?.history.isEmpty == true ? .milliseconds(500) : .seconds(self?.pace ?? 10)
+                let pause: Duration = self?.last?.hasRate == false ? .milliseconds(500) : .seconds(self?.interval ?? 10)
                 try? await Task.sleep(for: pause, tolerance: pause / 6)
             }
         }
@@ -150,6 +180,9 @@ public final class SystemDroplet: Droplet {
     public func stop() {
         task?.cancel()
         pressureSource?.cancel()
+        if let heatObserver { NotificationCenter.default.removeObserver(heatObserver) }
+        heatObserver = nil
+        (lastDisk, diskRate) = (nil, nil)
         (task, pressureSource, last, memory, space) = (nil, nil, nil, nil, nil)
         (history, pressure, spaceCheckedAt) = ([], .normal, .distantPast)
         alarms = Alarms()
@@ -163,15 +196,18 @@ public final class SystemDroplet: Droplet {
 
     public func setSaving(_ isSaving: Bool) { self.isSaving = isSaving }
 
-    /// Unseen, a few numbers are enough for the start of the graph and for the warnings.
-    private var pace: Int {
-        watchers > 0 || settings.besideNotch != nil || settings.warnsAboutProcessor ? interval : max(interval, 10)
-    }
+    /// Without anyone who looks there is nothing to read. macOS reports heat and memory pressure by itself.
+    var isNeeded: Bool { watchers > 0 || settings.besideNotch != nil || settings.warnsAboutProcessor }
 
     /// Reads at the chosen pace for as long as someone looks.
-    func watch() async {
+    /// - Parameter everything: Whether the disk is shown too.
+    func watch(everything: Bool = false) async {
         watchers += 1
-        defer { watchers -= 1 }
+        diskWatchers += everything ? 1 : 0
+        defer {
+            watchers -= 1
+            diskWatchers -= everything ? 1 : 0
+        }
         if watchers == 1, task != nil { run() }
         while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
     }
@@ -182,28 +218,60 @@ public final class SystemDroplet: Droplet {
             MainActor.assumeIsolated {
                 guard let self, let event = self.pressureSource?.data else { return }
                 self.pressure = event.contains(.critical) ? .critical : event.contains(.warning) ? .warning : .normal
+                self.warn()
             }
         }
         source.activate()
         pressureSource = source
     }
 
+    private func watchHeat() {
+        heat = ProcessInfo.processInfo.thermalState
+        heatObserver = NotificationCenter.default.addObserver(
+            forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.heat = ProcessInfo.processInfo.thermalState
+                self?.warn()
+            }
+        }
+    }
+
+    /// The disk changes less often than the rest and takes longer to ask, so every fourth look is enough.
+    private func readDisk() {
+        guard diskWatchers > 0 else {
+            (lastDisk, diskRate) = (nil, nil)
+            return
+        }
+        let now = ContinuousClock.now
+        let age = lastDisk.map { $0.date.duration(to: now) / .seconds(1) }
+        if diskRate != nil, let age, age < Double(interval) * 3.5 { return }
+        guard let new = SystemReadings.disk() else {
+            (lastDisk, diskRate) = (nil, nil)
+            return
+        }
+        if let lastDisk, let age { diskRate = new.rate(since: lastDisk.traffic, seconds: age) }
+        lastDisk = (new, now)
+    }
+
     func sample() {
         // Right after another look there is nothing to compare.
         if let last, last.date.duration(to: .now) < .milliseconds(200) { return }
-        let new = Counters(
-            ticks: SystemReadings.ticks(), network: SystemReadings.network(), disk: SystemReadings.disk(), date: .now)
+        let now = ContinuousClock.now
+        // A graph with a long gap in it would show two times as one.
+        if let last, last.date.duration(to: now) > .seconds(60) { (self.last, history) = (nil, []) }
+        var new = Counters(ticks: SystemReadings.ticks(), network: SystemReadings.network(), date: now)
+        readDisk()
         let memory = SystemReadings.memory()
         if memory != self.memory { self.memory = memory }
-        let heat = ProcessInfo.processInfo.thermalState
-        if heat != self.heat { self.heat = heat }
         if let last {
+            new.hasRate = true
             let seconds = last.date.duration(to: new.date) / .seconds(1)
             add(
                 Sample(
                     processor: last.ticks.flatMap { new.ticks?.share(since: $0) }, memory: memory?.share,
                     network: last.network.flatMap { new.network?.rate(since: $0, seconds: seconds) },
-                    disk: last.disk.flatMap { new.disk?.rate(since: $0, seconds: seconds) }))
+                    disk: diskRate))
         }
         last = new
     }
@@ -215,11 +283,13 @@ public final class SystemDroplet: Droplet {
 
     /// Space changes slowly, and asking for it is slow too.
     private func checkSpace() async {
-        guard spaceCheckedAt.timeIntervalSinceNow < -60 else { return }
+        // A card shows it, and otherwise only the warning needs it.
+        guard isNeeded || settings.warnsAboutSpace, spaceCheckedAt.timeIntervalSinceNow < -60 else { return }
         spaceCheckedAt = .now
         let space = await SystemReadings.space()
         guard task != nil else { return }
-        self.space = space
+        if space != self.space { self.space = space }
+        warn()
     }
 
     // MARK: Warnings

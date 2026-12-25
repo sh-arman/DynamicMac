@@ -34,7 +34,11 @@ public final class ClipboardService {
     @ObservationIgnored private var lastCount = 0
     @ObservationIgnored private var lastChange = ContinuousClock.now
     @ObservationIgnored private var lastPurge = Date.distantPast
-    @ObservationIgnored private var previousApp: SourceApp?
+    @ObservationIgnored private var frontAppObserver: (any NSObjectProtocol)?
+    /// The bundle identifier of the app in front.
+    @ObservationIgnored private var frontApp: String?
+    /// Every app that was in front since the last check.
+    @ObservationIgnored private var recentApps: Set<String> = []
     @ObservationIgnored private var isAwake = true
     @ObservationIgnored private var denialCount = 0
     /// Discards work that was started before the history was erased.
@@ -65,9 +69,27 @@ public final class ClipboardService {
         // Whatever was copied while this app was not watching stays unsaved.
         lastCount = pasteboard.changeCount
         denialCount = 0
-        previousApp = Self.frontmostApp
+        frontApp = Self.frontmostApp?.bundleID
+        recentApps = Set([frontApp].compactMap(\.self))
+        watchFrontApp()
         pollTask = Task { [weak self] in
-            while !Task.isCancelled, let interval = self?.poll() { try? await Task.sleep(for: interval) }
+            while !Task.isCancelled, let interval = self?.poll() {
+                // The room lets macOS wake up once for several things.
+                try? await Task.sleep(for: interval, tolerance: interval / 4)
+            }
+        }
+    }
+
+    /// macOS says when another app comes to the front, so the checks need not ask for it.
+    private func watchFrontApp() {
+        guard frontAppObserver == nil else { return }
+        frontAppObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.frontApp = Self.frontmostApp?.bundleID
+                if let id = self?.frontApp { self?.recentApps.insert(id) }
+            }
         }
     }
 
@@ -112,19 +134,24 @@ public final class ClipboardService {
         }
         guard status == .watching else { return nil }
         if Date.now.timeIntervalSince(lastPurge) > 3600 { purge() }
-        let app = Self.frontmostApp
         let count = pasteboard.changeCount
         if count != lastCount {
             lastCount = count
             lastChange = .now
-            // The user may have switched apps since the copy, so an ignored app on either side counts.
-            if ![app, previousApp].contains(where: { $0.map { settings.ignoredApps.contains($0.bundleID) } ?? false }) {
-                capture(from: app, isManual: false)
-            }
+            let app = Self.frontmostApp
+            if let app { recentApps.insert(app.bundleID) }
+            // The user may have switched apps since the copy, so an ignored app in between counts too.
+            if recentApps.isDisjoint(with: settings.ignoredApps) { capture(from: app, isManual: false) }
+            frontApp = app?.bundleID
         }
-        previousApp = app
+        recentApps = Set([frontApp].compactMap(\.self))
         if savesPower { return .seconds(1.5) }
-        return lastChange.duration(to: .now) < .seconds(60) ? .milliseconds(300) : .milliseconds(700)
+        return Self.pace(after: lastChange.duration(to: .now))
+    }
+
+    /// Copies often come in groups, so right after one the next check comes sooner.
+    static func pace(after quiet: Duration) -> Duration {
+        quiet < .seconds(60) ? .milliseconds(300) : quiet < .seconds(120) ? .milliseconds(700) : .seconds(1)
     }
 
     private func capture(from app: SourceApp?, isManual: Bool) {

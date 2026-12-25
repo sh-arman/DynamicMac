@@ -174,21 +174,26 @@ nonisolated enum SystemReadings {
         var memory: UInt64
     }
 
-    /// The processor time each open app has used so far, in seconds, and its memory.
-    @MainActor static func apps() -> [pid_t: (app: NSRunningApplication, seconds: Double, memory: UInt64)] {
+    struct Use: Equatable, Sendable {
+        /// Processor time since the app started.
+        var seconds: Double
+        var memory: UInt64
+    }
+
+    /// Off the main thread, because there is one question for each app.
+    @concurrent static func use(of apps: [pid_t]) async -> [pid_t: Use] {
+        Dictionary(uniqueKeysWithValues: apps.compactMap { app in use(of: app).map { (app, $0) } })
+    }
+
+    static func use(of app: pid_t) -> Use? {
         var base = mach_timebase_info_data_t()
-        guard mach_timebase_info(&base) == KERN_SUCCESS, base.denom > 0 else { return [:] }
-        let tick = Double(base.numer) / Double(base.denom) / 1_000_000_000
-        var result: [pid_t: (app: NSRunningApplication, seconds: Double, memory: UInt64)] = [:]
-        for app in NSWorkspace.shared.runningApplications {
-            var task = proc_taskinfo()
-            let size = Int32(MemoryLayout<proc_taskinfo>.size)
-            guard proc_pidinfo(app.processIdentifier, PROC_PIDTASKINFO, 0, &task, size) == size else { continue }
-            result[app.processIdentifier] = (
-                app, Double(task.pti_total_user &+ task.pti_total_system) * tick, task.pti_resident_size
-            )
-        }
-        return result
+        guard mach_timebase_info(&base) == KERN_SUCCESS, base.denom > 0 else { return nil }
+        var task = proc_taskinfo()
+        let size = Int32(MemoryLayout<proc_taskinfo>.size)
+        guard proc_pidinfo(app, PROC_PIDTASKINFO, 0, &task, size) == size else { return nil }
+        let ticks = Double(task.pti_total_user &+ task.pti_total_system)
+        return Use(
+            seconds: ticks * Double(base.numer) / Double(base.denom) / 1_000_000_000, memory: task.pti_resident_size)
     }
 
     // MARK: Space

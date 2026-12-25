@@ -1,3 +1,4 @@
+import AppKit
 import DesignSystem
 import Foundation
 import SwiftUI
@@ -33,32 +34,41 @@ public struct SystemDashboard: View {
         }
         .scrollIndicators(.never)
         // Read only while someone can see this page.
-        .whileVisible { await droplet.watch() }
+        .whileVisible { await droplet.watch(everything: true) }
         .whileVisible(id: droplet.interval) { await watchApps() }
         .whileVisible {
             while !Task.isCancelled {
                 battery = BatteryState.current()
-                try? await Task.sleep(for: .seconds(30))
+                try? await Task.sleep(for: .seconds(60), tolerance: .seconds(10))
             }
         }
     }
 
     private func watchApps() async {
-        var (last, date) = (SystemReadings.apps(), ContinuousClock.now)
+        func read() async -> (
+            apps: [NSRunningApplication], use: [pid_t: SystemReadings.Use], date: ContinuousClock.Instant
+        ) {
+            let apps = NSWorkspace.shared.runningApplications
+            return (apps, await SystemReadings.use(of: apps.map(\.processIdentifier)), .now)
+        }
+        var last = await read()
         while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(max(droplet.interval, 2)))
+            // The first numbers come soon, the next ones at the slower pace of a list.
+            let pause = apps == nil ? 2 : max(droplet.interval, 5)
+            try? await Task.sleep(for: .seconds(pause), tolerance: .milliseconds(500))
             guard !Task.isCancelled else { return }
-            let (new, now) = (SystemReadings.apps(), ContinuousClock.now)
-            let seconds = date.duration(to: now) / .seconds(1)
-            apps = new.compactMap { id, use in
-                last[id].map {
-                    SystemReadings.AppUse(
-                        id: id, name: use.app.localizedName ?? "Unknown", bundleID: use.app.bundleIdentifier,
-                        processor: max(use.seconds - $0.seconds, 0) / seconds, memory: use.memory)
-                }
+            let new = await read()
+            guard !Task.isCancelled else { return }
+            let seconds = last.date.duration(to: new.date) / .seconds(1)
+            apps = new.apps.compactMap { app in
+                let id = app.processIdentifier
+                guard let use = new.use[id], let before = last.use[id] else { return nil }
+                return SystemReadings.AppUse(
+                    id: id, name: app.localizedName ?? "Unknown", bundleID: app.bundleIdentifier,
+                    processor: max(use.seconds - before.seconds, 0) / seconds, memory: use.memory)
             }
             .sorted { ($1.processor, $0.name) < ($0.processor, $1.name) }
-            (last, date) = (new, now)
+            last = new
         }
     }
 
@@ -288,11 +298,10 @@ public struct OwnUseRow: View {
     public var body: some View {
         LabeledContent("Processor and memory") { Text(text).monospacedDigit() }
             .whileVisible {
-                let id = ProcessInfo.processInfo.processIdentifier
-                var (last, date) = (SystemReadings.apps()[id], ContinuousClock.now)
+                var (last, date) = (SystemReadings.use(of: getpid()), ContinuousClock.now)
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(3))
-                    let (new, now) = (SystemReadings.apps()[id], ContinuousClock.now)
+                    let (new, now) = (SystemReadings.use(of: getpid()), ContinuousClock.now)
                     guard !Task.isCancelled, let old = last, let new else { return }
                     let share = (new.seconds - old.seconds) / (date.duration(to: now) / .seconds(1))
                     let memory = Int64(clamping: new.memory).formatted(.byteCount(style: .memory))

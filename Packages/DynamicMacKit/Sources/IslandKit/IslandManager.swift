@@ -274,9 +274,16 @@ public final class IslandManager: IslandPresenting {
     }
 
     private func dragMoved(ended: Bool) {
+        // Every drag of every app comes through here, so the first question is the cheap one.
+        let mouse = NSEvent.mouseLocation
+        let isDragging = controllers.values.contains { $0.machine.state == .dragging }
+        guard ended || isDragging || controllers.values.contains(where: { $0.layout.dragZone.contains(mouse) }) else {
+            return
+        }
         let pasteboard = NSPasteboard(name: .drag)
         if ended {
             lastDragCount = pasteboard.changeCount
+            guard isDragging else { return }
             // A drop on the island arrives after this event, so give it time to win.
             Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(250))
@@ -285,7 +292,6 @@ public final class IslandManager: IslandPresenting {
             return
         }
         guard pasteboard.changeCount != lastDragCount else { return }
-        let mouse = NSEvent.mouseLocation
         for controller in controllers.values {
             if controller.machine.state == .dragging {
                 controller.dragMoved(to: mouse)

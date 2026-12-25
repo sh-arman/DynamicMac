@@ -43,7 +43,7 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
     var isBrowser: Bool { self == .safari || self == .chrome }
 
     /// The processes that play the sound of a browser. Safari leaves that to WebKit, which other apps use too.
-    private var soundProcesses: [String] { self == .chrome ? ["com.google.Chrome"] : ["com.apple.WebKit.GPU"] }
+    var soundProcesses: [String] { self == .safari ? ["com.apple.WebKit.GPU"] : [bundleID] }
 
     struct Track: Equatable {
         var title: String

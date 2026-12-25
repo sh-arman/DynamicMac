@@ -15,8 +15,8 @@ Of the 128 MB: 68 MB small objects (46 MB in use, the rest is gaps), 24 MB graph
 ## M1. Timer objects that stay
 
 - **Measured:** 1,410, 1,450 and 1,467 `dispatch_source_t` within 3 minutes with nobody at the Mac, about one more every 3 s.
-- **Root cause (suspected):** each `Task.sleep(for:tolerance:)` leaves one behind. The loops for music, mail and the system readings use it.
-- **Fix:** check it with a small test program. If it is so, one shared timer per service that is used again and again.
+- **Root cause:** not known yet. The first suspicion, `Task.sleep(for:tolerance:)`, was wrong: a small test program that used it left none behind. The pace fits the system readings while the island is open.
+- **Fix:** record who creates them (`MallocStackLogging`), then fix that place.
 - **Expected:** the number stays the same over an hour. A single one is small, so this saves little memory, but it never stops growing.
 
 ## M2. Memory after a visit

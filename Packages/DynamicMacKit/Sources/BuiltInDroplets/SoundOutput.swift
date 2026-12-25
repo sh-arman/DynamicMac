@@ -13,6 +13,14 @@ nonisolated enum SoundOutput {
         }
     }
 
+    /// The processes of some apps. Those in `known` are not asked for their name again.
+    static func processes(of bundleIDPrefixes: [String], known: Set<AudioObjectID>) -> [AudioObjectID]? {
+        processes?.filter { process in
+            known.contains(process)
+                || bundleID(of: process).map { id in bundleIDPrefixes.contains(where: id.hasPrefix) } ?? false
+        }
+    }
+
     private static var processes: [AudioObjectID]? {
         let system = AudioObjectID(kAudioObjectSystemObject)
         var address = address(kAudioHardwarePropertyProcessObjectList)
@@ -41,7 +49,7 @@ nonisolated enum SoundOutput {
         }
     }
 
-    private static func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
+    static func address(_ selector: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
         AudioObjectPropertyAddress(
             mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
     }

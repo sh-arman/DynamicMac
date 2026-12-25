@@ -8,6 +8,7 @@ import DropletKit
 import IslandKit
 import Observation
 import PersistenceKit
+import PlatformKit
 import SwiftUI
 import Testing
 
@@ -289,6 +290,48 @@ struct AppShellTests {
         #expect(notices == 2)
         for _ in 0..<SystemDroplet.capacity { droplet.add(.init()) }
         #expect(droplet.history.count == SystemDroplet.capacity)
+    }
+
+    @Test func theSystemIsReadOnlyForSomeone() async {
+        let droplet = SystemDroplet(defaults: defaults)
+        #expect(!droplet.isNeeded)
+        droplet.start()
+        try? await Task.sleep(for: .milliseconds(700))
+        #expect(droplet.history.isEmpty)
+        let watcher = Task { await droplet.watch(everything: true) }
+        for _ in 0..<50 where droplet.current == nil { try? await Task.sleep(for: .milliseconds(100)) }
+        #expect(droplet.isNeeded && droplet.current != nil)
+        watcher.cancel()
+        await watcher.value
+        #expect(!droplet.isNeeded)
+        droplet.settings.warnsAboutProcessor = true
+        #expect(droplet.isNeeded)
+        droplet.stop()
+    }
+
+    @Test func newsEndsAPause() async {
+        let waker = Waker()
+        let start = ContinuousClock.now
+        let sleeper = Task { await waker.sleep(for: .seconds(60), tolerance: .zero) }
+        try? await Task.sleep(for: .milliseconds(50))
+        waker.wake()
+        await sleeper.value
+        // It also counts when it comes between two pauses.
+        waker.wake()
+        await waker.sleep(for: .seconds(60), tolerance: .zero)
+        let cancelled = Task { await waker.sleep(for: .seconds(60), tolerance: .zero) }
+        cancelled.cancel()
+        await cancelled.value
+        #expect(start.duration(to: .now) < .seconds(10))
+    }
+
+    @Test func soundCanBeWatchedMoreThanOnce() {
+        let watch = SoundWatch(prefixes: ["test.app.that.does.not.exist"]) {}
+        let isPossible = watch.start()
+        #expect(watch.start() == isPossible)
+        watch.stop()
+        #expect(watch.start() == isPossible)
+        watch.stop()
     }
 
     @Test func onlyTheChosenValueIsBesideTheNotch() {

@@ -3,6 +3,7 @@ import CoreKit
 import DesignSystem
 import DropletKit
 import Observation
+import PlatformKit
 import SwiftUI
 
 public typealias MusicSettings = PreferenceStore<MusicPreferences>
@@ -71,6 +72,11 @@ public final class MusicDroplet: Droplet {
     private(set) var guide: Guide?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var videoTask: Task<Void, Never>?
+    /// Ends the pause between two looks when an app starts or stops its sound.
+    @ObservationIgnored private let waker = Waker()
+    @ObservationIgnored private lazy var sound = SoundWatch(
+        prefixes: Self.available.flatMap(\.soundProcesses)
+    ) { [weak self] in self?.waker.wake() }
     @ObservationIgnored private var isRefreshing = false
     /// A pause in Chrome was seen, so its open sound means nothing until then.
     @ObservationIgnored private var isPausedUntil = Date.distantPast
@@ -131,27 +137,31 @@ public final class MusicDroplet: Droplet {
         guard task == nil, !Self.available.isEmpty else { return }
         // Only for those who set up the extension while the app still offered it.
         if settings.helperPath != nil { chrome.start() }
+        let hearsSound = sound.start()
         // The open widget refreshes itself, and faster.
         task = Task { [weak self] in
             while !Task.isCancelled {
                 if let self, watchers == 0 { await refresh() }
-                try? await Task.sleep(for: .seconds(self?.isSaving == true ? 10 : 4), tolerance: .seconds(1))
+                guard let waker = self?.waker else { return }
+                let pause = self?.pause(hearsSound: hearsSound) ?? 15
+                await waker.sleep(for: .seconds(pause), tolerance: .seconds(pause / 5))
             }
         }
-        videoTask = Task { [weak self] in await self?.watchVideo() }
     }
 
-    /// Sees a pause in Chrome at once, instead of at the next look or when Chrome closes its sound.
+    /// While nothing plays, sound ends the pause. A silent video, or music on another speaker, waits for its end.
+    private func pause(hearsSound: Bool) -> Double {
+        track == nil && hearsSound ? (isSaving ? 60 : 15) : isSaving ? 10 : 4
+    }
+
+    /// Sees a pause in Chrome at once, instead of at the next look or when Chrome closes its sound. It ends a minute
+    /// after the last video.
     private func watchVideo() async {
         let chrome = MediaSource.chrome
         var (wasHeld, lastSeen) = (false, Date.distantPast)
         while !Task.isCancelled {
             if source == chrome { lastSeen = .now }
-            guard lastSeen.timeIntervalSinceNow > -60, !self.chrome.isConnected else {
-                wasHeld = false
-                try? await Task.sleep(for: .seconds(2))
-                continue
-            }
+            guard lastSeen.timeIntervalSinceNow > -60, !self.chrome.isConnected else { break }
             let isHeld = VideoLock.isHeld(by: chrome.bundleID)
             if isHeld != wasHeld {
                 wasHeld = isHeld
@@ -159,8 +169,9 @@ public final class MusicDroplet: Droplet {
                 while isRefreshing, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
                 await refresh()
             }
-            try? await Task.sleep(for: .milliseconds(500), tolerance: .milliseconds(100))
+            try? await Task.sleep(for: .milliseconds(isSaving ? 1000 : 500), tolerance: .milliseconds(150))
         }
+        if !Task.isCancelled { videoTask = nil }
     }
 
     /// A page has news. The title of a new video arrives a moment after the video.
@@ -197,7 +208,8 @@ public final class MusicDroplet: Droplet {
         videoTask?.cancel()
         pageTask?.cancel()
         chrome.stop()
-        task = nil
+        sound.stop()
+        (task, videoTask) = (nil, nil)
         (source, track, artwork, guide) = (nil, nil, nil, nil)
         (checkedAt, positionsAt) = (nil, nil)
         tracks = [:]
@@ -209,7 +221,8 @@ public final class MusicDroplet: Droplet {
         } else {
             task?.cancel()
             videoTask?.cancel()
-            task = nil
+            sound.stop()
+            (task, videoTask) = (nil, nil)
         }
     }
 
@@ -280,6 +293,9 @@ public final class MusicDroplet: Droplet {
         let current = playing ?? (keepsPausedUntil > .now ? paused : nil)
         let isNew = current?.track.title != track?.title || current?.source != source
         if source != current?.source { source = current?.source }
+        if source == .chrome, videoTask == nil, !chrome.isConnected {
+            videoTask = Task { [weak self] in await self?.watchVideo() }
+        }
         if track != current?.track { track = current?.track }
         let isInView = current.map { $0.source.isInView($0.track) } ?? false
         if self.isInView != isInView { self.isInView = isInView }
