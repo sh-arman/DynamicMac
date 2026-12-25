@@ -10,7 +10,7 @@ Download the DMG below, or use Homebrew:
 brew install --cask sh-arman/dynamicmac/dynamicmac
 ```
 
-**macOS warns the first time you open it.** DynamicMac is free and is not notarized by Apple, which needs a paid developer account. Press Done, then Open Anyway in System Settings, Privacy & Security. [The guide](docs/INSTALL.md) shows each step. The checksum is in the `.sha256` file.
+**macOS warns the first time you open it.** DynamicMac is free and is not notarized by Apple, which needs a paid developer account. Press Done, then Open Anyway in System Settings, Privacy & Security. [The guide](https://github.com/sh-arman/DynamicMac/blob/HEAD/docs/INSTALL.md) shows each step. The checksum is in the `.sha256` file.
 
 ## Works with
 
@@ -21,6 +21,7 @@ macOS 14 or later, on Apple silicon and Intel. Used by hand on macOS 27.3 with a
 - Controls for YouTube need a setting in the browser. The Permissions page shows where.
 - Google has not verified the Gmail sign-in. It shows a warning and works for a limited number of people. Apple Mail and Apple Calendar work without it.
 - Outlook works through the accounts of macOS.
+- While a song or video plays, the open island redraws more than it should and uses more of the graphics chip. The next update works on this.
 - Updates are not automatic. Download the new version, or use `brew upgrade`.
 
-All changes are in the [changelog](CHANGELOG.md), all limits in [LIMITS.md](docs/LIMITS.md).
+All changes are in the [changelog](https://github.com/sh-arman/DynamicMac/blob/HEAD/CHANGELOG.md), all limits in [LIMITS.md](https://github.com/sh-arman/DynamicMac/blob/HEAD/docs/LIMITS.md).

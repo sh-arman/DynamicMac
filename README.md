@@ -1,6 +1,29 @@
+<img src="App/Assets.xcassets/AppIcon.appiconset/icon_256x256.png" width="112" alt="The DynamicMac icon">
+
 # DynamicMac
 
 A native macOS app that turns the top of your screen into a small workspace. Everything stays on your Mac.
+
+[![Version](https://img.shields.io/github/v/release/sh-arman/DynamicMac?label=version)](https://github.com/sh-arman/DynamicMac/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/sh-arman/DynamicMac/total)](https://github.com/sh-arman/DynamicMac/releases)
+
+## Download
+
+**[Download DynamicMac for macOS](https://github.com/sh-arman/DynamicMac/releases/latest)** (the `.dmg` file, free, macOS 14 or later)
+
+1. Open the file and drag DynamicMac to Applications.
+2. Open DynamicMac. macOS says that it could not check the app, because it is free and not notarized by Apple. Press Done.
+3. In System Settings, Privacy & Security, scroll down and press **Open Anyway**. You do this once.
+
+Or with [Homebrew](https://brew.sh), followed by steps 2 and 3:
+
+```sh
+brew install --cask sh-arman/dynamicmac/dynamicmac
+```
+
+[The install guide](docs/INSTALL.md) has more: checking the file, updating, removing, and common problems.
+
+## What it does
 
 - **Island:** opens from the notch, or floats at the top of a display without one.
 - **Clipboard history:** search text, links, images, files, code and colors. Pin, favorite and sort clips into categories. Choose which kinds are saved, for how long and how much.
@@ -17,10 +40,6 @@ A native macOS app that turns the top of your screen into a small workspace. Eve
 - **Your look:** light, dark or Custom: glass, colors, cards, edges, shadows, corners and motion, with a live preview.
 
 **Works with** macOS 14 or later, with and without a notch. Built for Apple silicon and Intel. Tried by hand on one Mac so far, a MacBook Pro with M2 Pro and macOS 27.3. Starting the app was checked on macOS 15 and 26. macOS 14 and Intel are untested.
-
-## Install
-
-Get the DMG from the [releases page](https://github.com/sh-arman/DynamicMac/releases) and drag DynamicMac to Applications. The app is not notarized by Apple, so macOS warns the first time. [INSTALL.md](docs/INSTALL.md) shows the way past it, how to check, update and remove the app, and what to do about common problems.
 
 ## Shortcuts
 
@@ -58,27 +77,13 @@ All of them are optional. Settings, Privacy shows which ones are allowed. The fu
 - **The Outlook app:** the new Outlook has no way for other apps to read it, so add its account to macOS, and its mail appears through the Mail app.
 - **YouTube:** the title and the picture of the video show right away. The picture comes from YouTube, which you can turn off. For pause, skip and the time, turn on Allow JavaScript from Apple Events once in the browser. Settings, Permissions shows where. DynamicMac reads the addresses of your tabs to find YouTube and looks inside no other page.
 
-## Build
-
-You need Xcode 27. The app runs on macOS 14 or later.
-
-```sh
-git clone https://github.com/sh-arman/DynamicMac.git
-open DynamicMac/DynamicMac.xcodeproj
-```
-
-Press Run. No developer account is needed. The app appears in the menu bar and in the Dock. Each can be turned off in Settings, General.
-
-macOS may forget granted permissions after each ad-hoc signed build. To avoid that, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and enter your team ID. Git ignores that file.
-
-To test, run `swift test --package-path Packages/DynamicMacKit`. The app is written in Swift 6 with SwiftUI inside AppKit windows. [ARCHITECTURE.md](ARCHITECTURE.md) explains the modules. The only dependency is [GRDB](https://github.com/groue/GRDB.swift), for the database.
-
 ## Known limits
 
 - Without a setting in the browser, YouTube shows only the title and the picture.
 - Gmail sign-in is not verified by Google. It shows a warning, and only a limited number of people can use it.
 - Outlook has no sign-in of its own. Add the account to macOS and use it through Apple Mail and Calendar.
 - There is no graphics load and no temperature in the system monitor, because macOS has no public way to read them.
+- While a song or video plays, the open island uses more of the graphics chip than it should. The next update works on this.
 
 The full list, with the reasons, is in [LIMITS.md](docs/LIMITS.md).
 
@@ -86,4 +91,10 @@ The full list, with the reasons, is in [LIMITS.md](docs/LIMITS.md).
 
 [Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Tests](TESTING.md) · [Measurements](docs/performance)
 
-Made by [Shajedul Hasan Arman](https://github.com/sh-arman). [MIT license](LICENSE).
+## About me
+
+I'm Shajedul Hasan Arman, a Computer Science PhD student at the University of Central Florida (UCF) and an AI and machine learning researcher. I made DynamicMac as an open-source project.
+
+[Website](https://sh-arman.github.io/website/) · [LinkedIn](https://www.linkedin.com/in/armanhasan98/) · [GitHub](https://github.com/sh-arman) · [Email](mailto:armanhassan504@gmail.com)
+
+DynamicMac is free under the [MIT license](LICENSE).

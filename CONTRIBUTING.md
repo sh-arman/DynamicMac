@@ -8,7 +8,7 @@ Say which version, which macOS and which Mac, what you did, what you expected an
 
 ## Changing the code
 
-1. You need a Mac with Xcode 27. The README shows how to build.
+1. You need a Mac with Xcode 27. Building is described below.
 2. Read [ARCHITECTURE.md](ARCHITECTURE.md) for the modules and [TESTING.md](TESTING.md) for the tests.
 3. Start a bug fix with a test that fails.
 4. Run the commands below before you open a pull request.
@@ -17,6 +17,21 @@ Say which version, which macOS and which Mac, what you did, what you expected an
 swift test --package-path Packages/DynamicMacKit
 xcrun swift-format lint --strict --recursive App Packages/DynamicMacKit/Sources Packages/DynamicMacKit/Tests UITests
 ```
+
+## Building
+
+You need Xcode 27. The app runs on macOS 14 or later.
+
+```sh
+git clone https://github.com/sh-arman/DynamicMac.git
+open DynamicMac/DynamicMac.xcodeproj
+```
+
+Press Run. No developer account is needed. The app appears in the menu bar and in the Dock. Each can be turned off in Settings, General.
+
+macOS may forget granted permissions after each ad-hoc signed build. To avoid that, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and enter your team ID. Git ignores that file.
+
+To test, run `swift test --package-path Packages/DynamicMacKit`. The app is written in Swift 6 with SwiftUI inside AppKit windows. [ARCHITECTURE.md](ARCHITECTURE.md) explains the modules. The only dependency is [GRDB](https://github.com/groue/GRDB.swift), for the database.
 
 ## Rules
 
