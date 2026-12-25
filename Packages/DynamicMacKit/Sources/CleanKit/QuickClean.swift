@@ -22,7 +22,11 @@ public struct QuickCleanButton: View {
             Button {
                 cleaner.beginQuick()
             } label: {
-                Label("Clean", systemImage: "sparkles")
+                // The narrowest island has room for the symbol only.
+                ViewThatFits(in: .horizontal) {
+                    Label("Clean", systemImage: "sparkles")
+                    Image(systemName: "sparkles")
+                }
             }
             .buttonStyle(TintedCapsule())
             .disabled(cleaner.isBusy)
@@ -63,8 +67,16 @@ public struct QuickCleanPanel: View {
                 if cleaner.needsQuickFolder {
                     Button("Allow App Caches…", action: allow).buttonStyle(TintedCapsule())
                 } else if cleaner.phase == .review, !cleaner.selected.isEmpty {
-                    Button("Clean Now") { cleaner.clean() }.buttonStyle(TintedCapsule())
-                    Button("Show Files", action: showFiles).buttonStyle(TintedCapsule(color: .primary))
+                    Button("Clean Now") { cleaner.clean() }.buttonStyle(TintedCapsule()).layoutPriority(1)
+                    Button(action: showFiles) {
+                        ViewThatFits(in: .horizontal) {
+                            Text("Show Files")
+                            Image(systemName: "list.bullet")
+                        }
+                    }
+                    .buttonStyle(TintedCapsule(color: .primary))
+                    .help("Show Files")
+                    .accessibilityLabel("Show Files")
                 }
             }
         }
@@ -88,13 +100,13 @@ public struct QuickCleanPanel: View {
         case .start: return ("Stopped", "Nothing was moved.")
         case .scanning:
             let found = cleaner.items.reduce(0) { $0 + $1.size }
-            return (found > 0 ? "\(size(found)) found" : "Looking…", "App caches and old logs")
+            return (found > 0 ? "\(size(found)) found" : "Looking…", "In \(cleaner.quickNames)")
         case .review where selected.isEmpty:
             return ("Nothing to clean", "Caches of open apps and of macOS stay.")
         case .review:
             return (
                 "\(size(selected.reduce(0) { $0 + $1.size })) to clean",
-                "\(selected.count) \(selected.count == 1 ? "item" : "items") from app caches and old logs"
+                "\(selected.count) \(selected.count == 1 ? "item" : "items") from \(cleaner.quickNames)"
             )
         case .cleaning(let done, let total): return ("Cleaning…", "\(done) of \(total)")
         case .finished where cleaner.removed.count == 0:

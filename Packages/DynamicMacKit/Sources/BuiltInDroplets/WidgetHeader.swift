@@ -20,9 +20,9 @@ struct WidgetHeader<Accessory: View>: View {
     var body: some View {
         HStack(spacing: Spacing.snug) {
             Image(systemName: info.symbol).font(.badge).foregroundStyle(.secondary).accessibilityHidden(true)
-            Text(info.name).font(.cardTitle).lineLimit(1)
+            Text(info.name).font(.cardTitle).lineLimit(1).layoutPriority(2)
             Spacer(minLength: 0)
-            accessory
+            accessory.layoutPriority(1)
             if let open {
                 Button(action: open.run) {
                     Image(systemName: "chevron.right").font(.badge).foregroundStyle(.secondary)

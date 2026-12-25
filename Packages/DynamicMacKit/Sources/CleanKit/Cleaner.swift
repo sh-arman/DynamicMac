@@ -162,7 +162,14 @@ public final class Cleaner {
 
     var needsQuickFolder: Bool {
         let folders = allowed.filter(Self.quickKinds.contains)
-        return folders.isEmpty || phase == .review && items.isEmpty && unreadable.isSuperset(of: folders)
+        guard !folders.isEmpty else { return true }
+        // Without the caches, most of what could be cleaned stays unseen.
+        return phase == .review && items.isEmpty && (unreadable.isSuperset(of: folders) || !folders.contains(.caches))
+    }
+
+    /// "app caches and old logs", as far as they are allowed.
+    var quickNames: String {
+        allowed.filter(Self.quickKinds.contains).map { $0.title.lowercased() }.formatted(.list(type: .and))
     }
 
     public func beginQuick() {
