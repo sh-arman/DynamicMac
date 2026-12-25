@@ -15,8 +15,8 @@ Of the 128 MB: 68 MB small objects (46 MB in use, the rest is gaps), 24 MB graph
 ## M1. Timer objects that stay
 
 - **Measured:** 1,410, 1,450 and 1,467 `dispatch_source_t` within 3 minutes with nobody at the Mac, about one more every 3 s.
-- **Root cause:** not known yet. The first suspicion, `Task.sleep(for:tolerance:)`, was wrong: a small test program that used it left none behind. The pace fits the system readings while the island is open.
-- **Fix:** record who creates them (`MallocStackLogging`), then fix that place.
+- **Root cause (measured in a small program):** a `Task.sleep` that is **cancelled** keeps its timer until its time would have been over. 500 cancelled sleeps of 25 s left 500 timers, all gone 30 s later. 500 finished ones left none. `SystemDroplet.watch` slept for an hour at a time and was cancelled with each view that went away. Why build 28 made one every 3 s with nobody there is not proven. The double Home (G1) is a likely reason.
+- **Fix:** wait for the end of the task without a timer (`Task.waitForCancellation`). Home is built once.
 - **Expected:** the number stays the same over an hour. A single one is small, so this saves little memory, but it never stops growing.
 
 ## M2. Memory after a visit

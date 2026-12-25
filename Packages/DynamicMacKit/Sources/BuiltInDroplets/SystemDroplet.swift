@@ -212,7 +212,7 @@ public final class SystemDroplet: Droplet {
             diskWatchers -= everything ? 1 : 0
         }
         if watchers == 1, task != nil { run() }
-        while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+        await Task.waitForCancellation()
     }
 
     private func watchPressure() {
