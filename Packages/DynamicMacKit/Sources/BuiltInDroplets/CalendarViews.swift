@@ -256,7 +256,7 @@ private struct DayCell: View {
                         ? AnyShapeStyle(.white) : isToday ? AnyShapeStyle(.red) : AnyShapeStyle(.primary)
                 )
                 .opacity(isOutside ? 0.35 : 1)
-                .frame(width: 22, height: 22)
+                .frame(minWidth: 18, maxWidth: 22, minHeight: 22, maxHeight: 22)
                 .background(
                     isPicked
                         ? (isToday ? AnyShapeStyle(.red) : AnyShapeStyle(.primary.opacity(0.2)))
