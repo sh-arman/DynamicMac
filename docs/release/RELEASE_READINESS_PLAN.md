@@ -9,17 +9,17 @@ Version 1.0.0. In this order, each step after the one before it has passed.
 | 3. Bugs | R1 to R5 are fixed, each with a test where one is possible | |
 | 4. Cleanup | The plan is carried out and all tests pass | |
 | 5. Documents | README, install, contributing, security, changes, release notes | Screenshots with made-up data |
-| 6. Commits | New commits carry Arman's name and address | Arman's yes to the name and address |
+| 6. Commits | New commits carry Arman's name and address | Done |
 | 7. Release build | 1.0.0, signed, checked with `codesign` | |
 | 8. DMG | Opens, copies and starts from a clean place. Checksum written down | |
 | 9. Homebrew | The cask passes `brew audit` and installs from the real address | Public repository, public tap |
 | 10. GitHub release | Tag, DMG and checksum are online | Arman's yes to publish |
 | 11. Last check | The downloaded file is the tested one. Install, start, remove | |
 
-## Decisions for Arman
+## Decided on 25 December 2026
 
-1. May the repository become public? A private one has no public download, and Homebrew cannot work.
-2. Which name and address belong on new commits?
+1. Arman switches the repository to public when the release is ready. The whole history was searched again for keys, home folder paths, mail addresses and personal pictures. It holds only made-up test strings and the two addresses that the About page shows on purpose.
+2. New commits carry Arman's name and address. Older ones keep the author they have.
 
 ## Signing
 
