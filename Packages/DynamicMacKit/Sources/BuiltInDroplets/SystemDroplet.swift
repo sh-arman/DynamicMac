@@ -403,9 +403,22 @@ private struct SystemWidget: View {
             }
             // The ideal width decides, so that a longer number does not change the layout.
             ViewThatFits(in: .horizontal) {
-                readings(isNarrow: false).frame(idealWidth: 190, maxWidth: .infinity)
-                readings(isNarrow: true)
+                content(.wide).frame(idealWidth: 230, maxWidth: .infinity)
+                ViewThatFits(in: .vertical) {
+                    content(.narrow)
+                    content(.small)
+                }
             }
+        }
+        .whileVisible { await droplet.watch() }
+    }
+
+    /// Texts beside the rings, below them, or only the numbers below them.
+    private enum Room { case wide, narrow, small }
+
+    private func content(_ room: Room) -> some View {
+        VStack(alignment: .leading, spacing: room == .small ? Spacing.tiny : Spacing.small) {
+            readings(room)
             if let tool, tool.isActive() {
                 tool.panel
             } else {
@@ -415,45 +428,53 @@ private struct SystemWidget: View {
                     .frame(maxHeight: .infinity)
             }
         }
-        .whileVisible { await droplet.watch() }
     }
 
-    private func readings(isNarrow: Bool) -> some View {
+    private func readings(_ room: Room) -> some View {
         let current = droplet.current
         let network = droplet.settings.graph == .network
         return HStack(alignment: .top, spacing: Spacing.small) {
             gauge(
-                current?.processor, symbol: "cpu", name: "CPU", color: .orange, isNarrow: isNarrow,
+                current?.processor, symbol: "cpu", name: "CPU", color: .orange, room: room,
                 detail: network
                     ? "↓ " + (current?.network.map { SystemDroplet.speed($0.incoming) } ?? "–")
                     : "\(ProcessInfo.processInfo.activeProcessorCount) cores")
             gauge(
-                droplet.memory?.share, symbol: "memorychip", name: "Memory", color: .purple, isNarrow: isNarrow,
+                droplet.memory?.share, symbol: "memorychip", name: "Memory", color: .purple, room: room,
                 detail: network
                     ? "↑ " + (current?.network.map { SystemDroplet.speed($0.outgoing) } ?? "–")
                     : droplet.memory.map(Self.describe) ?? "")
-            tool?.ring
+            // As wide as the others where the texts are below the rings.
+            tool?.ring.frame(maxWidth: room == .wide ? nil : .infinity)
         }
     }
 
-    /// With little room, the share takes the place of the detail.
     private func gauge(
-        _ value: Double?, symbol: String, name: String, color: Color, isNarrow: Bool, detail: String
+        _ value: Double?, symbol: String, name: String, color: Color, room: Room, detail: String
     ) -> some View {
-        VStack(alignment: isNarrow ? .center : .leading, spacing: Spacing.small) {
+        let share = value.map(SystemDroplet.percent) ?? "–"
+        return VStack(alignment: room == .wide ? .leading : .center, spacing: Spacing.tiny) {
             HStack(spacing: Spacing.snug) {
                 Ring(value ?? 0, symbol: symbol, color: color).frame(width: 34, height: 34)
-                if !isNarrow {
+                if room == .wide {
                     VStack(alignment: .leading, spacing: -2) {
                         Share(value.map { Int(($0 * 100).rounded()) })
-                        Text(name).font(.detail).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(name).font(.detail).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
             }
-            Text(isNarrow ? value.map(SystemDroplet.percent) ?? "–" : detail)
-                .font(.detail).monospacedDigit().foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            VStack(spacing: 0) {
+                switch room {
+                case .wide: Text(detail).foregroundStyle(.secondary)
+                case .narrow:
+                    Text(name).foregroundStyle(.secondary)
+                    Text(share).fontWeight(.semibold)
+                case .small: Text(share).foregroundStyle(.secondary)
+                }
+            }
+            .font(.detail).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity, alignment: isNarrow ? .center : .leading)
+        .frame(maxWidth: .infinity, alignment: room == .wide ? .leading : .center)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
         .accessibilityValue([value.map(SystemDroplet.percent), detail].compactMap(\.self).joined(separator: ", "))

@@ -12,7 +12,7 @@ public struct QuickCleanRing: View {
         Button {
             cleaner.beginQuick()
         } label: {
-            VStack(spacing: Spacing.small) {
+            VStack(spacing: Spacing.tiny) {
                 CleanRing(phase: cleaner.isQuick ? cleaner.phase : .start, isHovered: isHovered)
                     .frame(width: 34, height: 34)
                 Text("Clean").font(.detail).foregroundStyle(.secondary).fixedSize()
@@ -66,17 +66,17 @@ public struct QuickCleanPanel: View {
         HStack(spacing: Spacing.small) {
             if cleaner.needsQuickFolder {
                 Text(cleaner.quickProblem ?? "macOS asks once for the folder with app caches.")
-                    .font(.detail).foregroundStyle(.secondary).lineLimit(3).minimumScaleFactor(0.8)
+                    .font(.detail).foregroundStyle(.secondary).lineLimit(4).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
                 Button("Allow…", action: allow).buttonStyle(TintedCapsule()).fixedSize()
                     .accessibilityLabel("Allow App Caches…")
             } else {
                 let (title, detail) = texts
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(.cardTitle).monospacedDigit().contentTransition(.numericText())
-                    Text(detail).font(.detail).foregroundStyle(.secondary)
+                    Text(title).font(.cardTitle).monospacedDigit().contentTransition(.numericText()).lineLimit(1)
+                    Text(detail).font(.detail).foregroundStyle(.secondary).lineLimit(2)
                 }
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.7)
                 .layoutPriority(1)
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
@@ -103,7 +103,7 @@ public struct QuickCleanPanel: View {
     }
 
     private var confirm: some View {
-        Button("Clean Now") { cleaner.clean() }.buttonStyle(TintedCapsule())
+        Button("Clean Now") { cleaner.clean() }.buttonStyle(TintedCapsule()).fixedSize()
     }
 
     private var files: some View {
