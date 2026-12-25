@@ -176,7 +176,7 @@ public struct SystemDashboard: View {
         VStack(alignment: .leading, spacing: Spacing.hair) {
             Sparkline(values, capacity: max(values.count, SystemDroplet.shortCapacity), color: color).frame(height: 56)
             Text(values.count > 1 ? "Last \(Self.text(for: droplet.span))" : " ")
-                .font(.caption2).foregroundStyle(.tertiary)
+                .font(.caption2).foregroundStyle(.secondary)
         }
     }
 

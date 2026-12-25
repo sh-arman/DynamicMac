@@ -16,7 +16,7 @@ public struct PresetPicker: View {
         let current = island.currentPreset
         VStack(alignment: .leading, spacing: Spacing.medium) {
             LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.small), count: 7),
+                columns: [GridItem(.adaptive(minimum: 88), spacing: Spacing.small)],
                 spacing: Spacing.small
             ) {
                 ForEach(island.presets) { preset in

@@ -15,6 +15,8 @@
 
 ### Fixed
 - A meeting that was over showed a negative time in the week and month of the calendar card.
+- In a small window the calendar page and the options no longer cut off other parts, and the presets no longer overlap.
+- Small gray texts are easier to read.
 
 ## 1.0.0 (25 December 2026)
 

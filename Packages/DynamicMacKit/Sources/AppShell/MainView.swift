@@ -71,12 +71,21 @@ struct MainView: View {
     private var page: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
             header.padding(.horizontal, Spacing.large)
-            HStack(spacing: 0) {
+            GeometryReader { area in
+                let shown = navigation.showsOptions ? options : nil
+                // A page needs its width, so in a small window the options lie over it.
+                let isBeside = area.size.width >= 1000
                 PageRouter(container: container).frame(maxWidth: .infinity, maxHeight: .infinity)
-                if navigation.showsOptions, let options {
-                    Divider().opacity(0.5)
-                    SettingsForm(container: container, page: options, isBeside: true).frame(width: 330)
-                }
+                    .padding(.trailing, shown != nil && isBeside ? 331 : 0)
+                    .overlay(alignment: .trailing) {
+                        if let shown {
+                            HStack(spacing: 0) {
+                                Divider().opacity(0.5)
+                                SettingsForm(container: container, page: shown, isBeside: true).frame(width: 330)
+                            }
+                            .background { if !isBeside { Color(nsColor: .windowBackgroundColor) } }
+                        }
+                    }
             }
         }
         .padding(.top, Spacing.huge)

@@ -161,11 +161,11 @@ private struct CardRow: View {
                                 Text(account).lineLimit(1).truncationMode(.middle).frame(idealWidth: 60)
                                 Color.clear.frame(width: 0, height: 0)
                             }
-                            .font(.badge).foregroundStyle(.tertiary)
+                            .font(.badge).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 0)
                         Text(message.date, format: .relative(presentation: .numeric, unitsStyle: .narrow))
-                            .font(.detail).foregroundStyle(.tertiary).fixedSize()
+                            .font(.detail).foregroundStyle(.secondary).fixedSize()
                     }
                     if let subject {
                         Text("\(Text(subject).foregroundStyle(message.isUnread ? .primary : .secondary))\(rest)")

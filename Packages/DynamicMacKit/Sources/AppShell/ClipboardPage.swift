@@ -105,9 +105,12 @@ struct ClipboardPage: View {
         Section {
             ForEach(clipboard.categories) { category in
                 LabeledContent(category.name) {
-                    Button("Delete", systemImage: "minus.circle") { Task { await clipboard.deleteCategory(category) } }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
+                    Button("Delete \(category.name)", systemImage: "minus.circle") {
+                        Task { await clipboard.deleteCategory(category) }
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help("Delete this category")
                 }
             }
             HStack {

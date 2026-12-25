@@ -21,11 +21,14 @@ struct ShortcutRecorder: View {
                 if monitor == nil { record() } else { stop() }
             }
             .frame(minWidth: 110, alignment: .trailing)
-            Button("Remove", systemImage: "xmark.circle.fill") { model.set(nil, for: command) }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
-                .disabled(model.shortcuts[command] == nil)
+            Button("Remove Shortcut for \(command.title)", systemImage: "xmark.circle.fill") {
+                model.set(nil, for: command)
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .help("Remove this shortcut")
+            .disabled(model.shortcuts[command] == nil)
         }
         .onDisappear(perform: stop)
         // A closed settings window keeps its views, so recording must also end with the window.

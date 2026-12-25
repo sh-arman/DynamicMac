@@ -163,7 +163,7 @@ private struct ClipRow: View {
                 Image(systemName: "star.fill").foregroundStyle(.yellow).accessibilityLabel("Favorite")
             }
             if clip.isPinned { Image(systemName: "pin.fill").foregroundStyle(.orange).accessibilityLabel("Pinned") }
-            if let number { Text("⌘\(number)").font(.caption.monospaced()).foregroundStyle(.tertiary) }
+            if let number { Text("⌘\(number)").font(.caption.monospaced()).foregroundStyle(.secondary) }
         }
         .imageScale(.small)
         .padding(.horizontal, Spacing.small)

@@ -98,19 +98,50 @@ public struct CalendarBoard: View {
     }
 
     private var toolbar: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.small) {
+                name
+                Spacer(minLength: 0)
+                SearchField("Search", text: $query)
+                turning
+                spans
+                actions
+            }
+            VStack(spacing: Spacing.small) {
+                HStack(spacing: Spacing.small) {
+                    name
+                    Spacer(minLength: 0)
+                    SearchField("Search", text: $query)
+                    actions
+                }
+                HStack {
+                    turning
+                    Spacer(minLength: 0)
+                    spans
+                }
+            }
+        }
+    }
+
+    private var name: some View { Text(title).font(.title3.weight(.semibold)).fixedSize() }
+
+    private var turning: some View {
+        HStack(spacing: 0) {
+            IconButton("Back", symbol: "chevron.left") { day = span.turn(day, by: -1) }
+            Button("Today") { day = .now }.quietButton().controlSize(.small).fixedSize()
+            IconButton("Forward", symbol: "chevron.right") { day = span.turn(day, by: 1) }
+        }
+    }
+
+    private var spans: some View {
+        Picker("View", selection: Bindable(droplet.settings).boardSpan) {
+            ForEach(BoardSpan.allCases) { Text($0.rawValue).tag($0) }
+        }
+        .pickerStyle(.segmented).labelsHidden().fixedSize()
+    }
+
+    private var actions: some View {
         HStack(spacing: Spacing.small) {
-            Text(title).font(.title3.weight(.semibold)).lineLimit(1).layoutPriority(1)
-            Spacer(minLength: 0)
-            SearchField("Search", text: $query)
-            HStack(spacing: 0) {
-                IconButton("Back", symbol: "chevron.left") { day = span.turn(day, by: -1) }
-                Button("Today") { day = .now }.quietButton().controlSize(.small).fixedSize()
-                IconButton("Forward", symbol: "chevron.right") { day = span.turn(day, by: 1) }
-            }
-            Picker("View", selection: Bindable(droplet.settings).boardSpan) {
-                ForEach(BoardSpan.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
             IconButton("Choose Calendars", symbol: "line.3.horizontal.decrease") { isChoosing = true }
                 .popover(isPresented: $isChoosing) { CalendarChooser(droplet: droplet) }
             IconButton("New Event", symbol: "plus") { droplet.write(EventDraft(on: day)) }
