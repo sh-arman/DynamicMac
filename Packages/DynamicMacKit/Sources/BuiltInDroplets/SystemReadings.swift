@@ -167,8 +167,8 @@ nonisolated enum SystemReadings {
 
     struct AppUse: Equatable, Identifiable {
         let id: pid_t
-        let name: String
-        let bundleID: String?
+        var name = ""
+        var bundleID: String?
         /// 1 is one whole core, as in Activity Monitor.
         var processor: Double
         var memory: UInt64

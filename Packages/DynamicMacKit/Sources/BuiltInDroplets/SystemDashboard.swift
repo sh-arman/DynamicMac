@@ -45,11 +45,9 @@ public struct SystemDashboard: View {
     }
 
     private func watchApps() async {
-        func read() async -> (
-            apps: [NSRunningApplication], use: [pid_t: SystemReadings.Use], date: ContinuousClock.Instant
-        ) {
-            let apps = NSWorkspace.shared.runningApplications
-            return (apps, await SystemReadings.use(of: apps.map(\.processIdentifier)), .now)
+        func read() async -> (use: [pid_t: SystemReadings.Use], date: ContinuousClock.Instant) {
+            let ids = NSWorkspace.shared.runningApplications.map(\.processIdentifier)
+            return (await SystemReadings.use(of: ids), .now)
         }
         var last = await read()
         while !Task.isCancelled {
@@ -60,14 +58,20 @@ public struct SystemDashboard: View {
             let new = await read()
             guard !Task.isCancelled else { return }
             let seconds = last.date.duration(to: new.date) / .seconds(1)
-            apps = new.apps.compactMap { app in
-                let id = app.processIdentifier
-                guard let use = new.use[id], let before = last.use[id] else { return nil }
-                return SystemReadings.AppUse(
-                    id: id, name: app.localizedName ?? "Unknown", bundleID: app.bundleIdentifier,
-                    processor: max(use.seconds - before.seconds, 0) / seconds, memory: use.memory)
+            let all = new.use.compactMap { id, use in
+                last.use[id].map {
+                    SystemReadings.AppUse(
+                        id: id, processor: max(use.seconds - $0.seconds, 0) / seconds, memory: use.memory)
+                }
             }
-            .sorted { ($1.processor, $0.name) < ($0.processor, $1.name) }
+            .sorted { ($1.processor, $0.id) < ($0.processor, $1.id) }
+            // Names take time, so only the ones on the screen are asked for.
+            apps = Self.listed(all).map { use in
+                var use = use
+                let app = NSRunningApplication(processIdentifier: use.id)
+                (use.name, use.bundleID) = (app?.localizedName ?? "Unknown", app?.bundleIdentifier)
+                return use
+            }
             last = new
         }
     }
