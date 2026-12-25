@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Testing
 
 @testable import CleanKit
@@ -188,5 +189,20 @@ struct CleanKitTests {
         cleaner.scan()
         #expect(!cleaner.isQuick)
         try await finish(cleaner)
+    }
+
+    @Test func viewsHearThatTheWorkIsOver() async throws {
+        defer { try? files.removeItem(at: home) }
+        let cleaner = makeCleaner()
+        cleaner.beginQuick()
+        try await confirmation { changed in
+            withObservationTracking {
+                #expect(cleaner.isBusy)
+            } onChange: {
+                changed()
+            }
+            try await finish(cleaner)
+        }
+        cleaner.endQuick()
     }
 }

@@ -77,7 +77,7 @@ public final class Cleaner {
     public private(set) var isQuick = false
     private(set) var quickProblem: String?
     @ObservationIgnored var isQuickVisible = false
-    @ObservationIgnored private var task: Task<Void, Never>?
+    private var task: Task<Void, Never>?
     @ObservationIgnored private let home: URL
     @ObservationIgnored private let trash: @Sendable (URL) throws -> Void
     @ObservationIgnored private let present: (IslandNotice) -> Void
