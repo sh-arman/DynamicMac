@@ -16,6 +16,12 @@ struct IslandView: View {
         return controller.visibleSize.width > layout.notchWidth ? 6 : 0
     }
 
+    /// Only at rest. macOS works a shadow out from everything in the island, again for each picture while it moves.
+    private var shadow: Double {
+        guard phase != .compact, controller.machine.state != .expanding else { return 0 }
+        return min(0.35 * controller.appearance.look.shadow, 1)
+    }
+
     private var shape: IslandShape {
         let bottom =
             phase == .compact
@@ -28,7 +34,6 @@ struct IslandView: View {
         content
             .environment(\.sharesArtwork, true)
             .environment(\.takeKeyboard, TakeKeyboardAction(window: controller.panel))
-            .modifier(BodyWidth(width: controller.visibleSize.width))
             .frame(width: controller.visibleSize.width, height: controller.visibleSize.height, alignment: .top)
             .padding(.horizontal, flare)
             .background {
@@ -38,10 +43,9 @@ struct IslandView: View {
             }
             .clipShape(shape)
             .contentShape(shape)
-            .shadow(
-                color: .black.opacity(phase == .compact ? 0 : min(0.35 * controller.appearance.look.shadow, 1)),
-                radius: 12, y: 6
-            )
+            .animation(.easeOut(duration: 0.15)) {
+                $0.shadow(color: .black.opacity(shadow), radius: shadow > 0 ? 12 : 0, y: shadow > 0 ? 6 : 0)
+            }
             .padding(.top, layout.topInset)
             .padding(.horizontal, layout.alignment == .center ? 0 : IslandLayout.margin)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
@@ -81,9 +85,12 @@ struct IslandView: View {
         }
     }
 
-    private var emerging: AnyTransition {
+    /// - Parameter width: The width that the content is laid out for, if it grows together with the body.
+    private func emerging(width: CGFloat? = nil) -> AnyTransition {
         guard controller.appearance.look.motion.reduced(reduceMotion) == .full else { return .opacity }
-        return AnyTransition(Emerge(speed: controller.settings.motionSpeed))
+        let closed = layout.size(.compact, side: CompactIsland.side(for: controller.activities)).width
+        return AnyTransition(
+            Emerge(speed: controller.settings.motionSpeed, scale: width.map { closed / max($0, 1) } ?? 1))
     }
 
     /// Always all in one place, so that one can turn into the other.
@@ -102,7 +109,7 @@ struct IslandView: View {
                 .accessibilityValue(controller.activities.map(\.status.text).joined(separator: ", "))
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { controller.open(page: nil) }
-                .transition(emerging)
+                .transition(emerging())
             case .notice:
                 if let notice = controller.notice {
                     notice.makeView()
@@ -110,57 +117,33 @@ struct IslandView: View {
                         .padding(.horizontal, Spacing.large)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .padding(.top, layout.headerHeight)
-                        .transition(emerging)
+                        .transition(emerging())
                 }
             case .expanded:
                 // Laid out once at its final size, which keeps opening cheap.
-                FittedIsland(controller: controller)
-                    .transition(emerging)
+                let size = controller.openSize
+                ExpandedIsland(controller: controller)
+                    .frame(width: size.width, height: size.height)
+                    .animation(nil, value: size)
+                    .transition(emerging(width: size.width))
             }
         }
-    }
-}
-
-/// Tells the content how wide the body is at each moment of an animation, not only where it ends.
-private struct BodyWidth: ViewModifier, Animatable {
-    nonisolated var width: CGFloat
-
-    nonisolated var animatableData: CGFloat {
-        get { width }
-        set { width = newValue }
-    }
-
-    func body(content: Content) -> some View { content.environment(\.bodyWidth, width) }
-}
-
-extension EnvironmentValues {
-    @Entry fileprivate var bodyWidth: CGFloat = 0
-}
-
-/// The open island, drawn as large as the body is right now, so that nothing is cut off on the way.
-private struct FittedIsland: View {
-    @Environment(\.bodyWidth) private var bodyWidth
-    let controller: IslandController
-
-    var body: some View {
-        let size = controller.openSize
-        ExpandedIsland(controller: controller)
-            .frame(width: size.width, height: size.height)
-            .animation(nil, value: size)
-            .scaleEffect(bodyWidth > 0 ? bodyWidth / max(size.width, 1) : 1, anchor: .top)
     }
 }
 
 /// Fades in once there is room, and is gone before there is none.
 private struct Emerge: Transition {
     let speed: Double
+    let scale: CGFloat
 
     func body(content: Content, phase: TransitionPhase) -> some View {
         content.animation(
             (phase.isIdentity ? Animation.easeOut(duration: 0.22).delay(0.08) : .easeOut(duration: 0.14)).speed(speed)
         ) {
-            $0.opacity(phase.isIdentity ? 1 : 0).blur(radius: phase.isIdentity ? 0 : 4)
+            $0.opacity(phase.isIdentity ? 1 : 0)
         }
+        // Moves with the body, so that nothing is cut off on the way.
+        .scaleEffect(phase.isIdentity ? 1 : scale, anchor: .top)
     }
 }
 
@@ -174,7 +157,7 @@ private struct IslandBackdrop: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            if isOpen { Pane(shape: shape, fill: look.island) }
+            if isOpen { Pane(shape: shape, fill: look.island, isInMotion: true) }
             // Always here, because a view that comes in late would trail behind the growing body.
             if scheme == .dark { Color(white: 0.11).opacity(look.islandShade) }
             shape.fill(.black.opacity(isOpen ? 0 : 1))
@@ -339,16 +322,19 @@ private struct HomePage: View {
                 Button("Add Features") { controller.edit() }.quietButton()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if fits {
+            cards.frame(maxHeight: .infinity, alignment: .top)
         } else {
-            // A list would take the swipes, so there is one only when the cards do not fit.
-            ViewThatFits(in: .vertical) {
-                cards
-                ScrollView { cards }
-                    .scrollIndicators(.never)
-                    .transformAnchorPreference(key: SharedArtwork.Key.self, value: .bounds) { $0?.list = $1 }
-            }
-            .frame(maxHeight: .infinity, alignment: .top)
+            ScrollView { cards }
+                .scrollIndicators(.never)
+                .transformAnchorPreference(key: SharedArtwork.Key.self, value: .bounds) { $0?.list = $1 }
         }
+    }
+
+    /// A list would take the swipes, so there is one only when the cards do not fit.
+    private var fits: Bool {
+        let rows = controller.layout.metrics.rows
+        return WidgetGrid.rows(WidgetGrid.places(registry.cards.map { registry.card(for: $0, rows: rows) })) <= rows
     }
 
     private var cards: some View {

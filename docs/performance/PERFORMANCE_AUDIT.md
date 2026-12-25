@@ -52,7 +52,7 @@ Start: 1124 ms the first time, 393 ms the second. Page change: median 39 / 37 ms
 | 4 | Endless questions while nothing plays | seen in code, visible in samples | C1 |
 | 5 | The page System Monitor stops the app for up to 0.25 s | measured | C2 |
 | 6 | The app wakes up for each movement of a mouse drag anywhere | seen in code, cost not measured | C3 |
-| 7 | One timer object stays behind every 3 s | measured, cause suspected | [Memory](MEMORY_LEAK_ANALYSIS.md), M1 |
+| 7 | One timer object stays behind every 3 s | measured, cause unknown | [Memory](MEMORY_LEAK_ANALYSIS.md), M1 |
 | 8 | Memory does not go back after pages were visited: 56 to 90 MB | measured | M2 |
 | 9 | Numbers are read for a graph nobody looks at | seen in code | C4 |
 

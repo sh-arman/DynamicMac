@@ -52,9 +52,11 @@ struct MainView: View {
         Group {
             if navigation.route == .welcome {
                 OnboardingView(container: container)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background { Pane(shape: .rect) }
             } else {
                 HStack(spacing: 0) {
-                    Sidebar(container: container)
+                    Sidebar(container: container).background { Pane(shape: .rect) }
                     page
                 }
             }
@@ -62,7 +64,6 @@ struct MainView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .disabled(container.palette.isOpen)
         .overlay { if container.palette.isOpen { PaletteView(model: container.palette) } }
-        .background { Pane(shape: .rect) }
         .tracksVisibility()
     }
 
@@ -78,7 +79,7 @@ struct MainView: View {
             }
         }
         .padding(.top, Spacing.huge)
-        .background(Color(nsColor: .windowBackgroundColor).opacity(0.75))
+        .background { PageBackground() }
     }
 
     private var header: some View {

@@ -118,21 +118,26 @@ private struct RowSurface: ViewModifier {
 /// reduces transparency.
 public struct Pane<S: InsettableShape>: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.look) private var look
     private let shape: S
     private let fill: Look.Fill?
+    private let isInMotion: Bool
 
     /// Without a fill, the pane looks like the app's windows.
-    public init(shape: S, fill: Look.Fill? = nil) {
+    /// - Parameter isInMotion: Whether the shape changes while it is on the screen. A gradient along a changing edge is
+    ///   painted by the processor for each picture, so the edge is plain then, and the shadow is left to the owner.
+    public init(shape: S, fill: Look.Fill? = nil, isInMotion: Bool = false) {
         self.shape = shape
         self.fill = fill
+        self.isInMotion = isInMotion
     }
 
     public var body: some View {
         let current = fill ?? look.window
         ZStack {
             if reduceTransparency || current.backdrop == .solid {
-                shape.fill(base).shadow(color: .black.opacity(min(0.25 * look.shadow, 1)), radius: 20, y: 8)
+                shape.fill(base).shadow(color: .black.opacity(shadow(0.25)), radius: isInMotion ? 0 : 20, y: 8)
                 if !reduceTransparency, let tint = current.tint { shape.fill(tint.opacity(0.3)) }
             } else {
                 glass(current.backdrop)
@@ -140,19 +145,26 @@ public struct Pane<S: InsettableShape>: View {
                 shape.fill(base.opacity(current.density * (current.backdrop == .clear ? 0.6 : 1)))
                 if let tint = current.tint { shape.fill(tint.opacity(0.1 + 0.25 * current.density)) }
             }
-            LitEdge(shape: shape, top: 0.45, bottom: 0.12)
+            if isInMotion {
+                shape.strokeBorder(
+                    contrast == .increased ? AnyShapeStyle(.primary.opacity(0.6)) : AnyShapeStyle(.white.opacity(edge)))
+            } else {
+                LitEdge(shape: shape, top: 0.45, bottom: 0.12)
+            }
         }
         .accessibilityHidden(true)
     }
 
     private var base: Color { Color(nsColor: .windowBackgroundColor) }
+    private var edge: Double { min(0.18 * look.border, 1) }
+    private func shadow(_ strength: Double) -> Double { isInMotion ? 0 : min(strength * look.shadow, 1) }
 
     @ViewBuilder private func glass(_ backdrop: Backdrop) -> some View {
         if #available(macOS 26, *) {
             Color.clear.glassEffect(backdrop == .clear ? .clear : .regular, in: shape)
         } else {
             shape.fill(backdrop == .clear ? .ultraThinMaterial : .regularMaterial)
-                .shadow(color: .black.opacity(min(0.2 * look.shadow, 1)), radius: 20, y: 8)
+                .shadow(color: .black.opacity(shadow(0.2)), radius: isInMotion ? 0 : 20, y: 8)
         }
     }
 }
@@ -168,8 +180,28 @@ public struct IslandPane<S: InsettableShape>: View {
     }
 
     public var body: some View {
-        Pane(shape: shape, fill: look.island)
+        Pane(shape: shape, fill: look.island, isInMotion: true)
         if scheme == .dark { shape.fill(Color(white: 0.11).opacity(look.islandShade)) }
+    }
+}
+
+/// The background of a page: solid, with a trace of the colors the user picked for the glass beside it. Glass behind a
+/// whole page would make macOS mix all of it again for each blink of a cursor.
+public struct PageBackground: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.look) private var look
+
+    public init() {}
+
+    public var body: some View {
+        ZStack {
+            Color(nsColor: .windowBackgroundColor)
+            if !reduceTransparency {
+                if look.window.backdrop == .aurora { Aurora(accent: look.accent).opacity(0.14) }
+                if let tint = look.window.tint { tint.opacity(0.03 + 0.06 * look.window.density) }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
