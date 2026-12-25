@@ -610,7 +610,7 @@ struct Player: View {
                 .help("Show in \(source.name)")
                 .accessibilityHint("Shows it in \(source.name)")
             if track.isControllable {
-                if track.duration > 0 { time }
+                if track.duration > 0 { Detached { time }.frame(height: 16) }
                 controls
                 if let volume = track.volume {
                     ViewThatFits(in: .vertical) {
