@@ -38,7 +38,7 @@ public final class MusicDroplet: Droplet {
 
     public let info = DropletInfo(
         id: "music", name: "Now Playing", symbol: "music.note",
-        summary: "Music, Spotify, and YouTube in Safari and Chrome.", placement: .widget, units: 3)
+        summary: "Music, Spotify, and YouTube in Safari and Chrome.", placement: .widget, units: 6)
 
     public let settings: MusicSettings
     private(set) var source: MediaSource?

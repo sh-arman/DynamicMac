@@ -1,10 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// One line that scrolls three times when it is too long for its place. macOS moves the finished text, but it puts the
-/// whole window together again for each step, so the line does not move for ever.
+/// One line that scrolls once when it is too long for its place, and again under the pointer. macOS moves the finished
+/// text, but it puts the whole window together again for each step, which costs more than anything else in the island.
 public struct ScrollingText: View {
     @Environment(\.look) private var look
+    @State private var isHovered = false
     private let text: String
     private let isMoving: Bool
 
@@ -17,7 +18,8 @@ public struct ScrollingText: View {
         ViewThatFits(in: .horizontal) {
             line.fixedSize()
             if isMoving, look.motion == .full {
-                MovingLine(text: text).frame(height: 18)
+                MovingLine(text: text, isHovered: isHovered).frame(height: 18)
+                    .onHover { isHovered = $0 }
                     .mask {
                         LinearGradient(
                             stops: [.init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
@@ -36,14 +38,22 @@ public struct ScrollingText: View {
 private struct MovingLine: NSViewRepresentable {
     static let font = NSFont.systemFont(ofSize: 14, weight: .semibold)
     let text: String
+    let isHovered: Bool
 
     func makeNSView(context: Context) -> LineView { LineView() }
-    func updateNSView(_ view: LineView, context: Context) { view.text = text }
+    func updateNSView(_ view: LineView, context: Context) {
+        view.text = text
+        view.isHovered = isHovered
+    }
 
     final class LineView: NSView {
         private let line = CALayer()
         private let copies = [CATextLayer(), CATextLayer()]
         var text = "" { didSet { if text != oldValue { arrange() } } }
+        /// A line on its way finishes first.
+        var isHovered = false {
+            didSet { if isHovered, !oldValue, line.animation(forKey: "scroll") == nil { arrange(rest: 0.3) } }
+        }
 
         init() {
             super.init(frame: .zero)
@@ -67,7 +77,7 @@ private struct MovingLine: NSViewRepresentable {
             arrange()
         }
 
-        private func arrange() {
+        private func arrange(rest: Double = 2.5) {
             line.removeAllAnimations()
             guard window != nil else { return }
             var color = NSColor.labelColor.cgColor
@@ -87,12 +97,11 @@ private struct MovingLine: NSViewRepresentable {
             }
             CATransaction.commit()
             // It rests at the start, then the second copy takes the place of the first.
-            let (rest, travel) = (2.5, step / 30)
+            let travel = step / 30
             let animation = CAKeyframeAnimation(keyPath: "transform.translation.x")
             animation.values = [0, 0, -step]
             animation.keyTimes = [0, NSNumber(value: rest / (rest + travel)), 1]
             animation.duration = rest + travel
-            animation.repeatCount = 3
             animation.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
             line.add(animation, forKey: "scroll")
         }

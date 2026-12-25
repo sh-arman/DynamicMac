@@ -152,6 +152,10 @@ public struct MailOptions: View {
                     Text("15 minutes").tag(15)
                 }
                 Toggle("Subjects", isOn: $settings.showsSubjects)
+                if MailDroplet.isAvailable {
+                    Toggle("First words of messages in Apple Mail", isOn: $settings.showsPreviews)
+                        .disabled(!settings.showsSubjects)
+                }
                 Toggle("The unread count beside the notch", isOn: $settings.showsBesideNotch)
             } header: {
                 Text("Show")

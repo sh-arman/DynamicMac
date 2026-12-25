@@ -123,6 +123,8 @@ struct IslandView: View {
                 // Laid out once at its final size, which keeps opening cheap.
                 let size = controller.openSize
                 ExpandedIsland(controller: controller)
+                    // Moves as one. Otherwise every part inside is placed again for each step.
+                    .geometryGroup()
                     .frame(width: size.width, height: size.height)
                     .animation(nil, value: size)
                     .transition(emerging(width: size.width))
@@ -230,7 +232,7 @@ private struct ExpandedIsland: View {
     }
 
     private func tabs(isNamed: Bool) -> some View {
-        HStack(spacing: Spacing.hair) {
+        Bar {
             Tab(title: "Home", symbol: "house.fill", badge: nil, isSelected: selected == nil, isNamed: isNamed) {
                 controller.select(nil)
             }
@@ -241,15 +243,12 @@ private struct ExpandedIsland: View {
                 ) { controller.select(droplet.info.id) }
             }
         }
-        .padding(Spacing.hair)
-        .background(.white.opacity(0.07), in: .capsule)
-        .overlay { Capsule().strokeBorder(.white.opacity(0.14)) }
         .animation(look.motion.quick, value: controller.page)
     }
 
     /// Buttons from Droplets make way first when there is little room.
     private func buttons(isComplete: Bool) -> some View {
-        HStack(spacing: Spacing.snug) {
+        Bar {
             if isComplete { ForEach(controller.registry.buttons, id: \.info.id) { $0.makeView() } }
             RoundButton(
                 controller.isEditing ? "Done" : "Edit Island",
@@ -291,8 +290,9 @@ private struct Tab: View {
                 }
             }
             .font(.cardTitle)
-            .padding(.horizontal, isSelected && isNamed ? 16 : 9)
-            .frame(height: 28)
+            .foregroundStyle(.white.opacity(isSelected || isHovered ? 1 : 0.7))
+            .padding(.horizontal, isSelected && isNamed ? 14 : 9)
+            .frame(height: 30)
             .background(.white.opacity(isSelected ? 0.22 : isHovered ? 0.1 : 0), in: .capsule)
             .contentShape(.capsule)
         }
@@ -306,8 +306,6 @@ private struct Tab: View {
 }
 
 private struct HomePage: View {
-    @Environment(\.look) private var look
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let controller: IslandController
 
     private var registry: DropletRegistry { controller.registry }
@@ -334,23 +332,12 @@ private struct HomePage: View {
     /// A list would take the swipes, so there is one only when the cards do not fit.
     private var fits: Bool {
         let rows = controller.layout.metrics.rows
-        return WidgetGrid.rows(WidgetGrid.places(registry.cards.map { registry.card(for: $0, rows: rows) })) <= rows
+        return WidgetGrid.units(WidgetGrid.places(registry.cards.map { registry.card(for: $0, rows: rows) })) <= 2
+            * rows
     }
 
     private var cards: some View {
-        WidgetGrid(spacing: controller.settings.cardSpacing) {
-            ForEach(registry.cards, id: \.info.id) { droplet in
-                droplet.makeView()
-                    .padding(Spacing.card)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .cardSurface(radius: Radius.widget)
-                    .layoutValue(
-                        key: WidgetGrid.Size.self,
-                        value: registry.card(for: droplet, rows: controller.layout.metrics.rows)
-                    )
-                    .transition(.opacity)
-            }
-        }
-        .animation(look.motion.reduced(reduceMotion).quick, value: registry.cards.map(\.info.id))
+        CardGrid(
+            registry: registry, rows: controller.layout.metrics.rows, spacing: controller.settings.cardSpacing)
     }
 }

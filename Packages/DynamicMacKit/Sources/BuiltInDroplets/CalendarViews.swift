@@ -117,7 +117,7 @@ private struct SpanPicker: View {
                         .font(.badge)
                         .foregroundStyle(item == span ? .primary : .secondary)
                         .frame(width: 22, height: 18)
-                        .background(.primary.opacity(item == span ? 0.18 : 0), in: .capsule)
+                        .background(.primary.opacity(item == span ? 0.2 : 0), in: .capsule)
                         .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
@@ -167,6 +167,11 @@ private struct DaysView: View {
             HStack(spacing: 0) {
                 Text(droplet.day, format: .dateTime.month(.wide).year()).font(.detail).padding(.leading, Spacing.tiny)
                 Spacer(minLength: 0)
+                if !Calendar.current.isDate(droplet.day, equalTo: droplet.now, toGranularity: .month) {
+                    Button("Today") { droplet.pick(nil) }
+                        .buttonStyle(.plain).font(.badge).foregroundStyle(.red).fixedSize()
+                        .help("Back to today")
+                }
                 turnButton("Last Month", "chevron.left", -1)
                 turnButton("Next Month", "chevron.right", 1)
             }
@@ -184,11 +189,20 @@ private struct DaysView: View {
 
     @ViewBuilder private var events: some View {
         let events = droplet.events(on: droplet.day)
-        if events.isEmpty {
-            Text(Calendar.current.isDateInToday(droplet.day) ? "Nothing today" : "Nothing on this day")
-                .font(.detail).foregroundStyle(.secondary)
-        } else {
+        let isToday = Calendar.current.isDateInToday(droplet.day)
+        if !events.isEmpty {
             EventList(events: events, now: droplet.now)
+        } else if isToday, let next = droplet.events.first(where: { $0.end > droplet.now }) {
+            ViewThatFits(in: .vertical) {
+                VStack(alignment: .leading, spacing: Spacing.tiny) {
+                    Text("Nothing today. Next:").font(.badge).foregroundStyle(.secondary)
+                    EventRow(event: next, now: droplet.now)
+                }
+                EventRow(event: next, now: droplet.now)
+            }
+        } else {
+            Text(isToday ? "Nothing in the next 7 days" : "Nothing on this day")
+                .font(.detail).foregroundStyle(.secondary)
         }
     }
 
@@ -290,11 +304,12 @@ private struct EventRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.tiny) {
-            HStack(spacing: Spacing.snug) {
+            HStack(spacing: Spacing.small) {
+                Capsule().fill(event.color).frame(width: 3, height: 28).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(event.title).font(.cardTitle).lineLimit(1)
                     Text(time).font(.detail).monospacedDigit()
-                        .foregroundStyle(isNow ? .green : .pink).lineLimit(1)
+                        .foregroundStyle(isNow ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary)).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if let meeting = event.meeting {

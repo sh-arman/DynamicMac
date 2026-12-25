@@ -34,7 +34,7 @@ public nonisolated struct IslandMetrics: Equatable, Sendable {
     public static let spacings: ClosedRange<Double> = 4...14
 
     var width: Double = 720
-    /// The most units of cards that show without scrolling.
+    /// The most rows of cards that show without scrolling.
     var rows = 4
     var offset: Double = 3
     var alignment = IslandAlignment.center
@@ -115,7 +115,7 @@ nonisolated struct IslandLayout: Equatable, Sendable {
     /// The window has room for the largest island and changes only with the display and the settings, so nothing can
     /// jump while the island moves. Where nothing is drawn, clicks go to whatever is below.
     var windowFrame: CGRect {
-        let cards = WidgetGrid.height(rows: metrics.rows, spacing: IslandMetrics.spacings.upperBound)
+        let cards = WidgetGrid.height(units: 2 * metrics.rows, spacing: IslandMetrics.spacings.upperBound)
         let tallest = max(Self.pageHeight, Self.editorHeight, cards + Self.margin) + Self.noticeHeight
         let island = frame(for: size(.expanded, contentHeight: tallest))
         let left = (island.minX - Self.margin).rounded(.down)

@@ -55,7 +55,7 @@ public nonisolated struct SystemPreferences: Preferences {
 public final class SystemDroplet: Droplet {
     public let info = DropletInfo(
         id: "system", name: "System", symbol: "gauge.with.dots.needle.33percent",
-        summary: "How busy the processor, memory, disk and network are.", placement: .widget)
+        summary: "How busy the processor, memory, disk and network are.", placement: .widget, wideUnits: 3)
 
     public let settings: SystemSettings
     @ObservationIgnored let power: BatteryMonitor
@@ -382,19 +382,18 @@ extension SystemPreferences.Value {
 /// panel in place of the graph and a button at the top to close it.
 public struct SystemTool {
     let name: String
+    /// One word below the name.
     let detail: String
-    /// The detail in one word, for a narrow card.
-    let short: String
     let button: AnyView
     let panel: AnyView
     let close: AnyView
     let isActive: () -> Bool
 
     public init(
-        name: String, detail: String, short: String, button: some View, panel: some View, close: some View,
+        name: String, detail: String, button: some View, panel: some View, close: some View,
         isActive: @escaping () -> Bool
     ) {
-        (self.name, self.detail, self.short, self.isActive) = (name, detail, short, isActive)
+        (self.name, self.detail, self.isActive) = (name, detail, isActive)
         (self.button, self.panel, self.close) = (AnyView(button), AnyView(panel), AnyView(close))
     }
 }
@@ -405,7 +404,7 @@ private struct SystemWidget: View {
     let open: () -> Void
     let tool: SystemTool?
 
-    /// Texts beside the rings, below them, or only the numbers below them.
+    /// Texts beside the rings in one row, below them, or only the numbers below them.
     private enum Room {
         case wide, narrow, small
 
@@ -422,48 +421,73 @@ private struct SystemWidget: View {
     private static let note = Font.system(size: 10.5, weight: .medium)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.snug) {
-            WidgetHeader(info: info, open: ("Open System Monitor", open)) {
-                tool?.close
-            }
-            // The ideal width decides, so that a longer number does not change the layout.
-            ViewThatFits(in: .horizontal) {
-                content(.wide).frame(idealWidth: 380, maxWidth: .infinity)
-                content(.narrow).frame(idealWidth: 185, maxWidth: .infinity)
-                content(.small)
-            }
+        // The ideal width decides, so that a longer number does not change the layout.
+        ViewThatFits(in: .horizontal) {
+            flat.frame(idealWidth: 380, maxWidth: .infinity)
+            content(.narrow).frame(idealWidth: 185, maxWidth: .infinity)
+            content(.small)
         }
         .whileVisible { await droplet.watch() }
         .whileVisible { await droplet.power.watch() }
     }
 
+    /// The graph beside the title and everything else in one row.
+    private var flat: some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            header { graph(.wide).frame(maxWidth: .infinity).frame(height: 16).padding(.leading, Spacing.medium) }
+            HStack(spacing: Spacing.medium) {
+                if let tool, tool.isActive() { tool.panel } else { gauges(.wide) }
+                cleaner(.wide)
+            }
+            .frame(maxHeight: .infinity)
+        }
+    }
+
     private func content(_ room: Room) -> some View {
         VStack(alignment: .leading, spacing: Spacing.snug) {
-            HStack(alignment: .top, spacing: room == .wide ? Spacing.medium : Spacing.tiny) {
-                let battery = droplet.power.battery
-                gauge(
-                    "Battery", battery.map { Double($0.percent) / 100 }, symbol: battery?.symbol ?? "powerplug.fill",
-                    color: battery?.tint ?? .gray, room: room, detail: battery?.detail ?? "No battery")
-                gauge(
-                    "CPU", droplet.current?.processor, symbol: "cpu", color: .orange, room: room,
-                    detail: "\(ProcessInfo.processInfo.activeProcessorCount) cores")
-                gauge(
-                    "Memory", droplet.memory?.share, symbol: "memorychip", color: .purple, room: room,
-                    detail: droplet.memory.map(Self.describe) ?? "")
-                if let tool {
-                    place(room, detail: tool.detail) {
-                        tool.button
-                    } texts: {
-                        // The button says it by itself.
-                        Group {
-                            Text(tool.name).font(room == .wide ? .cardTitle : Self.value)
-                            if room == .narrow { Text(tool.short).font(Self.note).foregroundStyle(.secondary) }
-                        }
-                        .accessibilityHidden(true)
-                    }
-                }
+            header { EmptyView() }
+            HStack(alignment: .top, spacing: Spacing.tiny) {
+                gauges(room)
+                cleaner(room)
             }
             if let tool, tool.isActive() { tool.panel } else { graph(room) }
+        }
+    }
+
+    private func header(@ViewBuilder graph: () -> some View) -> some View {
+        WidgetHeader(info: info, open: ("Open System Monitor", open)) {
+            graph()
+            tool?.close
+        }
+    }
+
+    @ViewBuilder private func gauges(_ room: Room) -> some View {
+        let battery = droplet.power.battery
+        gauge(
+            "Battery", battery.map { Double($0.percent) / 100 }, symbol: battery?.symbol ?? "powerplug.fill",
+            color: battery?.tint ?? .gray, room: room, detail: battery?.detail ?? "No battery")
+        gauge(
+            "CPU", droplet.current?.processor, symbol: "cpu", color: .orange, room: room,
+            detail: "\(ProcessInfo.processInfo.activeProcessorCount) cores")
+        gauge(
+            "Memory", droplet.memory?.share, symbol: "memorychip", color: .purple, room: room,
+            detail: droplet.memory.map(Self.describe) ?? "")
+    }
+
+    @ViewBuilder private func cleaner(_ room: Room) -> some View {
+        if let tool {
+            place(room) {
+                tool.button
+            } texts: {
+                // The button says it by itself.
+                Group {
+                    Text(tool.name).font(room == .wide ? .cardTitle : Self.value)
+                    if room != .small { Text(tool.detail).font(Self.note).foregroundStyle(.secondary) }
+                }
+                .accessibilityHidden(true)
+            }
+            // Beside the panel it takes no more than it needs.
+            .fixedSize(horizontal: room == .wide && tool.isActive(), vertical: false)
         }
     }
 
@@ -471,7 +495,7 @@ private struct SystemWidget: View {
         _ name: String, _ value: Double?, symbol: String, color: Color, room: Room, detail: String
     ) -> some View {
         let share = value.map(SystemDroplet.percent) ?? "–"
-        return place(room, detail: detail) {
+        return place(room) {
             Ring(value ?? 0, symbol: symbol, color: color)
         } texts: {
             if room == .wide {
@@ -489,29 +513,24 @@ private struct SystemWidget: View {
 
     /// The same frame for all four, so that they stand in line.
     @ViewBuilder private func place(
-        _ room: Room, detail: String, @ViewBuilder circle: () -> some View, @ViewBuilder texts: () -> some View
+        _ room: Room, @ViewBuilder circle: () -> some View, @ViewBuilder texts: () -> some View
     ) -> some View {
         let circle = circle().frame(width: room.ring, height: room.ring)
-        // The panel of the tool needs the room.
-        let isShort = tool?.isActive() == true
         if room == .wide {
-            VStack(alignment: .leading, spacing: Spacing.tiny) {
-                HStack(spacing: Spacing.small) {
-                    circle
-                    VStack(alignment: .leading, spacing: -1) { texts() }
-                }
-                if !isShort { Text(detail).font(Self.note).monospacedDigit().foregroundStyle(.secondary) }
+            HStack(spacing: Spacing.small) {
+                circle
+                VStack(alignment: .leading, spacing: -1) { texts() }
             }
             .lineLimit(1).minimumScaleFactor(0.8)
-            // Otherwise the texts would shrink to give the graph more height.
-            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             VStack(spacing: Spacing.hair) {
                 circle
-                if !isShort { VStack(spacing: -1) { texts() } }
+                // The panel of the tool needs the room.
+                if tool?.isActive() != true { VStack(spacing: -1) { texts() } }
             }
             .lineLimit(1).minimumScaleFactor(0.8)
+            // Otherwise the texts would shrink to give the graph more height.
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
         }

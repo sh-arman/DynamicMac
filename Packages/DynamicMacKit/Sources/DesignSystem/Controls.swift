@@ -42,6 +42,7 @@ public struct RoundButton: View {
     private let size: CGFloat
     private let action: () -> Void
     @Environment(\.look) private var look
+    @Environment(\.isInBar) private var isInBar
     @State private var isHovered = false
 
     public init(
@@ -61,7 +62,7 @@ public struct RoundButton: View {
                 .foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: size, height: size)
-                .background(.primary.opacity(isHovered ? 0.22 : 0.12), in: .circle)
+                .background(background, in: .circle)
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
@@ -71,6 +72,31 @@ public struct RoundButton: View {
         .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
+
+    private var background: AnyShapeStyle {
+        if isInBar, isSelected { return AnyShapeStyle(.tint.opacity(0.28)) }
+        return AnyShapeStyle(.primary.opacity(isHovered ? 0.22 : isInBar ? 0 : 0.12))
+    }
+}
+
+/// A row of tabs or round buttons with one background.
+public struct Bar<Content: View>: View {
+    private let content: Content
+
+    public init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    public var body: some View {
+        HStack(spacing: Spacing.hair) { content }
+            .padding(Spacing.hair)
+            .background(.primary.opacity(0.07), in: .capsule)
+            .overlay { Capsule().strokeBorder(.primary.opacity(0.14)) }
+            .environment(\.isInBar, true)
+    }
+}
+
+extension EnvironmentValues {
+    /// The bar around a button has the background already.
+    @Entry var isInBar = false
 }
 
 /// A filter that can be switched on.

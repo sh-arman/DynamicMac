@@ -28,6 +28,8 @@ public nonisolated struct IslandPreset: Codable, Equatable, Identifiable, Sendab
         IslandPreset(name: "Compact", width: 660, rows: 2, modules: common + ["calendar", "timer", "battery"]),
         balanced,
         IslandPreset(
+            name: "Overview", modules: common + ["calendar", "mail", "system"], columns: ["mail": 2, "system": 2]),
+        IslandPreset(
             name: "Expanded", width: 880, rows: 6,
             modules: common + ["music", "calendar", "system", "timer", "battery", "mail", "apps", "downloads"]),
         IslandPreset(

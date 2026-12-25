@@ -107,7 +107,7 @@ public final class AppContainer {
         self.integrations = integrations
         let cleaner = Cleaner(defaults: defaults, present: { link.island?.show($0) })
         let quickClean = SystemTool(
-            name: "Clean", detail: "Caches and logs", short: "Caches", button: QuickCleanButton(cleaner: cleaner),
+            name: "Clean", detail: "Caches", button: QuickCleanButton(cleaner: cleaner),
             panel: QuickCleanPanel(cleaner: cleaner) {
                 link.allowClean()
             } showFiles: {

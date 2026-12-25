@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Moving bars that say "this is playing". They do not listen to the sound. macOS animates them on its own, but it
-/// puts the whole window together again for each picture, so there are only a few of them.
+/// puts the whole window together again for each picture. So they jump together, three times a second.
 public struct PlayingBars: NSViewRepresentable {
     @Environment(\.look) private var look
     private let isPlaying: Bool
@@ -61,11 +61,14 @@ public struct PlayingBars: NSViewRepresentable {
                 bar.removeAllAnimations()
                 guard isMoving, window != nil else { continue }
                 let animation = CAKeyframeAnimation(keyPath: "transform.scale.y")
-                animation.values = [[0.3, 1, 0.45, 0.8, 0.3], [0.7, 0.35, 1, 0.5, 0.7]][index % 2]
-                animation.duration = [0.9, 1.15, 1, 1.3][index]
+                animation.values =
+                    [
+                        [0.3, 0.8, 0.45, 1, 0.6, 0.35], [0.7, 0.4, 1, 0.55, 0.85, 0.5],
+                        [0.5, 1, 0.7, 0.35, 0.9, 0.6], [0.9, 0.55, 0.3, 0.75, 0.45, 1],
+                    ][index]
+                animation.duration = 2
                 animation.repeatCount = .infinity
-                animation.calculationMode = .cubic
-                animation.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 15, preferred: 12)
+                animation.calculationMode = .discrete
                 bar.add(animation, forKey: "playing")
             }
         }

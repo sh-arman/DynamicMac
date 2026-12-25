@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased (1.1.0)
+
+### Added
+- The mail card shows the first words of messages from Apple Mail, and the account when there are several.
+- The calendar card shows the next event when today is free, and a way back to today.
+- An Overview preset: calendar, mail and system.
+
+### Changed
+- The system card is a quarter lower when it is wide, and the mail card gets that room.
+- The dashboard uses the arrangement of the island.
+- Tabs and buttons of the island each stand in one bar.
+- A long title scrolls once, and again under the pointer. The bars of the player move in steps.
+
 ## 1.0.0 (25 December 2026)
 
 ### Added

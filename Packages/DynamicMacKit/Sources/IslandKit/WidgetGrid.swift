@@ -1,11 +1,12 @@
+import DesignSystem
 import DropletKit
 import SwiftUI
 
-/// Places cards on three columns. A card is one to four units tall and fills the first gap it fits into. Then every
-/// card grows into the free space beside and below it.
+/// Places cards on three columns. A card takes the first gap it fits into. Then every card grows into the free space
+/// beside and below it. A row has two units, so a card can be half a row taller or lower than another one.
 nonisolated struct WidgetGrid: Layout {
     static let columns = 3
-    static let unit: CGFloat = 62
+    static let row: CGFloat = 62
 
     struct Card: Equatable {
         var columns: Int
@@ -15,19 +16,23 @@ nonisolated struct WidgetGrid: Layout {
 
         /// A tall card gets shorter where fewer rows fit.
         init(_ info: DropletInfo, columns: Int, rows: Int) {
-            self.init(columns: columns, units: min(info.units(columns: columns), rows))
+            self.init(columns: columns, units: min(info.units(columns: columns), 2 * rows))
         }
+
+        /// It shows all it has, so the space above is better used by the cards there.
+        var isFlat: Bool { columns > 1 && units < 4 }
     }
 
     struct Place: Equatable {
         var column: Int
+        /// In units, from the top.
         var row: Int
         var card: Card
     }
 
     var spacing: CGFloat
     /// Smaller in the drawing under Settings.
-    var unit = WidgetGrid.unit
+    var row = WidgetGrid.row
 
     static func places(_ cards: [Card]) -> [Place] {
         var taken: Set<SIMD2<Int>> = []
@@ -46,14 +51,27 @@ nonisolated struct WidgetGrid: Layout {
             taken.formUnion(cells(place))
             places.append(place)
         }
-        let rows = self.rows(places)
+        let units = self.units(places)
+        for index in places.indices.sorted(by: { places[$0].row > places[$1].row })
+        where places[index].card.isFlat && places[index].row > 0 {
+            while true {
+                var lower = places[index]
+                lower.row += 1
+                let own = Set(cells(places[index]))
+                guard lower.row + lower.card.units <= units,
+                    taken.subtracting(own).isDisjoint(with: cells(lower))
+                else { break }
+                taken = taken.subtracting(own).union(cells(lower))
+                places[index] = lower
+            }
+        }
         for index in places.indices {
             for grow in [\Card.columns, \Card.units] {
                 while true {
                     var larger = places[index]
                     larger.card[keyPath: grow] += 1
                     let added = Set(cells(larger)).subtracting(cells(places[index]))
-                    guard larger.column + larger.card.columns <= columns, larger.row + larger.card.units <= rows,
+                    guard larger.column + larger.card.columns <= columns, larger.row + larger.card.units <= units,
                         taken.isDisjoint(with: added)
                     else { break }
                     taken.formUnion(added)
@@ -64,15 +82,15 @@ nonisolated struct WidgetGrid: Layout {
         return places
     }
 
-    static func rows(_ places: [Place]) -> Int { places.map { $0.row + $0.card.units }.max() ?? 0 }
+    static func units(_ places: [Place]) -> Int { places.map { $0.row + $0.card.units }.max() ?? 0 }
 
-    static func height(rows: Int, spacing: CGFloat, unit: CGFloat = WidgetGrid.unit) -> CGFloat {
-        CGFloat(rows) * unit + CGFloat(max(rows - 1, 0)) * spacing
+    static func height(units: Int, spacing: CGFloat, row: CGFloat = WidgetGrid.row) -> CGFloat {
+        max(CGFloat(units) * (row + spacing) / 2 - spacing, 0)
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = Self.rows(Self.places(subviews.map { $0[Size.self] }))
-        return CGSize(width: proposal.width ?? 600, height: Self.height(rows: rows, spacing: spacing, unit: unit))
+        let units = Self.units(Self.places(subviews.map { $0[Size.self] }))
+        return CGSize(width: proposal.width ?? 600, height: Self.height(units: units, spacing: spacing, row: row))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -81,14 +99,41 @@ nonisolated struct WidgetGrid: Layout {
             subview.place(
                 at: CGPoint(
                     x: bounds.minX + CGFloat(place.column) * (column + spacing),
-                    y: bounds.minY + CGFloat(place.row) * (unit + spacing)),
+                    y: bounds.minY + CGFloat(place.row) * (row + spacing) / 2),
                 proposal: ProposedViewSize(
                     width: CGFloat(place.card.columns) * (column + spacing) - spacing,
-                    height: Self.height(rows: place.card.units, spacing: spacing, unit: unit)))
+                    height: Self.height(units: place.card.units, spacing: spacing, row: row)))
         }
     }
 
     nonisolated struct Size: LayoutValueKey {
-        static let defaultValue = Card(columns: 1, units: 2)
+        static let defaultValue = Card(columns: 1, units: 4)
+    }
+}
+
+/// The cards of the user, in the island and on the dashboard.
+public struct CardGrid: View {
+    @Environment(\.look) private var look
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let registry: DropletRegistry
+    private let rows: Int
+    private let spacing: CGFloat
+
+    public init(registry: DropletRegistry, rows: Int, spacing: CGFloat) {
+        (self.registry, self.rows, self.spacing) = (registry, rows, spacing)
+    }
+
+    public var body: some View {
+        WidgetGrid(spacing: spacing) {
+            ForEach(registry.cards, id: \.info.id) { droplet in
+                droplet.makeView()
+                    .padding(Spacing.card)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .cardSurface(radius: Radius.widget)
+                    .layoutValue(key: WidgetGrid.Size.self, value: registry.card(for: droplet, rows: rows))
+                    .transition(.opacity)
+            }
+        }
+        .animation(look.motion.reduced(reduceMotion).quick, value: registry.cards.map(\.info.id))
     }
 }

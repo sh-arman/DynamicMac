@@ -56,11 +56,21 @@ struct MailWidget: View {
                 }
             } else if !messages.isEmpty {
                 ScrollView {
-                    LazyVStack(spacing: Spacing.small) {
-                        ForEach(messages) { row($0) }
+                    LazyVStack(spacing: 0) {
+                        ForEach(messages) { message in
+                            CardRow(
+                                message: message,
+                                subject: !droplet.settings.showsSubjects
+                                    ? nil : message.subject.isEmpty ? "No subject" : message.subject,
+                                preview: droplet.preview(of: message),
+                                account: droplet.showsAccounts ? message.account : nil
+                            ) { droplet.open(message.url) }
+                        }
                         OlderMail(droplet: droplet, source: droplet.source)
                     }
                 }
+                // The rows reach a little further, so that the pictures stand below the symbol of the card.
+                .padding(.horizontal, -Spacing.snug)
                 // Another account starts at its newest message.
                 .id(droplet.source)
             } else if droplet.isReady {
@@ -114,11 +124,18 @@ struct MailWidget: View {
             Prompt("See your newest mail here.", symbol: "envelope.fill") { ConnectMenu(droplet: droplet) }
         }
     }
+}
 
-    private func row(_ message: MailDroplet.Message) -> some View {
-        Button {
-            droplet.open(message.url)
-        } label: {
+private struct CardRow: View {
+    let message: MailDroplet.Message
+    let subject: String?
+    let preview: String?
+    let account: String?
+    let open: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: open) {
             HStack(spacing: Spacing.small) {
                 Text(message.name.prefix(1).uppercased())
                     .font(.cardTitle)
@@ -137,21 +154,32 @@ struct MailWidget: View {
                     HStack(spacing: Spacing.snug) {
                         Text(message.name).font(.cardTitle).fontWeight(message.isUnread ? .semibold : .regular)
                             .foregroundStyle(message.isUnread ? .primary : .secondary).lineLimit(1)
+                            .layoutPriority(1)
+                        if let account {
+                            Text(account).font(.badge).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.middle)
+                        }
                         Spacer(minLength: 0)
                         Text(message.date, format: .relative(presentation: .numeric, unitsStyle: .narrow))
                             .font(.detail).foregroundStyle(.tertiary).fixedSize()
                     }
-                    if droplet.settings.showsSubjects {
-                        Text(message.subject).font(.detail).foregroundStyle(.secondary).lineLimit(1)
+                    if let subject {
+                        Text("\(Text(subject).foregroundStyle(message.isUnread ? .primary : .secondary))\(rest)")
+                            .font(.detail).lineLimit(1)
                     }
                 }
             }
+            .padding(.horizontal, Spacing.snug)
+            .padding(.vertical, Spacing.hair)
+            .background(.primary.opacity(isHovered ? 0.08 : 0), in: .rect(cornerRadius: Radius.small))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
         .accessibilityValue(message.isUnread ? "Unread" : "Read")
         .accessibilityHint("Opens the message")
     }
+
+    private var rest: Text { Text(verbatim: preview.map { "  \($0)" } ?? "").foregroundStyle(.secondary) }
 
     /// The same sender always has the same color.
     private static func color(of name: String) -> Color {

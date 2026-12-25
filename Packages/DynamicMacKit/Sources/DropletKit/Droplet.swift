@@ -19,13 +19,13 @@ public struct DropletInfo: Identifiable, Sendable, Hashable {
     public let placement: Placement
     /// Whether a widget takes two columns until the user changes it.
     public let startsWide: Bool
-    /// The height of a narrow widget, in units of the grid.
+    /// The height of a narrow widget. A unit is half a row of the grid.
     public let units: Int
     public let wideUnits: Int
 
     public init(
         id: String, name: String, symbol: String, summary: String, placement: Placement, startsWide: Bool = false,
-        units: Int = 2, wideUnits: Int = 2
+        units: Int = 4, wideUnits: Int = 4
     ) {
         self.id = id
         self.name = name

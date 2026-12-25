@@ -150,7 +150,7 @@ public nonisolated struct BatteryPreferences: Preferences {
 public final class BatteryDroplet: Droplet {
     public let info = DropletInfo(
         id: "battery", name: "Battery", symbol: "battery.75percent", summary: "Charge, time left and charging notices.",
-        placement: .widget, units: 1)
+        placement: .widget, units: 2)
 
     public let settings: BatterySettings
     var battery: BatteryState? { monitor.battery }

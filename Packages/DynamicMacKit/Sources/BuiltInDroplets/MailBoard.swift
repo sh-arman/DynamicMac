@@ -89,7 +89,10 @@ public struct MailBoard: View {
             ScrollView {
                 LazyVStack(spacing: Spacing.hair) {
                     ForEach(found) { message in
-                        MailRow(message: message, showsAccount: droplet.sources.count > 1) {
+                        MailRow(
+                            message: message, preview: droplet.preview(of: message),
+                            showsAccount: droplet.sources.count > 1
+                        ) {
                             droplet.open(message.url)
                         }
                     }
@@ -103,6 +106,7 @@ public struct MailBoard: View {
 
 private struct MailRow: View {
     let message: MailDroplet.Message
+    let preview: String?
     let showsAccount: Bool
     let open: () -> Void
     @State private var isHovered = false
@@ -122,7 +126,8 @@ private struct MailRow: View {
                         }
                     }
                     Text(message.subject.isEmpty ? "No subject" : message.subject)
-                        .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.callout).foregroundStyle(preview == nil ? .secondary : .primary).lineLimit(1)
+                    if let preview { Text(preview).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 Spacer(minLength: Spacing.small)
                 VStack(alignment: .trailing, spacing: Spacing.hair) {

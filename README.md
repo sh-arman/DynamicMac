@@ -71,7 +71,7 @@ Change them in Settings. If you hide the menu bar icon, open DynamicMac again fr
 | Accessibility | You turn on pasting right away | Pressing ⌘V for you |
 | Screen Recording | You take a screenshot or copy text from the screen | Reading the area you select, once |
 | Calendar | You connect Calendar | Showing your events and meeting links, and adding, changing or deleting an event when you press Save or confirm Delete |
-| Automation | You connect Now Playing or Mail, for each app | Controlling Music, Spotify and YouTube pages, and reading the sender, subject and date of new mail |
+| Automation | You connect Now Playing or Mail, for each app | Controlling Music, Spotify and YouTube pages, and reading the sender, subject, date and first words of mail |
 
 The app moves files only in the cleaner, to the Trash, in folders you allowed: after you saw the list and confirmed, or, for app caches and old logs, when you press Clean on the system card.
 

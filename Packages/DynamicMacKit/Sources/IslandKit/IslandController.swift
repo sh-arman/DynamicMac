@@ -261,10 +261,10 @@ final class IslandController {
         let notice = notices.current?.priority == .urgent ? IslandLayout.noticeHeight : 0
         if registry.pages.contains(where: { $0.info.id == content.page }) { return notice + IslandLayout.pageHeight }
         if content.isEditing { return notice + IslandLayout.editorHeight }
-        let rows = WidgetGrid.rows(
+        let units = WidgetGrid.units(
             WidgetGrid.places(registry.cards.map { registry.card(for: $0, rows: layout.metrics.rows) }))
         return notice + Spacing.medium
-            + WidgetGrid.height(rows: min(max(rows, 2), layout.metrics.rows), spacing: settings.cardSpacing)
+            + WidgetGrid.height(units: min(max(units, 4), 2 * layout.metrics.rows), spacing: settings.cardSpacing)
     }
 
     private func change(_ edit: (inout Content) -> Void = { _ in }) {

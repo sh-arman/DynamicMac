@@ -62,7 +62,7 @@ struct IslandTests {
                             metrics: IslandMetrics(width: width, rows: rows, offset: offset, alignment: alignment))
                         #expect(display.frame.contains(layout.windowFrame))
                         #expect(layout.windowFrame == layout.windowFrame.integral)
-                        let height = WidgetGrid.height(rows: layout.metrics.rows, spacing: 14) + 24
+                        let height = WidgetGrid.height(units: 2 * layout.metrics.rows, spacing: 14) + 24
                         for phase in [IslandPhase.compact, .notice, .expanded] {
                             let frame = layout.frame(for: layout.size(phase, side: 88, contentHeight: height))
                             #expect(layout.windowFrame.contains(frame))
@@ -95,23 +95,23 @@ struct IslandTests {
 
     @Test func cardsFillTheGrid() {
         typealias Card = WidgetGrid.Card
-        #expect(WidgetGrid.rows(WidgetGrid.places([])) == 0)
+        #expect(WidgetGrid.units(WidgetGrid.places([])) == 0)
         // Timer, calendar, player, battery, stay awake.
         let places = WidgetGrid.places([
-            Card(columns: 1, units: 2), Card(columns: 2, units: 2), Card(columns: 2, units: 2),
-            Card(columns: 1, units: 1), Card(columns: 1, units: 1),
+            Card(columns: 1, units: 4), Card(columns: 2, units: 4), Card(columns: 2, units: 4),
+            Card(columns: 1, units: 2), Card(columns: 1, units: 2),
         ])
         #expect(
             places.map { SIMD2($0.column, $0.row) } == [
-                SIMD2(0, 0), SIMD2(1, 0), SIMD2(0, 2), SIMD2(2, 2), SIMD2(2, 3),
+                SIMD2(0, 0), SIMD2(1, 0), SIMD2(0, 4), SIMD2(2, 4), SIMD2(2, 6),
             ])
-        #expect(WidgetGrid.rows(places) == 4)
+        #expect(WidgetGrid.units(places) == 8)
         // The last card uses the rest of its row.
         #expect(WidgetGrid.places([Card(columns: 1, units: 1)])[0].card == Card(columns: 3, units: 1))
 
         for count in 1...9 {
             for seed in 0..<64 {
-                let cards = (0..<count).map { Card(columns: 1 + (seed >> $0) % 2, units: 1 + (seed * 7 >> $0) % 2) }
+                let cards = (0..<count).map { Card(columns: 1 + (seed >> $0) % 2, units: 1 + (seed * 7 >> $0) % 5) }
                 let places = WidgetGrid.places(cards)
                 let cells = places.flatMap { place in
                     (0..<place.card.columns * place.card.units).map {
@@ -128,14 +128,29 @@ struct IslandTests {
     @Test func theOriginalArrangementHasNoGaps() {
         typealias Card = WidgetGrid.Card
         // Player, calendar, system, timer, battery.
-        let cards = [4, 2, 2, 2, 1].map { Card(columns: 1, units: $0) }
+        let cards = [8, 4, 4, 4, 2].map { Card(columns: 1, units: $0) }
         let places = WidgetGrid.places(cards)
         // The last one takes the place below it too.
-        #expect(places.map(\.card.units) == [4, 2, 2, 2, 2] && places.allSatisfy { $0.card.columns == 1 })
+        #expect(places.map(\.card.units) == [8, 4, 4, 4, 4] && places.allSatisfy { $0.card.columns == 1 })
         #expect(
             places.map { SIMD2($0.column, $0.row) } == [
-                SIMD2(0, 0), SIMD2(1, 0), SIMD2(2, 0), SIMD2(1, 2), SIMD2(2, 2),
+                SIMD2(0, 0), SIMD2(1, 0), SIMD2(2, 0), SIMD2(1, 4), SIMD2(2, 4),
             ])
+    }
+
+    /// Calendar, mail and system, as in the picture the layout was made for.
+    @Test func aFlatCardLeavesTheRoomToMail() {
+        typealias Card = WidgetGrid.Card
+        let places = WidgetGrid.places([
+            Card(columns: 1, units: 8), Card(columns: 2, units: 4), Card(columns: 2, units: 3),
+        ])
+        #expect(places.map(\.card.units) == [8, 5, 3])
+        #expect(places.map { SIMD2($0.column, $0.row) } == [SIMD2(0, 0), SIMD2(1, 0), SIMD2(1, 5)])
+        // Whatever the spacing, two units are as tall as a row.
+        for spacing in [4, 10, 14] as [CGFloat] {
+            #expect(WidgetGrid.height(units: 2, spacing: spacing) == WidgetGrid.row)
+            #expect(WidgetGrid.height(units: 8, spacing: spacing) == 4 * WidgetGrid.row + 3 * spacing)
+        }
     }
 
     @Test func theShapeStaysInsideItsFrame() {

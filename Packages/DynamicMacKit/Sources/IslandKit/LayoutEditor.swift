@@ -44,7 +44,7 @@ public struct LayoutEditor: View {
                 Spacer(minLength: Spacing.large)
                 strip("Buttons", registry.buttons)
             }
-            WidgetGrid(spacing: Spacing.snug, unit: 34) {
+            WidgetGrid(spacing: Spacing.snug, row: 34) {
                 ForEach(registry.widgets, id: \.info.id) { droplet in
                     place(droplet)
                         .layoutValue(key: WidgetGrid.Size.self, value: registry.card(for: droplet, rows: rows))

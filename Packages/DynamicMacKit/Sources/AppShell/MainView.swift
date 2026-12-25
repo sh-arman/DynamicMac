@@ -221,24 +221,13 @@ private struct DashboardView: View {
     let container: AppContainer
 
     var body: some View {
-        let cards = container.droplets.cards
-        if cards.isEmpty {
+        if container.droplets.cards.isEmpty {
             EmptyMessage(
                 "Nothing to show yet", detail: "Choose your cards in Settings, under Layout.",
                 symbol: "square.grid.2x2")
         } else {
             ScrollView {
-                LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 270), spacing: Spacing.medium)], spacing: Spacing.medium
-                ) {
-                    ForEach(cards, id: \.info.id) { droplet in
-                        droplet.makeView()
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            .padding(Spacing.card)
-                            .frame(height: 170)
-                            .cardSurface(radius: Radius.widget)
-                    }
-                }
+                CardGrid(registry: container.droplets, rows: IslandMetrics.heights.upperBound, spacing: Spacing.medium)
             }
             .scrollIndicators(.never)
         }

@@ -19,6 +19,8 @@ public nonisolated struct MailPreferences: Preferences {
     /// Accounts whose new mail is not announced.
     var mutedAccounts: Set<String> = []
     var showsSubjects = true
+    /// The first words of a message. Only the Mail app gives them.
+    var showsPreviews = true
     var showsBesideNotch = false
 
     public init() {}
@@ -31,6 +33,7 @@ public nonisolated struct MailPreferences: Preferences {
         case hiddenOnline = "mailHiddenOnline"
         case mutedAccounts = "mailMuted"
         case showsSubjects = "mailSubjects"
+        case showsPreviews = "mailPreviews"
         case showsBesideNotch = "mailBesideNotch"
     }
 }
@@ -108,6 +111,8 @@ public final class MailDroplet: Droplet {
     /// Counts the pages, also those that could not be read.
     private(set) var pagesRead = 0
     @ObservationIgnored private var isPaging = false
+    /// The first words of messages, by id. Kept in memory only.
+    var previews: [String: String] = [:]
     /// The accounts in the Mail app.
     private(set) var accounts: [String] = []
     /// Mail was open and allowed, but did not answer the last time.
@@ -147,6 +152,11 @@ public final class MailDroplet: Droplet {
 
     /// The source on the card. One that is gone gives way to all of them.
     var source: String { sources.contains { $0.id == settings.source } ? settings.source : Self.everything }
+
+    /// Whether the card says which account a message belongs to.
+    var showsAccounts: Bool {
+        source == Self.everything && announcers.count > 1 || source == Self.mailApp && accounts.count > 1
+    }
 
     private var shown: [Inbox] {
         guard source == Self.everything else { return inboxes[source].map { [$0] } ?? [] }
@@ -201,7 +211,41 @@ public final class MailDroplet: Droplet {
             let result = await Automation.run(Self.script(from: first), in: Self.bundleID)?.items, result.count == 3
         else { return nil }
         let rows = result[2].items
-        return (rows.compactMap(Self.message), rows.count == Self.page ? String(first + Self.page) : nil)
+        let messages = rows.compactMap(Self.message)
+        await readPreviews(of: messages, from: first)
+        return (messages, rows.count == Self.page ? String(first + Self.page) : nil)
+    }
+
+    func preview(of message: Message) -> String? {
+        settings.showsSubjects && settings.showsPreviews ? previews[message.id].flatMap { $0.isEmpty ? nil : $0 } : nil
+    }
+
+    /// Asks Mail for the first words of messages that have none yet, a few at a time and only while someone looks.
+    /// - Parameter first: The place of the first message in the inbox.
+    private func readPreviews(of messages: [Message], from first: Int) async {
+        guard settings.showsSubjects, settings.showsPreviews else { return }
+        let missing = messages.indices.filter { previews[messages[$0].id] == nil }
+        for start in stride(from: 0, to: missing.count, by: 5) {
+            guard watchers > 0, !Task.isCancelled else { return }
+            let places = missing[start..<min(start + 5, missing.count)].map { first + $0 }
+            guard let found = await Automation.run(Self.previewScript(places), in: Self.bundleID)?.items else { return }
+            var new = previews
+            for row in found.map(\.items) where row.count == 2 {
+                if let id = row[0].stringValue { new[id] = Self.firstWords(of: row[1].stringValue ?? "") }
+            }
+            if new != previews { previews = new }
+        }
+    }
+
+    /// Mail in HTML often starts with characters nobody can see.
+    nonisolated static func firstWords(of text: String) -> String {
+        let visible = text.unicodeScalars.filter {
+            // The joiner holds some emoji together.
+            $0 == "\u{200D}"
+                || $0 != "\u{034F}" && $0 != "\u{FFFC}" && $0.properties.generalCategory != .format
+        }
+        let words = String(String.UnicodeScalarView(visible)).split(whereSeparator: \.isWhitespace)
+        return String(words.joined(separator: " ").prefix(160))
     }
 
     /// A message that two sources have counts once.
@@ -302,7 +346,11 @@ public final class MailDroplet: Droplet {
         defer {
             watchers -= 1
             // The next look starts at the top again.
-            if watchers == 0 { older = [:] }
+            if watchers == 0 {
+                older = [:]
+                let shown = Set(latest(in: Self.everything).map(\.id))
+                previews = previews.filter { shown.contains($0.key) }
+            }
         }
         await refresh(olderThan: 60)
         while !Task.isCancelled {
@@ -314,7 +362,7 @@ public final class MailDroplet: Droplet {
 
     public func stop() {
         pause()
-        (inboxes, older, didFail) = ([:], [:], false)
+        (inboxes, older, previews, didFail) = ([:], [:], [:], false)
     }
 
     public func setAwake(_ isAwake: Bool) {
@@ -367,7 +415,9 @@ public final class MailDroplet: Droplet {
         didFail = result.count != 3
         guard !didFail else { return }
         accounts = result[1].items.compactMap(\.stringValue)
-        update(total: result[0].intValue, found: result[2].items.compactMap(Self.message))
+        let found = result[2].items.compactMap(Self.message)
+        update(total: result[0].intValue, found: found)
+        await readPreviews(of: found, from: 1)
     }
 
     // MARK: Accounts
@@ -459,7 +509,23 @@ public final class MailDroplet: Droplet {
             isUnread: !values[5].booleanValue, isImportant: values[6].booleanValue)
     }
 
-    /// Reads one page, so a large inbox stays fast. Never reads the text of a message.
+    /// The places are numbers. Nothing from a message ever becomes part of a script.
+    static func previewScript(_ places: [Int]) -> String {
+        """
+        set foundTexts to {}
+        repeat with i in {\(places.map(String.init).joined(separator: ", "))}
+            try
+                set theMessage to message (contents of i) of inbox
+                set theText to content of theMessage
+                if length of theText > 1000 then set theText to text 1 thru 1000 of theText
+                set end of foundTexts to {message id of theMessage, theText}
+            end try
+        end repeat
+        return foundTexts
+        """
+    }
+
+    /// Reads one page, so a large inbox stays fast.
     static func script(from first: Int) -> String {
         """
         set firstMessage to \(first)

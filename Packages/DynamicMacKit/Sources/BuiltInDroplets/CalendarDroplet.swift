@@ -50,7 +50,7 @@ public final class CalendarDroplet: Droplet {
         DropletInfo(
             id: "calendar", name: "Calendar", symbol: "calendar",
             summary: "Your day, week or month, and meetings ready to join.", placement: .widget,
-            units: settings.span == .month ? 4 : 2, wideUnits: settings.span == .month ? 3 : 2)
+            units: settings.span == .month ? 8 : 4, wideUnits: settings.span == .month ? 6 : 4)
     }
 
     struct Event: Identifiable, Equatable {

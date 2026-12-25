@@ -590,10 +590,13 @@ struct AppShellTests {
                     date: .now.addingTimeInterval(-4000 * Double($0)), account: account.address, page: account.page,
                     isUnread: $0 == 0, isImportant: $0 == 1)
             })
+        mail.previews = [
+            "0": "The first words of a message, long enough to be cut off at the end of the line.", "2": "Hi",
+        ]
         for width in [472, 227] as [CGFloat] {
             let card = mail.makeView().padding(Spacing.card).cardSurface(radius: Radius.widget)
                 .background(.black).colorScheme(.dark)
-            try await draw("Mail card \(Int(width))", CGSize(width: width, height: 202), AnyView(card), container)
+            try await draw("Mail card \(Int(width))", CGSize(width: width, height: 170), AnyView(card), container)
         }
         let inbox = AnyView(MailBoard(droplet: mail).padding().background(.background))
         try await draw("Mail connected", CGSize(width: 860, height: 600), inbox, container)
@@ -626,7 +629,7 @@ struct AppShellTests {
         let list = AnyView(CleanView(cleaner: cleaner).padding().background(.black).colorScheme(.dark))
         try await draw("Cleaner list", CGSize(width: 680, height: 480), list, container)
         let quick = SystemTool(
-            name: "Clean", detail: "Caches and logs", short: "Caches", button: QuickCleanButton(cleaner: cleaner),
+            name: "Clean", detail: "Caches", button: QuickCleanButton(cleaner: cleaner),
             panel: QuickCleanPanel(cleaner: cleaner, allow: {}, showFiles: {}),
             close: QuickCleanClose(cleaner: cleaner), isActive: { cleaner.isQuick })
         let states: [(name: String, battery: BatteryState?)] = [
@@ -640,7 +643,9 @@ struct AppShellTests {
         func drawSystem(_ name: String, _ width: CGFloat, _ system: SystemDroplet, isDark: Bool = true) async throws {
             let card = system.makeView().padding(Spacing.card).cardSurface(radius: Radius.widget)
                 .background(isDark ? .black : .white).colorScheme(isDark ? .dark : .light)
-            try await draw("System \(Int(width)) \(name)", CGSize(width: width, height: 132), AnyView(card), container)
+            try await draw(
+                "System \(Int(width)) \(name)", CGSize(width: width, height: width > 300 ? 98 : 134), AnyView(card),
+                container)
         }
         func fill(_ system: SystemDroplet) {
             system.sample()
@@ -974,6 +979,14 @@ struct AppShellTests {
         mail.update(total: 0, found: [])
         mail.update(total: 0, found: [all[1]])
         #expect(notices == 0 && mail.unread == 0)
+    }
+
+    @Test func previewsAreReadableAndTheirScriptHoldsOnlyNumbers() {
+        #expect(
+            MailDroplet.firstWords(of: "\u{200C}\u{034F} \u{00AD}\n Hello\t\tAda,\n\nsee you ") == "Hello Ada, see you")
+        #expect(MailDroplet.firstWords(of: "👩‍💻 at work") == "👩‍💻 at work")
+        #expect(MailDroplet.firstWords(of: String(repeating: "a", count: 500)).count == 160)
+        #expect(MailDroplet.previewScript([1, 4, 27]).contains("in {1, 4, 27}"))
     }
 
     @Test func readsOlderMailPageByPage() async throws {

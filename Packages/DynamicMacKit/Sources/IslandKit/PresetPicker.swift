@@ -87,15 +87,15 @@ private struct PresetTile: View {
     }
 
     private var sketch: some View {
-        let places = WidgetGrid.places(island.cards(of: preset)).filter { $0.row < preset.rows }
-        let (width, unit, gap) = (preset.width / 12, 5.2, 1.6)
+        let places = WidgetGrid.places(island.cards(of: preset)).filter { $0.row < 2 * preset.rows }
+        let (width, unit, gap) = (preset.width / 12, 1.8, 1.6)
         let column = (width - 6 - 2 * gap) / 3
-        let rows = Double(min(WidgetGrid.rows(places), preset.rows))
+        let rows = Double(min(WidgetGrid.units(places), 2 * preset.rows))
         return ZStack(alignment: .topLeading) {
             IslandShape(topRadius: 0, bottomRadius: 6 * preset.corners, flare: 3).fill(.black).padding(.horizontal, -3)
             ForEach(places.indices, id: \.self) { index in
                 let place = places[index]
-                let units = Double(min(place.card.units, preset.rows - place.row))
+                let units = Double(min(place.card.units, 2 * preset.rows - place.row))
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
                     .fill(.white.opacity(0.3))
                     .frame(
@@ -105,6 +105,6 @@ private struct PresetTile: View {
                         x: 3 + Double(place.column) * (column + gap), y: 8 + Double(place.row) * (unit + gap))
             }
         }
-        .frame(width: width, height: 11 + max(rows, 2) * (unit + gap) - gap, alignment: .topLeading)
+        .frame(width: width, height: 11 + max(rows, 4) * (unit + gap) - gap, alignment: .topLeading)
     }
 }
