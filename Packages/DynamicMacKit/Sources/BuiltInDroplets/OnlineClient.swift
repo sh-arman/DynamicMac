@@ -309,25 +309,47 @@ nonisolated struct OnlineClient: Sendable {
     private static let gmail = "https://gmail.googleapis.com/gmail/v1/users/me/"
     private static let graph = "https://graph.microsoft.com/v1.0/me/mailFolders/inbox"
 
+    /// One page of what came before the newest messages, and where the next one starts.
+    func older(_ token: OnlineTokens, of account: OnlineAccount, from cursor: String?) async throws -> (
+        messages: [MailDroplet.Message], next: String?
+    ) {
+        let size = MailDroplet.page
+        switch provider {
+        case .gmail:
+            func list(_ cursor: String?) async throws -> GmailList {
+                let place = cursor.map { "&pageToken=\($0.formEncoded)" } ?? ""
+                return try await get(
+                    Self.gmail + "messages?labelIds=INBOX&maxResults=\(size)\(place)&fields=messages/id,nextPageToken",
+                    token, as: GmailList.self)
+            }
+            // The first page was read without asking where it ends.
+            guard let start = try await cursor == nil ? list(nil).nextPageToken : cursor else { return ([], nil) }
+            let page = try await list(start)
+            var messages: [MailDroplet.Message] = []
+            for item in page.messages ?? [] {
+                if let message = try await gmailMessage(item.id, token, account) { messages.append(message) }
+            }
+            return (messages, page.nextPageToken)
+        case .outlook:
+            let start = cursor.flatMap(Int.init) ?? size
+            let messages = try await outlookList("&$top=\(size)&$skip=\(start)", token, account)
+            return (messages, messages.count == size ? String(start + size) : nil)
+        }
+    }
+
+    private nonisolated struct GmailList: Decodable {
+        nonisolated struct Item: Decodable { let id: String }
+        let messages: [Item]?
+        let nextPageToken: String?
+    }
+
     private func gmail(
         _ token: OnlineTokens, _ account: OnlineAccount, _ known: [MailDroplet.Message]
     ) async throws -> (unread: Int, messages: [MailDroplet.Message]) {
         nonisolated struct Label: Decodable { let messagesUnread: Int? }
-        nonisolated struct List: Decodable {
-            nonisolated struct Item: Decodable { let id: String }
-            let messages: [Item]?
-        }
-        nonisolated struct Message: Decodable {
-            nonisolated struct Header: Decodable { let name: String, value: String }
-            nonisolated struct Payload: Decodable { let headers: [Header]? }
-            let id: String
-            let internalDate: String
-            let labelIds: [String]?
-            let payload: Payload?
-        }
         func list(_ filter: String) async throws -> [String] {
             try await get(
-                Self.gmail + "messages?labelIds=INBOX\(filter)&fields=messages/id", token, as: List.self
+                Self.gmail + "messages?labelIds=INBOX\(filter)&fields=messages/id", token, as: GmailList.self
             ).messages?.map(\.id) ?? []
         }
         let count = try await get(Self.gmail + "labels/INBOX?fields=messagesUnread", token, as: Label.self)
@@ -336,41 +358,68 @@ nonisolated struct OnlineClient: Sendable {
         // Of the 25 latest, every unread one is also among the 25 latest unread ones.
         var messages: [MailDroplet.Message] = []
         for id in latest + unread.prefix(10).filter({ !latest.contains($0) }) {
-            let page = URL(string: "\(account.page)#inbox/\(id.formEncoded)")
-            if var old = known.first(where: { $0.page == page }) {
-                old.isUnread = unread.contains(id)
-                messages.append(old)
-                continue
-            }
-            let found: Message
-            do {
-                found = try await get(
-                    Self.gmail + "messages/\(id.formEncoded)?format=metadata&metadataHeaders=From"
-                        + "&metadataHeaders=Subject&metadataHeaders=Message-ID"
-                        + "&fields=id,internalDate,labelIds,payload/headers", token, as: Message.self)
-            } catch OnlineError.refused(404) {
-                // Deleted since the list was made.
-                continue
-            }
-            func header(_ name: String) -> String? {
-                found.payload?.headers?.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.value
-            }
-            messages.append(
-                MailDroplet.Message(
-                    id: Self.trimmed(header("Message-ID")) ?? found.id, subject: header("Subject") ?? "",
-                    sender: header("From") ?? "",
-                    date: Date(timeIntervalSince1970: (Double(found.internalDate) ?? 0) / 1000),
-                    account: account.address, page: page,
-                    isUnread: unread.contains(id),
-                    isImportant: found.labelIds?.contains("IMPORTANT") == true))
+            let page = Self.gmailPage(id, account)
+            let old = known.first { $0.page == page }
+            guard var message = try await old == nil ? gmailMessage(id, token, account) : old else { continue }
+            message.isUnread = unread.contains(id)
+            messages.append(message)
         }
         return (count.messagesUnread ?? unread.count, messages)
+    }
+
+    private static func gmailPage(_ id: String, _ account: OnlineAccount) -> URL? {
+        URL(string: "\(account.page)#inbox/\(id.formEncoded)")
+    }
+
+    /// - Returns: `nil` when it was deleted since the list was made.
+    private func gmailMessage(
+        _ id: String, _ token: OnlineTokens, _ account: OnlineAccount
+    ) async throws -> MailDroplet.Message? {
+        nonisolated struct Message: Decodable {
+            nonisolated struct Header: Decodable { let name: String, value: String }
+            nonisolated struct Payload: Decodable { let headers: [Header]? }
+            let id: String
+            let internalDate: String
+            let labelIds: [String]?
+            let payload: Payload?
+        }
+        let found: Message
+        do {
+            found = try await get(
+                Self.gmail + "messages/\(id.formEncoded)?format=metadata&metadataHeaders=From"
+                    + "&metadataHeaders=Subject&metadataHeaders=Message-ID"
+                    + "&fields=id,internalDate,labelIds,payload/headers", token, as: Message.self)
+        } catch OnlineError.refused(404) {
+            return nil
+        }
+        func header(_ name: String) -> String? {
+            found.payload?.headers?.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.value
+        }
+        return MailDroplet.Message(
+            id: Self.trimmed(header("Message-ID")) ?? found.id, subject: header("Subject") ?? "",
+            sender: header("From") ?? "",
+            date: Date(timeIntervalSince1970: (Double(found.internalDate) ?? 0) / 1000),
+            account: account.address, page: Self.gmailPage(id, account),
+            isUnread: found.labelIds?.contains("UNREAD") == true,
+            isImportant: found.labelIds?.contains("IMPORTANT") == true)
     }
 
     private func outlook(
         _ token: OnlineTokens, _ account: OnlineAccount
     ) async throws -> (unread: Int, messages: [MailDroplet.Message]) {
         nonisolated struct Folder: Decodable { let unreadItemCount: Int }
+        let folder = try await get(Self.graph + "?$select=unreadItemCount", token, as: Folder.self)
+        let latest = try await outlookList("&$top=25", token, account)
+        // Sorting by date needs the date in the filter too.
+        let unread = try await outlookList(
+            "&$top=10&$filter=" + "receivedDateTime ge 1970-01-02T00:00:00Z and isRead eq false".formEncoded, token,
+            account)
+        return (folder.unreadItemCount, latest + unread.filter { item in !latest.contains { $0.id == item.id } })
+    }
+
+    private func outlookList(
+        _ filter: String, _ token: OnlineTokens, _ account: OnlineAccount
+    ) async throws -> [MailDroplet.Message] {
         nonisolated struct List: Decodable {
             nonisolated struct Sender: Decodable {
                 nonisolated struct Address: Decodable { let name: String?, address: String? }
@@ -388,19 +437,9 @@ nonisolated struct OnlineClient: Sendable {
             }
             let value: [Item]
         }
-        func list(_ filter: String) async throws -> [List.Item] {
-            let fields = "id,subject,from,receivedDateTime,internetMessageId,webLink,isRead,importance"
-            let address = "\(Self.graph)/messages?$select=\(fields)&$orderby=receivedDateTime%20desc\(filter)"
-            let found: List = try await get(address, token, as: List.self)
-            return found.value
-        }
-        let folder = try await get(Self.graph + "?$select=unreadItemCount", token, as: Folder.self)
-        let latest = try await list("&$top=25")
-        // Sorting by date needs the date in the filter too.
-        let unread = try await list(
-            "&$top=10&$filter=" + "receivedDateTime ge 1970-01-02T00:00:00Z and isRead eq false".formEncoded)
-        let items = latest + unread.filter { item in !latest.contains { $0.id == item.id } }
-        let messages = items.map { item in
+        let fields = "id,subject,from,receivedDateTime,internetMessageId,webLink,isRead,importance"
+        let address = "\(Self.graph)/messages?$select=\(fields)&$orderby=receivedDateTime%20desc\(filter)"
+        return try await get(address, token, as: List.self).value.map { item in
             MailDroplet.Message(
                 id: Self.trimmed(item.internetMessageId) ?? item.id, subject: item.subject ?? "",
                 sender: item.from?.emailAddress?.name ?? item.from?.emailAddress?.address ?? "",
@@ -408,7 +447,6 @@ nonisolated struct OnlineClient: Sendable {
                 page: item.webLink.flatMap(URL.init).flatMap { $0.scheme == "https" ? $0 : nil } ?? account.page,
                 isUnread: item.isRead != true, isImportant: item.importance == "high")
         }
-        return (folder.unreadItemCount, messages)
     }
 
     /// The events of the main calendar between two dates. Descriptions and guests are not asked for.

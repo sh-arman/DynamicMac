@@ -46,7 +46,7 @@ public struct MailBoard: View {
         }
         .padding(Spacing.card)
         .cardSurface(radius: Radius.widget)
-        .whileVisible { await droplet.watch(isReader: true) }
+        .whileVisible { await droplet.watch() }
         .onChange(of: droplet.sources.map(\.id)) { _, ids in
             if !ids.contains(source) { source = MailDroplet.everything }
         }
@@ -93,6 +93,8 @@ public struct MailBoard: View {
                             droplet.open(message.url)
                         }
                     }
+                    // With a filter, few rows would show, and it would go through the whole mailbox.
+                    if found.count == latest.count { OlderMail(droplet: droplet, source: source) }
                 }
             }
         }

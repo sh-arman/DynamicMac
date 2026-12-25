@@ -32,6 +32,7 @@ struct MailWidget: View {
     let droplet: MailDroplet
 
     var body: some View {
+        let messages = droplet.latest(in: droplet.source)
         VStack(alignment: .leading, spacing: Spacing.snug) {
             WidgetHeader(info: info, open: ("Open Mail", { droplet.open() })) {
                 if droplet.isReady, droplet.unread > 0 {
@@ -53,16 +54,17 @@ struct MailWidget: View {
                 ) {
                     Button("Connect") { Task { await droplet.online.signIn(to: account.provider) } }
                 }
-            } else if !droplet.messages.isEmpty {
-                ViewThatFits(in: .vertical) {
-                    ForEach([5, 4, 3, 2, 1], id: \.self) { count in
-                        VStack(spacing: Spacing.small) { ForEach(droplet.messages.prefix(count)) { row($0) } }
+            } else if !messages.isEmpty {
+                ScrollView {
+                    LazyVStack(spacing: Spacing.small) {
+                        ForEach(messages) { row($0) }
+                        OlderMail(droplet: droplet, source: droplet.source)
                     }
                 }
+                // Another account starts at its newest message.
+                .id(droplet.source)
             } else if droplet.isReady {
-                Prompt(
-                    droplet.unread == 0 ? "No unread mail." : "Nothing new in the latest messages.",
-                    symbol: "checkmark.circle.fill")
+                Prompt("No mail.", symbol: "checkmark.circle.fill")
             } else {
                 setup
             }
@@ -123,10 +125,18 @@ struct MailWidget: View {
                     .foregroundStyle(.white)
                     .frame(width: 28, height: 28)
                     .background(Self.color(of: message.name).gradient, in: .circle)
+                    .opacity(message.isUnread ? 1 : 0.55)
+                    .overlay(alignment: .topLeading) {
+                        if message.isUnread {
+                            Circle().fill(.tint).stroke(.background, lineWidth: 1.5).frame(width: 10, height: 10)
+                                .offset(x: -2, y: -2)
+                        }
+                    }
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: Spacing.snug) {
-                        Text(message.name).font(.cardTitle).lineLimit(1)
+                        Text(message.name).font(.cardTitle).fontWeight(message.isUnread ? .semibold : .regular)
+                            .foregroundStyle(message.isUnread ? .primary : .secondary).lineLimit(1)
                         Spacer(minLength: 0)
                         Text(message.date, format: .relative(presentation: .numeric, unitsStyle: .narrow))
                             .font(.detail).foregroundStyle(.tertiary).fixedSize()
@@ -139,6 +149,7 @@ struct MailWidget: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityValue(message.isUnread ? "Unread" : "Read")
         .accessibilityHint("Opens the message")
     }
 
@@ -146,5 +157,19 @@ struct MailWidget: View {
     private static func color(of name: String) -> Color {
         let colors: [Color] = [.blue, .purple, .pink, .orange, .green, .teal, .indigo]
         return colors[name.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % colors.count }]
+    }
+}
+
+/// The end of a list of mail. It reads the next page when someone gets there.
+struct OlderMail: View {
+    let droplet: MailDroplet
+    let source: String
+
+    var body: some View {
+        if droplet.hasOlder(in: source) {
+            ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(.vertical, Spacing.tiny)
+                .task(id: droplet.pagesRead) { await droplet.loadOlder(in: source) }
+                .accessibilityLabel("Reading older mail")
+        }
     }
 }

@@ -13,7 +13,7 @@ Each line is a limit of macOS, of a provider, or of this version. The app says t
 | Gmail | Search covers the newest messages, not the whole mailbox | The smallest permission, without the text of messages, does not allow a search at Google |
 | Gmail | Google shows a warning page at sign-in, and only test users can sign in at first | The app is not verified by Google |
 | Outlook | No sign-in in the app itself. The free way goes through macOS: add the account as Microsoft Exchange in Internet Accounts, then connect Apple Mail or Apple Calendar | The app has no registration with Microsoft. The code for it is there and tested against made-up answers only |
-| Apple Mail | Read only while Mail is open, the 25 newest messages | The scripts of Mail are the only public way, and a longer list takes too long |
+| Apple Mail | Read only while Mail is open, 25 messages at a time as you scroll | The scripts of Mail are the only public way, and a longer list takes too long |
 | Apple Mail | "Important" means flagged | Mail has no other mark |
 | Google and Outlook calendars | Events are shown, not changed | Changing them needs a wider permission. Add the account to macOS to change its events here |
 | Google and Outlook calendars | Only the main calendar, without guests and descriptions | The least that is needed is asked for |

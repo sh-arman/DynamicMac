@@ -40,7 +40,7 @@ public nonisolated struct MailPreferences: Preferences {
 public final class MailDroplet: Droplet {
     public let info = DropletInfo(
         id: "mail", name: "Mail", symbol: "envelope.fill",
-        summary: "Unread messages from Gmail, Outlook and Apple Mail.",
+        summary: "Your mail from Gmail, Outlook and Apple Mail.",
         placement: .widget, startsWide: true)
 
     nonisolated struct Message: Identifiable, Equatable {
@@ -77,7 +77,7 @@ public final class MailDroplet: Droplet {
         var unread = 0
         /// What the source said, before accounts were left out.
         var total = 0
-        /// Unread ones, and also the newest others as far as the source told.
+        /// The newest ones, and those before them that are unread.
         var messages: [Message] = []
         /// Everything seen before, or `nil` before the first look.
         var known: Set<String>?
@@ -85,6 +85,15 @@ public final class MailDroplet: Droplet {
         var problem: OnlineError?
     }
 
+    /// What came before the newest messages, a page at a time while someone scrolls.
+    private struct Older {
+        var messages: [Message] = []
+        /// Where the next page starts.
+        var cursor: String?
+        var hasEnded = false
+    }
+
+    nonisolated static let page = 25
     nonisolated static let everything = "all"
     nonisolated static let mailApp = "mail"
     static let bundleID = "com.apple.mail"
@@ -95,6 +104,10 @@ public final class MailDroplet: Droplet {
     private(set) var access: Automation.Access?
     /// By `mailApp` or the id of an account.
     private(set) var inboxes: [String: Inbox] = [:]
+    private var older: [String: Older] = [:]
+    /// Counts the pages, also those that could not be read.
+    private(set) var pagesRead = 0
+    @ObservationIgnored private var isPaging = false
     /// The accounts in the Mail app.
     private(set) var accounts: [String] = []
     /// Mail was open and allowed, but did not answer the last time.
@@ -106,8 +119,6 @@ public final class MailDroplet: Droplet {
     @ObservationIgnored private var readUntil = Date.distantPast
     /// How many cards are on the screen.
     @ObservationIgnored private var watchers = 0
-    /// How many inbox pages are on the screen. They also show what was read.
-    @ObservationIgnored private var readers = 0
     @ObservationIgnored private var pace = Pace.full
     @ObservationIgnored private let present: (IslandNotice) -> Void
 
@@ -145,18 +156,58 @@ public final class MailDroplet: Droplet {
 
     var unread: Int { shown.reduce(0) { $0 + $1.unread } }
 
-    /// The unread ones, for the card.
-    var messages: [Message] { Self.merged(shown).filter(\.isUnread) }
+    private func ids(in source: String) -> [String] {
+        sources.map(\.id).filter { [Self.everything, $0].contains(source) }
+    }
 
-    /// The newest messages of one source, or of all.
+    /// The newest messages of one source, or of all, and the older ones that were asked for.
     func latest(in source: String) -> [Message] {
-        Self.merged(sources.filter { [Self.everything, $0.id].contains(source) }.compactMap { inboxes[$0.id] })
+        let shown = ids(in: source)
+        return Self.merged(shown.compactMap { inboxes[$0]?.messages } + shown.compactMap { older[$0]?.messages })
+    }
+
+    /// Whether there may be more before the messages shown.
+    func hasOlder(in source: String) -> Bool { ids(in: source).contains(where: isOpenEnded) }
+
+    private func isOpenEnded(_ id: String) -> Bool {
+        inboxes[id]?.messages.isEmpty == false && older[id]?.hasEnded != true
+    }
+
+    /// Reads one more page from each source.
+    func loadOlder(in source: String) async {
+        guard !isPaging else { return }
+        isPaging = true
+        defer {
+            isPaging = false
+            pagesRead += 1
+        }
+        for id in ids(in: source) where isOpenEnded(id) {
+            let found = await olderPage(of: id, from: older[id]?.cursor)
+            guard !Task.isCancelled else { return }
+            let hidden = id == Self.mailApp ? settings.hiddenAccounts : []
+            older[id, default: Older()].messages += found?.messages.filter { !hidden.contains($0.account) } ?? []
+            older[id]?.cursor = found?.next
+            // Without an answer it stops too, until the list is opened again.
+            older[id]?.hasEnded = found?.next == nil
+        }
+    }
+
+    private func olderPage(of id: String, from cursor: String?) async -> (messages: [Message], next: String?)? {
+        if let account = connected.first(where: { $0.id == id }) {
+            return try? await online.ask(account) { try await $0.older($1, of: account, from: cursor) }
+        }
+        let first = cursor.flatMap(Int.init) ?? Self.page + 1
+        guard access == .granted, Automation.isRunning(Self.bundleID),
+            let result = await Automation.run(Self.script(from: first), in: Self.bundleID)?.items, result.count == 3
+        else { return nil }
+        let rows = result[2].items
+        return (rows.compactMap(Self.message), rows.count == Self.page ? String(first + Self.page) : nil)
     }
 
     /// A message that two sources have counts once.
-    private static func merged(_ inboxes: [Inbox]) -> [Message] {
+    private static func merged(_ lists: [[Message]]) -> [Message] {
         var seen: Set<String> = []
-        return inboxes.flatMap(\.messages).filter { seen.insert($0.id).inserted }.sorted { $0.date > $1.date }
+        return lists.joined().filter { seen.insert($0.id).inserted }.sorted { $0.date > $1.date }
     }
 
     /// What the inbox page shows. Every word has to be in the sender, the subject or the account.
@@ -246,12 +297,12 @@ public final class MailDroplet: Droplet {
     }
 
     /// Keeps the card, or the page with all messages, current while it is on the screen.
-    func watch(isReader: Bool = false) async {
+    func watch() async {
         watchers += 1
-        if isReader { readers += 1 }
         defer {
             watchers -= 1
-            if isReader { readers -= 1 }
+            // The next look starts at the top again.
+            if watchers == 0 { older = [:] }
         }
         await refresh(olderThan: 60)
         while !Task.isCancelled {
@@ -263,7 +314,7 @@ public final class MailDroplet: Droplet {
 
     public func stop() {
         pause()
-        (inboxes, didFail) = ([:], false)
+        (inboxes, older, didFail) = ([:], [:], false)
     }
 
     public func setAwake(_ isAwake: Bool) {
@@ -310,7 +361,7 @@ public final class MailDroplet: Droplet {
         }
         access = await Automation.access(to: Self.bundleID, asking: false)
         guard access == .granted else { return }
-        let result = await Automation.run(readers > 0 ? Self.fullScript : Self.script, in: Self.bundleID)?.items ?? []
+        let result = await Automation.run(Self.script(from: 1), in: Self.bundleID)?.items ?? []
         // It may have been turned off while Mail was thinking.
         guard task != nil, settings.usesMailApp else { return }
         didFail = result.count != 3
@@ -408,30 +459,25 @@ public final class MailDroplet: Droplet {
             isUnread: !values[5].booleanValue, isImportant: values[6].booleanValue)
     }
 
-    private static let script = makeScript(withRead: false)
-    private static let fullScript = makeScript(withRead: true)
-
-    /// Looks only at the newest messages, so a large inbox stays fast. Never reads the text of a message.
-    private static func makeScript(withRead: Bool) -> String {
+    /// Reads one page, so a large inbox stays fast. Never reads the text of a message.
+    static func script(from first: Int) -> String {
         """
-        set messageCount to count messages of inbox
-        if messageCount > 25 then set messageCount to 25
+        set firstMessage to \(first)
+        set lastMessage to count messages of inbox
+        if lastMessage > firstMessage + \(page - 1) then set lastMessage to firstMessage + \(page - 1)
         set foundMessages to {}
-        if messageCount > 0 then
+        if lastMessage ≥ firstMessage then
             set {messageIDs, messageSubjects, messageSenders, messageDates, messageStates, messageFlags} to ¬
                 {message id, subject, sender, date received, read status, flagged status} ¬
-                    of messages 1 thru messageCount of inbox
-            repeat with i from 1 to messageCount
-                if \(withRead) or not (item i of messageStates) then
-                    set accountName to ""
-                    try
-                        set accountName to name of account of mailbox of message i of inbox
-                    end try
-                    set end of foundMessages to {item i of messageIDs, item i of messageSubjects, ¬
-                        item i of messageSenders, item i of messageDates, accountName, ¬
-                        item i of messageStates, item i of messageFlags}
-                    if (count foundMessages) is \(withRead ? 25 : 10) then exit repeat
-                end if
+                    of messages firstMessage thru lastMessage of inbox
+            repeat with i from 1 to count messageIDs
+                set accountName to ""
+                try
+                    set accountName to name of account of mailbox of message (firstMessage + i - 1) of inbox
+                end try
+                set end of foundMessages to {item i of messageIDs, item i of messageSubjects, ¬
+                    item i of messageSenders, item i of messageDates, accountName, ¬
+                    item i of messageStates, item i of messageFlags}
             end repeat
         end if
         return {unread count of inbox, name of every account, foundMessages}

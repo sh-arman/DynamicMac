@@ -590,6 +590,11 @@ struct AppShellTests {
                     date: .now.addingTimeInterval(-4000 * Double($0)), account: account.address, page: account.page,
                     isUnread: $0 == 0, isImportant: $0 == 1)
             })
+        for width in [472, 227] as [CGFloat] {
+            let card = mail.makeView().padding(Spacing.card).cardSurface(radius: Radius.widget)
+                .background(.black).colorScheme(.dark)
+            try await draw("Mail card \(Int(width))", CGSize(width: width, height: 202), AnyView(card), container)
+        }
         let inbox = AnyView(MailBoard(droplet: mail).padding().background(.background))
         try await draw("Mail connected", CGSize(width: 860, height: 600), inbox, container)
         let calendar = CalendarDroplet(defaults: defaults, online: online) { _ in }
@@ -932,7 +937,7 @@ struct AppShellTests {
                 account: account.address, page: account.page)
         }
         mail.update(account.id, total: 40, found: [message("1", 5), message("2", 1)])
-        #expect(mail.messages.map(\.id) == ["2", "1"])
+        #expect(mail.latest(in: mail.source).map(\.id) == ["2", "1"])
         #expect(mail.unread == 40)
         #expect(notices == 0)
         mail.update(account.id, total: 41, found: [message("3", 0), message("2", 1)])
@@ -946,7 +951,7 @@ struct AppShellTests {
         mail.settings.source = account.id
         await online.signOut(of: account)
         #expect(mail.source == MailDroplet.everything)
-        #expect(mail.messages.isEmpty)
+        #expect(mail.latest(in: mail.source).isEmpty)
     }
 
     @Test func theInboxPageFindsMessages() {
@@ -963,12 +968,51 @@ struct AppShellTests {
         }
         #expect(ids() == ["1", "2"] && ids(isUnread: true) == ["1"] && ids(isImportant: true) == ["1"])
         #expect(ids("resume ada") == ["1"] && ids("work") == ["1", "2"] && ids("nothing").isEmpty)
-        // Mail that was read already is not new, and not on the card.
+        // Mail that was read already is not new.
         var notices = 0
         let mail = MailDroplet(defaults: defaults, online: OnlineAccounts(defaults: defaults)) { _ in notices += 1 }
         mail.update(total: 0, found: [])
         mail.update(total: 0, found: [all[1]])
-        #expect(notices == 0 && mail.messages.isEmpty)
+        #expect(notices == 0 && mail.unread == 0)
+    }
+
+    @Test func readsOlderMailPageByPage() async throws {
+        // Three pages of one message each. The newest page is there already.
+        let load: OnlineClient.Load = { request in
+            let url = try #require(request.url)
+            let query = url.query() ?? ""
+            let answer =
+                switch url.path() {
+                case "/gmail/v1/users/me/messages":
+                    if query.contains("pageToken=c") {
+                        #"{"messages":[{"id":"g3"}]}"#
+                    } else if query.contains("pageToken=b") {
+                        #"{"messages":[{"id":"g2"}],"nextPageToken":"c"}"#
+                    } else {
+                        #"{"messages":[{"id":"g1"}],"nextPageToken":"b"}"#
+                    }
+                case "/gmail/v1/users/me/messages/g2": #"{"id":"g2","internalDate":"2000","labelIds":["UNREAD"]}"#
+                case "/gmail/v1/users/me/messages/g3": #"{"id":"g3","internalDate":"1000","labelIds":["INBOX"]}"#
+                default: "{}"
+                }
+            return (Data(answer.utf8), 200)
+        }
+        let online = OnlineAccounts(defaults: defaults, vault: TestVault(), load: load)
+        let mail = MailDroplet(defaults: defaults, online: online) { _ in }
+        mail.settings.usesMailApp = false
+        try await online.add(Self.tokens(), from: .gmail)
+        let account = OnlineAccount(provider: .gmail, address: "a@example.com")
+        #expect(!mail.hasOlder(in: mail.source))
+        mail.update(
+            account.id, total: 0,
+            found: [.init(id: "g1", subject: "", sender: "Ada", date: .now, account: "", isUnread: false)])
+        await mail.loadOlder(in: mail.source)
+        #expect(mail.latest(in: mail.source).map(\.id) == ["g1", "g2"] && mail.hasOlder(in: mail.source))
+        await mail.loadOlder(in: mail.source)
+        #expect(mail.latest(in: mail.source).map(\.id) == ["g1", "g2", "g3"])
+        #expect(mail.latest(in: mail.source).map(\.isUnread) == [false, true, false])
+        #expect(!mail.hasOlder(in: mail.source) && mail.pagesRead == 2)
+        #expect(MailDroplet.script(from: 26).contains("set firstMessage to 26"))
     }
 
     @Test func anEndedPassIsRenewedAtOnce() async throws {
