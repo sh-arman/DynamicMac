@@ -56,6 +56,25 @@ Something else was drawing during the first run of 1.0.0, so compare with its se
 
 **Better:** the graphics chip while a song plays. The title now scrolls once, and the bars jump together three times a second.
 
-**Worse:** the CPU of the app while a song plays. Suspected: the new grid and the System card measured several layouts for each new number. Changed since, to be measured.
+**Worse:** the CPU share of the app while a song plays.
+
+### After keeping the places of the cards (3e6733d)
+
+| Island open 60 s with a song | 1.0.0 | 1a4c03b | 3e6733d |
+| --- | --- | --- | --- |
+| CPU of the app | 0.71 / 0.72% | 1.11 / 1.11% | 1.01 / 1.02% |
+| Instructions, million/s | 11.2 / 10.8 | 12.2 / 12.0 | 9.2 / 9.2 |
+| Energy of the app | 1.36 / 1.41 mW | 1.57 / 1.52 mW | 1.27 / 1.19 mW |
+
+The app now does about 16% less work and uses about 11% less energy than 1.0.0, but its share of processor time is higher, because each instruction takes longer. The reason is not proven. A share of time says less here than instructions and energy.
+
+| Without a song | Build 34 | 3e6733d |
+| --- | --- | --- |
+| Island open, CPU | 0.39 / 0.43% | 0.35 / 0.36% |
+| Island open, graphics chip | 2.2 / 2.4% | 0.6 / 0.4% |
+| Opens and closes 20 times, CPU | 26.5 / 26.6% | 24.0 / 24.1% |
+| The same, energy of the app | 84 / 91 mW | 65 / 63 mW |
+
+**Memory:** opening and closing the island 20, 40 and 80 times leaves 127,756, 127,759 and 127,797 small blocks, and `leaks` finds none. A song and the pages were not part of this check.
 
 **Still open:** WindowServer stays at about 45% while the island moves, even when the island is empty. So the cards are not the cause.
