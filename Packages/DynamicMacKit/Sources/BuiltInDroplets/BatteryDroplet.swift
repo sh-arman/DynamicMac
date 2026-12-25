@@ -240,7 +240,9 @@ struct Share: View {
         HStack(alignment: .firstTextBaseline, spacing: 1) {
             Text(percent.map(String.init) ?? "–").font(.system(size: 18, weight: .semibold)).monospacedDigit()
                 .contentTransition(.numericText())
-            Text(verbatim: "%").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+            if percent != nil {
+                Text(verbatim: "%").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+            }
         }
         .lineLimit(1)
         .fixedSize()

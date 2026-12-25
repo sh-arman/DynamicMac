@@ -40,9 +40,9 @@ private struct RoundAction: ButtonStyle {
         var body: some View {
             let strength = isWorking ? 0 : configuration.isPressed ? 0.42 : isHovered && isEnabled ? 0.3 : 0.18
             configuration.label
-                .background(.teal.opacity(strength), in: .circle)
+                .background(.blue.opacity(strength), in: .circle)
                 .overlay {
-                    Circle().strokeBorder(.teal.opacity(isWorking ? 0 : isHovered && isEnabled ? 0.7 : 0.35))
+                    Circle().strokeBorder(.blue.opacity(isWorking ? 0 : isHovered && isEnabled ? 0.7 : 0.35))
                 }
                 .scaleEffect(configuration.isPressed ? 0.93 : 1)
                 .opacity(isEnabled ? 1 : 0.4)
@@ -92,7 +92,7 @@ public struct QuickCleanPanel: View {
         HStack(spacing: Spacing.small) {
             if cleaner.needsQuickFolder {
                 Text(cleaner.quickProblem ?? "Allow the caches folder once. Files go to the Trash.")
-                    .font(Self.note).foregroundStyle(.secondary).lineLimit(3).minimumScaleFactor(0.8)
+                    .font(Self.note).foregroundStyle(.secondary).lineLimit(5).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
                 Button("Allow…", action: allow).buttonStyle(TintedCapsule()).fixedSize()
                     .accessibilityLabel("Allow App Caches…")
@@ -100,7 +100,7 @@ public struct QuickCleanPanel: View {
                 let (title, detail) = texts
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title).font(.cardTitle).monospacedDigit().contentTransition(.numericText()).lineLimit(1)
-                    Text(detail).font(Self.note).foregroundStyle(.secondary).lineLimit(1)
+                    Text(detail).font(Self.note).foregroundStyle(.secondary).lineLimit(2)
                 }
                 .minimumScaleFactor(0.7)
                 .layoutPriority(1)
@@ -151,7 +151,7 @@ private struct CleanSymbol: View {
 
     var body: some View {
         let isDone = phase == .finished
-        let color = isDone ? Color.green : .teal
+        let color = isDone ? Color.green : .blue
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height)
             let circle = Circle().inset(by: side * Ring.line / 2)
@@ -204,7 +204,7 @@ private struct Turning<Content: View>: View {
 
 /// Like the buttons of the timer card.
 private struct TintedCapsule: ButtonStyle {
-    var color = Color.teal
+    var color = Color.blue
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

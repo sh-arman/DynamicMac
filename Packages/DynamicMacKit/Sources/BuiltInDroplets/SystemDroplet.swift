@@ -383,16 +383,18 @@ extension SystemPreferences.Value {
 public struct SystemTool {
     let name: String
     let detail: String
+    /// The detail in one word, for a narrow card.
+    let short: String
     let button: AnyView
     let panel: AnyView
     let close: AnyView
     let isActive: () -> Bool
 
     public init(
-        name: String, detail: String, button: some View, panel: some View, close: some View,
+        name: String, detail: String, short: String, button: some View, panel: some View, close: some View,
         isActive: @escaping () -> Bool
     ) {
-        (self.name, self.detail, self.isActive) = (name, detail, isActive)
+        (self.name, self.detail, self.short, self.isActive) = (name, detail, short, isActive)
         (self.button, self.panel, self.close) = (AnyView(button), AnyView(panel), AnyView(close))
     }
 }
@@ -416,6 +418,7 @@ private struct SystemWidget: View {
         }
     }
 
+    private static let value = Font.system(size: 12, weight: .semibold)
     private static let note = Font.system(size: 10.5, weight: .medium)
 
     var body: some View {
@@ -452,8 +455,11 @@ private struct SystemWidget: View {
                         tool.button
                     } texts: {
                         // The button says it by itself.
-                        Text(tool.name).font(room == .wide ? .cardTitle : Self.note)
-                            .foregroundStyle(room == .wide ? .primary : .secondary).accessibilityHidden(true)
+                        Group {
+                            Text(tool.name).font(room == .wide ? .cardTitle : Self.value)
+                            if room == .narrow { Text(tool.short).font(Self.note).foregroundStyle(.secondary) }
+                        }
+                        .accessibilityHidden(true)
                     }
                 }
             }
@@ -471,7 +477,7 @@ private struct SystemWidget: View {
             if room == .wide {
                 Share(value.map { Int(($0 * 100).rounded()) })
             } else {
-                Text(share).font(.system(size: 12, weight: .semibold)).monospacedDigit()
+                Text(share).font(Self.value).monospacedDigit()
             }
             if room != .small { Text(name).font(Self.note).foregroundStyle(.secondary) }
         }
@@ -486,30 +492,39 @@ private struct SystemWidget: View {
         _ room: Room, detail: String, @ViewBuilder circle: () -> some View, @ViewBuilder texts: () -> some View
     ) -> some View {
         let circle = circle().frame(width: room.ring, height: room.ring)
+        // The panel of the tool needs the room.
+        let isShort = tool?.isActive() == true
         if room == .wide {
             VStack(alignment: .leading, spacing: Spacing.tiny) {
                 HStack(spacing: Spacing.small) {
                     circle
                     VStack(alignment: .leading, spacing: -1) { texts() }
                 }
-                Text(detail).font(Self.note).monospacedDigit().foregroundStyle(.secondary)
+                if !isShort { Text(detail).font(Self.note).monospacedDigit().foregroundStyle(.secondary) }
             }
             .lineLimit(1).minimumScaleFactor(0.8)
+            // Otherwise the texts would shrink to give the graph more height.
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             VStack(spacing: Spacing.hair) {
                 circle
-                // The panel of the tool needs the room.
-                if tool?.isActive() != true { texts() }
+                if !isShort { VStack(spacing: -1) { texts() } }
             }
             .lineLimit(1).minimumScaleFactor(0.8)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
         }
     }
 
     private func graph(_ room: Room) -> some View {
         let graph = droplet.settings.graph
-        let line = graph.line(droplet.history.suffix(SystemDroplet.shortCapacity))
+        var line = graph.line(droplet.history.suffix(SystemDroplet.shortCapacity))
+        if graph == .processor {
+            // A calm processor would be a flat line in so little height.
+            let top = max(line.max() ?? 0, 0.3)
+            line = line.map { $0 / top }
+        }
         return HStack(spacing: Spacing.small) {
             // Until it is full, the line spreads over the whole width.
             Sparkline(line, capacity: line.count, color: graph.color)

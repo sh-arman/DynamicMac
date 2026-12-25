@@ -164,11 +164,16 @@ public struct Sparkline: View {
             }
             var line = Path()
             line.move(to: points[0])
-            // Level at every value, so the curve never shows more or less than was measured.
-            for (from, to) in zip(points, points.dropFirst()) {
-                let middle = (from.x + to.x) / 2
+            // Level at every peak and never steeper than its neighbors, so the curve shows no more or less than was
+            // measured.
+            let rises = zip(points, points.dropFirst()).map { $1.y - $0.y }
+            let inner = zip(rises, rises.dropFirst()).map { $0 * $1 > 0 ? 2 * $0 * $1 / ($0 + $1) : 0 }
+            let slopes = rises.prefix(1) + inner + rises.suffix(1)
+            for index in rises.indices {
+                let (from, to) = (points[index], points[index + 1])
                 line.addCurve(
-                    to: to, control1: CGPoint(x: middle, y: from.y), control2: CGPoint(x: middle, y: to.y))
+                    to: to, control1: CGPoint(x: from.x + step / 3, y: from.y + slopes[index] / 3),
+                    control2: CGPoint(x: to.x - step / 3, y: to.y - slopes[index + 1] / 3))
             }
             var area = line
             area.addLine(to: CGPoint(x: size.width, y: size.height))
