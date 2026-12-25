@@ -1277,6 +1277,8 @@ struct AppShellTests {
         // A second container reads what was saved, not what is in memory.
         let again = makeContainer()
         for container in [container, again] {
+            // Follows the Mac, which may be in Low Power Mode right now.
+            container.appearance.savesPower = false
             #expect(container.general.values == GeneralPreferences())
             #expect(container.tools.timer.settings.values == TimerPreferences())
             #expect(container.tools.battery.settings.values == BatteryPreferences())
