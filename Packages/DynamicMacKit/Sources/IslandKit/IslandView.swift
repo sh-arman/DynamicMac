@@ -123,8 +123,9 @@ struct IslandView: View {
                 // Laid out once at its final size, which keeps opening cheap.
                 let size = controller.openSize
                 ExpandedIsland(controller: controller)
-                    // Moves as one. Otherwise every part inside is placed again for each step.
+                    // Moves as one picture. Otherwise every part inside is placed and drawn again for each step.
                     .geometryGroup()
+                    .compositingGroup()
                     .frame(width: size.width, height: size.height)
                     .animation(nil, value: size)
                     .transition(emerging(width: size.width))

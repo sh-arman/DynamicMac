@@ -408,6 +408,10 @@ private struct SystemWidget: View {
     private enum Room {
         case wide, tight, narrow, small
 
+        init(width: CGFloat) {
+            self = width >= 380 ? .wide : width >= 310 ? .tight : width >= 185 ? .narrow : .small
+        }
+
         var isFlat: Bool { self == .wide || self == .tight }
         var hasNotes: Bool { self == .wide || self == .narrow }
 
@@ -424,13 +428,11 @@ private struct SystemWidget: View {
     private static let note = Font.system(size: 10.5, weight: .medium)
 
     var body: some View {
-        // The ideal width decides, so that a longer number does not change the layout.
-        ViewThatFits(in: .horizontal) {
-            flat(.wide).frame(idealWidth: 380, maxWidth: .infinity)
-            // Two columns of a narrow island. Texts below the rings would need a taller card.
-            flat(.tight).frame(idealWidth: 310, maxWidth: .infinity)
-            content(.narrow).frame(idealWidth: 185, maxWidth: .infinity)
-            content(.small)
+        // Only the layout that fits is there. Trying several would measure all of them again for each new number.
+        GeometryReader { proxy in
+            let room = Room(width: proxy.size.width)
+            Group { if room.isFlat { flat(room) } else { content(room) } }
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
         .whileVisible { await droplet.watch() }
         .whileVisible { await droplet.power.watch() }
