@@ -1,11 +1,11 @@
 # Functional test report
 
-State on 26 December 2026, version 1.1.0 (42), commit 0633782. Mac: MacBook Pro 16-inch 2023, M2 Pro, macOS 27.3. The app in the release is built from this code; later commits change documents only.
+State on 26 December 2026, version 1.2.0 (47), commit a0590aa. Mac: MacBook Pro 16-inch 2023, M2 Pro, macOS 27.3. The app in the release is built from this code; later commits change documents only.
 
 | Word | Meaning |
 | --- | --- |
-| Pass (auto) | An automatic test of the logic passes, 206 in all. Nobody clicked it in this version |
-| Pass (click) | The click-through did it on this version, with made-up data on a cloud Mac without a notch, macOS 27 (run 51881676185, again on 1.1.1 build 45 in run 51901230337) |
+| Pass (auto) | An automatic test of the logic passes, 222 in all. Nobody clicked it in this version |
+| Pass (click) | The click-through did it on this version, with made-up data on a cloud Mac without a notch, macOS 27 (run 51918707389) |
 | Pass (person) | A person did it. The build is named |
 | Older | It passed on an older build and was not repeated |
 | Open | Not tested |
@@ -14,7 +14,8 @@ State on 26 December 2026, version 1.1.0 (42), commit 0633782. Mac: MacBook Pro 
 
 | Module | Check | Result |
 | --- | --- | --- |
-| Start | The app from the DMG starts on empty data, runs 20 seconds and quits without a crash report | Older, build 31. Build 40 was installed on the Mac and runs |
+| Start | The app from the DMG starts on empty data, runs 20 seconds and quits without a crash report | Pass on Arman's Mac with a test copy of build 47 |
+| Start | The warning of macOS at the first opening, then Open Anyway | Pass (person), Arman, 1.1.1 from Homebrew |
 | Island | States, layout, swipes, notices | Pass (auto). Pass (click) |
 | Island | Beside the real notch, two displays, full-screen video | Open |
 | Island | The Overview layout, and the dashboard with the same cards | Pass (click), without connected accounts. With made-up mail and events: seen in drawn pictures |
@@ -35,7 +36,7 @@ State on 26 December 2026, version 1.1.0 (42), commit 0633782. Mac: MacBook Pro 
 | Mail | Gmail with a real account, signing in inside the app | Pass (person), Arman, 1.1.1 build 43, with the new project at Google |
 | Mail | Outlook sign-in in the app | Unsupported. The way through macOS, for Outlook and Gmail: Open |
 | Calendar | Events, repeats, time zones, meeting links | Pass (auto) |
-| Calendar | Real calendars on this Mac | Blocked. macOS has no permission for it yet |
+| Calendar | Real calendars on this Mac | Events and mail show. Pass (person), Arman, 1.1.1. Adding and changing real events: Open |
 | System monitor | Readings and their limits | Pass (auto). Pass (click) |
 | System card | Battery level and state | Pass (auto). Compared with `pmset` once at 80%, plugged in. Unplugging and charging live: Open |
 | System card | Clean, before the folder is allowed | Pass (click) |

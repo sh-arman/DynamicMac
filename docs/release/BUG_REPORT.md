@@ -1,6 +1,6 @@
 # Bug report
 
-25 December 2026. "Read" means found in the code and not yet seen while the app runs.
+25 December 2026, states brought up to 1.2.0 on 26 December. "Read" means found in the code and not yet seen while the app runs.
 
 | ID | Bug | Weight | Found by | State |
 | --- | --- | --- | --- | --- |
@@ -19,10 +19,11 @@
 | R13 | After a quick clean, the X on the system card still says Stop to the pointer and VoiceOver, because the views never hear that the work is over (`Cleaner.task`) | Low | Click-through in the cloud | Fixed, test `viewsHearThatTheWorkIsOver` fails without the fix and passes with it; the click-through passes |
 | R14 | The unread dot of the mail card is cut off by the scrolling list | Low | Pictures | Fixed, seen in the pictures |
 
-## Reported by Arman and not confirmed as solved
+## Reported by Arman
 
 | Report | State |
 | --- | --- |
-| Gmail sign-in fails | The error 403 came from the project at Google. Build 28 and later name the reason on the Mail page. Needs another try by Arman |
+| Gmail sign-in fails | Solved in 1.1.1 with a new project at Google. Confirmed by Arman |
 | The app feels heavy | See R6 and R7. The app itself went from 39.7 to 16.8 MB |
-| YouTube in Chrome | "Works fine" on 24 December, with Allow JavaScript from Apple Events |
+| YouTube in Chrome | Confirmed by Arman on 24 December, with Allow JavaScript from Apple Events. That it showed 40 seconds late is solved in 1.1.1, confirmed too |
+| A deleted and newly installed copy is still connected to everything | Solved in 1.2.0, tested with a copy with made-up data. Cause and tests are in [PERSISTENCE_AUDIT.md](PERSISTENCE_AUDIT.md). Not yet confirmed by Arman |

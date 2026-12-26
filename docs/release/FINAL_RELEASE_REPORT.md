@@ -1,6 +1,6 @@
 # Final release report
 
-DynamicMac 1.1.0 (42), the first public release, published on 25 December 2026, 22:51 New York time. Checked again on 26 December.
+The current version is **1.2.0 (47)**, published on 26 December 2026. The numbered parts are about 1.1.0 (42), the first public release of 25 December. What later versions changed is noted there, and each version has its own part at the end.
 
 | Word | Meaning |
 | --- | --- |
@@ -11,9 +11,9 @@ DynamicMac 1.1.0 (42), the first public release, published on 25 December 2026, 
 
 ## Short version
 
-- **Verified:** the public download, installing and removing with Homebrew, its checksum and signature, the installed app, 206 automatic tests, the click-through, less work for the graphics chip while a song plays.
-- **Not tested:** the warning of macOS at the first opening, battery life, heat, real players and calendars in this version, macOS 14, Intel.
-- **Blocked:** Gmail, notarization.
+- **Verified:** the public download, installing and removing with Homebrew, its checksum and signature, the warning of macOS at the first opening, Gmail with a real account, 222 automatic tests, the click-through, less work for the graphics chip while a song plays.
+- **Not tested:** battery life, heat, Music and Spotify with real songs, Outlook through macOS, disconnecting a real Gmail account, macOS 14, Intel.
+- **Blocked:** notarization, which needs a paid Apple account, and the check of the Gmail sign-in by Google.
 - **Not implemented:** signing in to Outlook inside the app, automatic updates.
 
 ## 1 and 2. Bugs
@@ -33,7 +33,7 @@ DynamicMac 1.1.0 (42), the first public release, published on 25 December 2026, 
 
 [FUNCTIONAL_TEST_REPORT.md](FUNCTIONAL_TEST_REPORT.md) lists each module and how it was tested. [LIMITS.md](../LIMITS.md) lists what the app cannot do.
 
-- **Blocked:** Gmail with a real account (Google refused the sign-in on 24 December), real calendars on the test Mac (no permission given).
+- **Gmail:** Google refused the sign-in on 24 December. With a new project at Google it works since 1.1.1, confirmed by Arman.
 - **Not supported:** signing in to Outlook inside the app. The way through the accounts of macOS is not tested.
 
 ## 5. Performance
@@ -62,7 +62,7 @@ No package was removed, since only GRDB is used and it is needed. The unreachabl
 ## 8 and 9. Repository and authorship
 
 - The repository is public, with a new README, pictures with made-up data, install guide, changelog, license, and guides for contributing and security. No secrets were found in the history or the app.
-- The default branch is `arman-main`. It has no protection rule yet, which only the owner can add.
+- The default branch is `arman-main`. A rule protects it against deleting and force-pushing.
 - GitHub shows two contributors. The older commits were made by Claude and still say so. New commits carry the name Arman Hasan and name Claude as co-author. No history was rewritten.
 
 ## 10. DMG
@@ -73,7 +73,7 @@ Verified with the public file on the Mac, without a GitHub login:
 - The DMG opens and holds the app, the Applications link and a note on how to open it.
 - The app inside is version 1.1.0 (42), for Apple silicon and Intel, macOS 14 or later, and the same build as the installed one, which runs.
 
-Not tested: a click on the download button in a browser, and the first opening of a downloaded copy.
+The first opening of a downloaded copy was done by Arman with 1.1.1: warning, Open Anyway, the app runs.
 
 ## 11. Signing and notarization
 
@@ -89,18 +89,21 @@ brew install --cask sh-arman/dynamicmac/dynamicmac
 
 Verified on the Mac with the public repository: Homebrew asks once whether to trust the app, downloads the release, checks its checksum and installs 1.1.0 (42), the same build as in the DMG. `brew audit --online` and `brew style` find no problems. Removing works, quits the running app and leaves its data.
 
-Not tested: installing straight into Applications (the test used a temporary folder, because the app was already there), an upgrade from one version to the next, and `--zap`, which moves the data to the Trash.
+Arman installed 1.1.1 straight into Applications. An upgrade from 1.1.0 to 1.1.1 passed in a temporary folder. For 1.2.0, `brew style`, `brew audit --online` and `brew fetch` pass, and the update from 1.1.2 is offered.
+
+Not tested: `--zap` with real data.
 
 ## 13 and 14. Links
 
-- Release: https://github.com/sh-arman/DynamicMac/releases/tag/v1.1.0
-- DMG: https://github.com/sh-arman/DynamicMac/releases/download/v1.1.0/DynamicMac-1.1.0.dmg
+- Releases: https://github.com/sh-arman/DynamicMac/releases
+- Newest DMG: https://github.com/sh-arman/DynamicMac/releases/latest/download/DynamicMac.dmg
+- Website: https://sh-arman.github.io/DynamicMac/
 
 ## 16. Known issues
 
 - WindowServer load while the island moves (R7).
 - YouTube controls need a setting in the browser.
-- Google has not verified the Gmail sign-in, so only a limited number of people could use it.
+- Google has not verified the Gmail sign-in, so at most 100 people can use it.
 - Everything marked Open in the functional test report.
 
 ## 1.1.1

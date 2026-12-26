@@ -1,5 +1,7 @@
 # Final project audit
 
+The state before the first release. The current one is in [FINAL_RELEASE_REPORT.md](FINAL_RELEASE_REPORT.md).
+
 25 December 2026, commit 7790d98 (after build 30). By reading the code, the history and the measurements so far. What was only read and not run says so.
 
 ## The project

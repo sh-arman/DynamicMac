@@ -11,7 +11,7 @@ Each line is a limit of macOS, of a provider, or of this version. The app says t
 | YouTube | "Previous" starts a single video over | A single video has no previous one |
 | Spotify | No cover | Spotify offers it only online, and the app goes online only for mail, calendars and the pictures of YouTube videos |
 | Gmail | Search covers the newest messages, not the whole mailbox | The smallest permission, without the text of messages, does not allow a search at Google |
-| Gmail | Google shows a warning page at sign-in, and only test users can sign in at first | The app is not verified by Google |
+| Gmail | Google shows a warning page at sign-in, and at most 100 people can sign in | The app is not verified by Google |
 | Outlook | No sign-in in the app itself. The free way goes through macOS: add the account as Microsoft Exchange in Internet Accounts, then connect Apple Mail or Apple Calendar | The app has no registration with Microsoft. The code for it is there and tested against made-up answers only |
 | Apple Mail | Read only while Mail is open, 25 messages at a time as you scroll | The scripts of Mail are the only public way, and a longer list takes too long |
 | Gmail, Outlook | No first words of a message, only sender and subject | The app asks for the smallest permission, which does not include the text |

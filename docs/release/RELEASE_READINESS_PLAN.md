@@ -1,5 +1,7 @@
 # Release readiness plan
 
+This plan of 25 December 2026 is done. What came out of it is in [FINAL_RELEASE_REPORT.md](FINAL_RELEASE_REPORT.md).
+
 Version 1.0.0. In this order, each step after the one before it has passed.
 
 | Step | Done when | Waits for |
