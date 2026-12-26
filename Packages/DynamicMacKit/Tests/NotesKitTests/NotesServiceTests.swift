@@ -1,5 +1,6 @@
 import AppKit
 import CoreKit
+import TestSupport
 import Testing
 
 @testable import NotesKit
@@ -15,7 +16,7 @@ final class NotesServiceTests {
         store = NoteStore(database: try AppDatabase.open(in: directory))
         notes = NotesService(
             store: store,
-            settings: NotesSettings(defaults: try #require(UserDefaults(suiteName: "Notes.\(UUID().uuidString)"))),
+            settings: NotesSettings(defaults: .temporary()),
             pasteboard: pasteboard)
     }
 

@@ -61,7 +61,9 @@ public struct ConnectedAccounts: View {
         } header: {
             Text("Accounts")
         } footer: {
-            Text("DynamicMac never sees your password, and saves no mail and no events on this Mac.")
+            Text(
+                "DynamicMac never sees your password, and saves no mail and no events on this Mac. For Outlook, use Apple Mail and Apple Calendar."
+            )
         }
         Section {
             appleCalendar

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import TestSupport
 import Testing
 
 @testable import CleanKit
@@ -15,7 +16,7 @@ struct CleanKitTests {
         home = URL.temporaryDirectory.resolvingSymlinksInPath().appending(path: "clean-\(UUID().uuidString)")
         trash = home.appending(path: ".Trash")
         try files.createDirectory(at: trash, withIntermediateDirectories: true)
-        defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        defaults = .temporary()
     }
 
     private func makeCleaner() -> Cleaner {

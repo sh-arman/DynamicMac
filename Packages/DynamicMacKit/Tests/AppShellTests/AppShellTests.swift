@@ -10,6 +10,7 @@ import Observation
 import PersistenceKit
 import PlatformKit
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import AppShell
@@ -41,7 +42,7 @@ struct AppShellTests {
     private let defaults: UserDefaults
 
     init() throws {
-        defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        defaults = .temporary()
     }
 
     private func makeContainer() -> AppContainer {

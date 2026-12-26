@@ -145,7 +145,7 @@ struct AdvancedPage: View {
     }
 
     static let everything =
-        "Deletes your clipboard history, notes, tray, settings and caches, signs out of every account, ends the access at Google, disconnects every app, and turns off Open at login. Your own files stay where they are."
+        "Deletes your clipboard history, notes, tray, settings and caches, signs out of every account, asks Google to end its access, disconnects every app, and turns off Open at login. Your own files stay where they are."
 }
 
 struct UninstallButton: View {

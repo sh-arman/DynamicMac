@@ -1,6 +1,7 @@
 import AppKit
 import PersistenceKit
 import PlatformKit
+import TestSupport
 import Testing
 
 @testable import ClipboardKit
@@ -20,7 +21,7 @@ private nonisolated final class FakeKeyPoster: KeyPoster {
     private let service: ClipboardService
 
     init() throws {
-        defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        defaults = .temporary()
         let settings = ClipboardSettings(defaults: defaults)
         settings.isEnabled = true
         settings.ignoredApps = []

@@ -63,26 +63,31 @@ let package = Package(
             resources: [.process("Resources")],
             swiftSettings: mainActor
         ),
+        .target(name: "TestSupport", path: "Tests/TestSupport", swiftSettings: strict),
         .testTarget(
             name: "PersistenceKitTests",
             dependencies: ["PersistenceKit", .product(name: "GRDB", package: "GRDB.swift")],
             swiftSettings: strict
         ),
-        .testTarget(name: "IslandKitTests", dependencies: ["IslandKit"], swiftSettings: mainActor),
-        .testTarget(name: "ClipboardKitTests", dependencies: ["ClipboardKit"], swiftSettings: mainActor),
+        .testTarget(name: "IslandKitTests", dependencies: ["IslandKit", "TestSupport"], swiftSettings: mainActor),
+        .testTarget(
+            name: "ClipboardKitTests", dependencies: ["ClipboardKit", "TestSupport"], swiftSettings: mainActor),
         .testTarget(
             name: "TrayKitTests",
-            dependencies: ["TrayKit", "PersistenceKit", .product(name: "GRDB", package: "GRDB.swift")],
+            dependencies: ["TestSupport", "TrayKit", "PersistenceKit", .product(name: "GRDB", package: "GRDB.swift")],
             swiftSettings: mainActor),
         .testTarget(
-            name: "NotesKitTests", dependencies: ["CoreKit", "NotesKit", "PersistenceKit"], swiftSettings: mainActor),
-        .testTarget(name: "CalculatorKitTests", dependencies: ["CalculatorKit", "CoreKit"], swiftSettings: mainActor),
-        .testTarget(name: "CleanKitTests", dependencies: ["CleanKit"], swiftSettings: mainActor),
+            name: "NotesKitTests", dependencies: ["CoreKit", "NotesKit", "PersistenceKit", "TestSupport"],
+            swiftSettings: mainActor),
+        .testTarget(
+            name: "CalculatorKitTests", dependencies: ["CalculatorKit", "CoreKit", "TestSupport"],
+            swiftSettings: mainActor),
+        .testTarget(name: "CleanKitTests", dependencies: ["CleanKit", "TestSupport"], swiftSettings: mainActor),
         .testTarget(
             name: "AppShellTests",
             dependencies: [
                 "AppShell", "BuiltInDroplets", "CaptureKit", "CleanKit", "ClipboardKit", "CoreKit", "DesignSystem",
-                "DropletKit", "IslandKit", "PlatformKit",
+                "DropletKit", "IslandKit", "PersistenceKit", "PlatformKit", "TestSupport",
             ],
             swiftSettings: mainActor),
     ]
