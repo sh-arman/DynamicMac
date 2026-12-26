@@ -3,7 +3,10 @@
 ## 1.1.2 (not released yet)
 
 ### Added
-- Uninstall DynamicMac under Settings, General. It deletes everything the app saved, signs out of your accounts and removes the app.
+- Uninstall DynamicMac under Settings, General. It deletes everything the app saved, signs out of your accounts and shows the app in Finder, for you to move it to the Trash.
+
+### Fixed
+- After an update, Sign In Again and Sign Out no longer fail because of the sign-in that the earlier version saved.
 
 ## 1.1.1 (26 December 2026)
 

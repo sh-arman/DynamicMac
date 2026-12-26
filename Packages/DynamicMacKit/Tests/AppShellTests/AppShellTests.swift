@@ -827,15 +827,25 @@ struct AppShellTests {
     private actor TestVault: TokenVault {
         private(set) var keys: [String: String] = [:]
         private(set) var reads = 0
-        func read(_ account: String) -> String? {
+        /// Keys of an earlier build, which macOS lets nobody else change.
+        private var locked: Set<String> = []
+        func lock() { locked = Set(keys.keys) }
+        func put(_ key: String, as name: String) { keys[name] = key }
+        func names() -> [String] { Array(keys.keys) }
+        func read(_ name: String) -> String? {
             reads += 1
-            return keys[account]
+            return keys[name]
         }
-        func save(_ key: String, for account: String) -> Bool {
-            keys[account] = key
+        func save(_ key: String, as name: String) -> Bool {
+            guard !locked.contains(name) else { return false }
+            keys[name] = key
             return true
         }
-        func remove(_ account: String) { keys[account] = nil }
+        func remove(_ name: String) -> Bool {
+            guard !locked.contains(name) else { return false }
+            keys[name] = nil
+            return true
+        }
 
         private(set) var renewals = 0
         func count() { renewals += 1 }
@@ -860,19 +870,41 @@ struct AppShellTests {
         let account = OnlineAccount(provider: .gmail, address: "a@example.com")
         let old = OnlineAccounts(defaults: defaults, vault: vault, owner: "old", load: answer)
         try await old.add(Self.tokens(), from: .gmail)
+        await vault.lock()
         let new = OnlineAccounts(defaults: defaults, vault: vault, owner: "new", load: answer)
         await #expect(throws: OnlineError.updated) { try await new.ask(account) { $1.access } }
         #expect(await vault.reads == 0 && new.connected == [account])
         await new.keep(account)
         #expect(try await new.ask(account) { $1.access } == "b")
         #expect(await vault.reads == 2)
+        await vault.lock()
         let next = OnlineAccounts(defaults: defaults, vault: vault, owner: "next", load: answer)
         await #expect(throws: OnlineError.updated) { try await next.ask(account) { $1.access } }
         try await next.add(Self.tokens(), from: .gmail)
         #expect(try await next.ask(account) { $1.access } == "a")
         #expect(next.connected == [account] && next.problem == nil)
+        // The new key goes. Those of the earlier builds cannot, and the user is told.
+        #expect(await !next.signOutOfAll())
+        #expect(await vault.keys.keys.sorted() == ["\(account.id) new", "\(account.id) old"])
+        #expect(next.connected.isEmpty && next.problem == OnlineAccounts.leftover)
         // The tests are signed too, if only for this Mac.
         #expect(!KeyOwner.current.isEmpty)
+    }
+
+    @Test func keepsASignInOfVersion111() async throws {
+        let vault = TestVault()
+        let account = OnlineAccount(provider: .gmail, address: "a@example.com")
+        try await OnlineAccounts(defaults: defaults, vault: TestVault(), owner: "old") { _ in (Data(), 0) }
+            .add(Self.tokens(), from: .gmail)
+        await vault.put("r1", as: account.id)
+        let new = OnlineAccounts(defaults: defaults, vault: vault, owner: "new") { _ in
+            (Data(#"{"access_token":"b","expires_in":3600}"#.utf8), 200)
+        }
+        await new.keep(account)
+        #expect(try await new.ask(account) { $1.access } == "b")
+        #expect(await vault.keys == ["\(account.id) new": "r1"])
+        #expect(await new.signOutOfAll())
+        #expect(await vault.keys.isEmpty)
     }
 
     @Test func oneSignInServesMailAndCalendarUntilSignOut() async throws {
@@ -891,7 +923,7 @@ struct AppShellTests {
         async let second = online.ask(account) { $1.access }
         #expect(try await [first, second] == ["b", "b"])
         #expect(await vault.renewals == 1)
-        #expect(await vault.keys == [account.id: "r2"])
+        #expect(await vault.keys == ["\(account.id) \(KeyOwner.current)": "r2"])
         #expect(OnlineAccounts(defaults: defaults, vault: vault) { _ in (Data(), 0) }.connected == [account])
         await online.signOut(of: account)
         #expect(online.connected.isEmpty && changes == 2)

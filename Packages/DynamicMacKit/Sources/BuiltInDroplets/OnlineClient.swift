@@ -163,36 +163,47 @@ nonisolated struct OnlineTokens: Decodable, Equatable, Sendable {
 // MARK: Keys
 
 nonisolated protocol TokenVault: Sendable {
-    func read(_ account: String) async -> String?
-    func save(_ key: String, for account: String) async -> Bool
-    func remove(_ account: String) async
+    func names() async -> [String]
+    func read(_ name: String) async -> String?
+    func save(_ key: String, as name: String) async -> Bool
+    /// - Returns: Whether the key is gone.
+    func remove(_ name: String) async -> Bool
 }
 
 /// Off the main thread, because macOS may ask the user first.
 nonisolated struct Keychain: TokenVault {
-    private func query(_ account: String) -> [CFString: Any] {
-        [
-            kSecClass: kSecClassGenericPassword, kSecAttrService: "DynamicMac Accounts", kSecAttrAccount: account,
-        ]
+    private let service: [CFString: Any] = [
+        kSecClass: kSecClassGenericPassword, kSecAttrService: "DynamicMac Accounts",
+    ]
+
+    private func query(_ name: String, _ more: [CFString: Any] = [:]) -> CFDictionary {
+        service.merging([kSecAttrAccount: name]) { $1 }.merging(more) { $1 } as CFDictionary
     }
 
-    @concurrent func read(_ account: String) async -> String? {
+    /// Without the keys themselves, so macOS does not ask.
+    @concurrent func names() async -> [String] {
         var result: CFTypeRef?
-        let query = query(account).merging([kSecReturnData: true]) { $1 }
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else {
-            return nil
-        }
+        let all = service.merging([kSecReturnAttributes: true, kSecMatchLimit: kSecMatchLimitAll]) { $1 }
+        guard SecItemCopyMatching(all as CFDictionary, &result) == errSecSuccess else { return [] }
+        return (result as? [[CFString: Any]] ?? []).compactMap { $0[kSecAttrAccount] as? String }
+    }
+
+    @concurrent func read(_ name: String) async -> String? {
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query(name, [kSecReturnData: true]), &result) == errSecSuccess,
+            let data = result as? Data
+        else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
-    @concurrent func save(_ key: String, for account: String) async -> Bool {
-        // Changing the entry of an earlier build would make macOS ask for a password. A new one belongs to this build.
-        SecItemDelete(query(account) as CFDictionary)
-        let value = [kSecValueData: Data(key.utf8)] as [CFString: Any]
-        return SecItemAdd(query(account).merging(value) { $1 } as CFDictionary, nil) == errSecSuccess
+    @concurrent func save(_ key: String, as name: String) async -> Bool {
+        SecItemDelete(query(name))
+        return SecItemAdd(query(name, [kSecValueData: Data(key.utf8)]), nil) == errSecSuccess
     }
 
-    @concurrent func remove(_ account: String) async { SecItemDelete(query(account) as CFDictionary) }
+    @concurrent func remove(_ name: String) async -> Bool {
+        [errSecSuccess, errSecItemNotFound].contains(SecItemDelete(query(name)))
+    }
 }
 
 // MARK: Requests

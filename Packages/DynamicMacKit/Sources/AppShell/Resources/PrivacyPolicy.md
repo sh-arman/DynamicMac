@@ -38,7 +38,7 @@ The cleaner looks only in the folders you allow for it, and only when you press 
 
 ## How to delete it
 
-Clips are deleted on their own after the time you choose. You can erase the history, clear the tray and delete your notes under Settings, Storage. Sign out of your accounts under Settings, Mail or Calendar. To remove everything, use Uninstall DynamicMac under Settings, General. It deletes your data, settings and sign-ins and then the app. Moving the app to the Trash yourself keeps them.
+Clips are deleted on their own after the time you choose. You can erase the history, clear the tray and delete your notes under Settings, Storage. Sign out of your accounts under Settings, Mail or Calendar. To remove everything, use Uninstall DynamicMac under Settings, General. It deletes your data, settings and sign-ins, and then shows the app in Finder so that you can move it to the Trash. Moving only the app to the Trash keeps them.
 
 ## Permissions
 

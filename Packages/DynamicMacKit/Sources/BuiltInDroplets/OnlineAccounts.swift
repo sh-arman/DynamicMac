@@ -84,8 +84,7 @@ public final class OnlineAccounts {
 
     func add(_ new: OnlineTokens, from provider: OnlineProvider) async throws {
         let account = OnlineAccount(provider: provider, address: try new.address)
-        guard let key = new.refresh, await vault.save(key, for: account.id) else { throw OnlineError.notSaved }
-        saved.owners[account.id] = owner
+        guard let key = new.refresh, await save(key, for: account) else { throw OnlineError.notSaved }
         tokens[account.id] = new
         if !connected.contains(account) { saved.accounts.append(account) }
         for change in changes { change() }
@@ -94,12 +93,11 @@ public final class OnlineAccounts {
     /// Takes over the key that an earlier build saved. macOS asks for the password of this Mac once, so this only
     /// happens after a click.
     func keep(_ account: OnlineAccount) async {
-        guard let key = await vault.read(account.id), connected.contains(account) else { return }
-        guard await vault.save(key, for: account.id) else {
+        guard let key = await key(of: account), connected.contains(account) else { return }
+        guard await save(key, for: account) else {
             problem = OnlineError.notSaved.text(account.provider.name)
             return
         }
-        saved.owners[account.id] = owner
         for change in changes { change() }
     }
 
@@ -107,15 +105,51 @@ public final class OnlineAccounts {
         saved.accounts.removeAll { $0 == account }
         tokens[account.id] = nil
         for change in changes { change() }
-        let key = isReadable(account) ? await vault.read(account.id) : nil
+        let key = isReadable(account) ? await key(of: account) : nil
         saved.owners[account.id] = nil
-        await vault.remove(account.id)
+        if await !removeKeys(of: account) { problem = Self.leftover }
         if let key { await OnlineClient(provider: account.provider, load: load).revoke(key) }
     }
 
-    public func signOutOfAll() async { for account in connected { await signOut(of: account) } }
+    /// - Returns: Whether the Keychain holds no key any more.
+    public func signOutOfAll() async -> Bool {
+        for account in connected { await signOut(of: account) }
+        return await removeKeys()
+    }
+
+    /// macOS lets only the build that saved a key delete it.
+    public static let leftover =
+        "An earlier version left a sign-in in your Keychain. To delete it, search for \"DynamicMac Accounts\" in Keychain Access."
 
     private func isReadable(_ account: OnlineAccount) -> Bool { saved.owners[account.id] == owner }
+
+    /// Each build has its own entry, because it cannot replace the one of an earlier build. Up to 1.1.1 the name was only
+    /// that of the account.
+    private func name(of account: OnlineAccount, by owner: String) -> String { "\(account.id) \(owner)" }
+
+    private func key(of account: OnlineAccount) async -> String? {
+        if let owner = saved.owners[account.id], let key = await vault.read(name(of: account, by: owner)) { return key }
+        return await vault.read(account.id)
+    }
+
+    private func save(_ key: String, for account: OnlineAccount) async -> Bool {
+        let name = name(of: account, by: owner)
+        guard await vault.save(key, as: name) else { return false }
+        saved.owners[account.id] = owner
+        await removeKeys(of: account, except: name)
+        return true
+    }
+
+    @discardableResult private func removeKeys(of account: OnlineAccount? = nil, except kept: String? = nil) async
+        -> Bool
+    {
+        var isDone = true
+        for name in await vault.names() where name != kept {
+            if let account, name != account.id, !name.hasPrefix("\(account.id) ") { continue }
+            if await !vault.remove(name) { isDone = false }
+        }
+        return isDone
+    }
 
     /// Runs a request with a valid pass, and drops the answer if the user signed out meanwhile.
     func ask<Answer: Sendable>(
@@ -146,16 +180,17 @@ public final class OnlineAccounts {
 
     private func renew(_ account: OnlineAccount, _ client: OnlineClient) async throws -> OnlineTokens {
         guard isReadable(account) else { throw connected.contains(account) ? OnlineError.updated : .signedOut }
-        guard let key = await vault.read(account.id) else { throw OnlineError.signedOut }
+        guard let key = await key(of: account) else { throw OnlineError.signedOut }
         let new = try await client.renew(key)
         // Signing out has deleted the key, so it must not come back.
         guard connected.contains(account) else { throw OnlineError.cancelled }
         // Microsoft gives a new key with each renewal.
-        if let next = new.refresh, next != key, await !vault.save(next, for: account.id) {
+        if let next = new.refresh, next != key, await !save(next, for: account) {
             problem = OnlineError.notSaved.text(account.provider.name)
         }
         guard connected.contains(account) else {
-            await vault.remove(account.id)
+            await removeKeys(of: account)
+            saved.owners[account.id] = nil
             throw OnlineError.cancelled
         }
         tokens[account.id] = new

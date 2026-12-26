@@ -36,15 +36,10 @@ With Homebrew, use `brew upgrade --cask dynamicmac`. It normally keeps your Open
 
 ## Remove
 
-In DynamicMac, open Settings, General and press **Uninstall DynamicMac…** (from version 1.1.2). It deletes your history, notes, tray, settings and sign-ins for good, and then removes the app. If macOS does not let it move itself to the Trash, Finder shows it and you drag it there.
+1. In DynamicMac, open Settings, General and press **Uninstall DynamicMac…** (from version 1.1.2). It deletes your history, notes, tray, settings and sign-ins for good, and shows the app in Finder.
+2. Move the app to the Trash. If you installed it with Homebrew, run `brew uninstall --cask dynamicmac` instead.
 
-With Homebrew, this does the same:
-
-```sh
-brew uninstall --zap --cask dynamicmac
-```
-
-If you only move the app to the Trash, or use `brew uninstall` without `--zap`, your data stays. A new installation then continues where you left off, with mail and calendar still connected. macOS tells an app nothing when it is thrown away, so it cannot clean up at that moment.
+If you only do step 2, your data stays. A new installation then continues where you left off, with mail and calendar still connected. macOS tells an app nothing when it is thrown away, so it cannot clean up at that moment.
 
 To clean up after an app that is already gone:
 

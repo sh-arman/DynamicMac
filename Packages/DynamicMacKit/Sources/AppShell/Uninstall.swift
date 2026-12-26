@@ -19,15 +19,21 @@ public nonisolated struct Installation: Sendable {
 }
 
 extension AppContainer {
-    /// Deletes everything DynamicMac saved, moves the app to the Trash and quits. macOS tells an app nothing when it is
-    /// dragged to the Trash, so only this can clean up.
+    /// Deletes everything DynamicMac saved, shows the app in Finder and quits. The sandbox does not let the app move
+    /// itself to the Trash, and macOS tells an app nothing when somebody else does.
     func uninstall() async {
         if let installation {
             if loginItem.status != .disabled { loginItem.setEnabled(false) }
-            await integrations.online.signOutOfAll()
-            let isTrashed = (try? await NSWorkspace.shared.recycle([installation.app])) != nil
-            finishUninstall(isErased: erase(), isTrashed: isTrashed)
-            if !isTrashed { NSWorkspace.shared.activateFileViewerSelecting([installation.app]) }
+            let hasNoKeys = await integrations.online.signOutOfAll()
+            let isErased = erase()
+            NSWorkspace.shared.activateFileViewerSelecting([installation.app])
+            finishUninstall(
+                leftovers: [
+                    isErased
+                        ? nil
+                        : "Some data could not be deleted. Delete the folder of DynamicMac in Library, Containers.",
+                    hasNoKeys ? nil : OnlineAccounts.leftover,
+                ].compactMap(\.self))
         }
         // Whatever still ran behind the message may have saved something again.
         erase()
@@ -49,16 +55,13 @@ extension AppContainer {
         return !files.fileExists(atPath: dataDirectory.path(percentEncoded: false))
     }
 
-    private func finishUninstall(isErased: Bool, isTrashed: Bool) {
+    private func finishUninstall(leftovers: [String]) {
         let alert = NSAlert()
-        alert.messageText = isErased ? "Your data is deleted" : "Some data could not be deleted"
-        let data = isErased ? "" : "Delete the folder of DynamicMac in Library, Containers yourself. "
+        alert.messageText = leftovers.isEmpty ? "Your data is deleted" : "Almost everything is deleted"
         alert.informativeText =
-            data
-            + (isTrashed
-                ? "DynamicMac is in the Trash and quits now."
-                : "To finish, move DynamicMac to the Trash. Finder shows it when you press the button.")
-        alert.addButton(withTitle: isTrashed ? "Quit" : "Show in Finder")
+            (leftovers + ["To finish, press Quit and move DynamicMac to the Trash. Finder shows it."])
+            .joined(separator: "\n\n")
+        alert.addButton(withTitle: "Quit")
         NSApp.activate()
         alert.runModal()
     }
@@ -73,13 +76,13 @@ struct UninstallButton: View {
         Button(isRunning ? "Uninstalling…" : "Uninstall DynamicMac…", role: .destructive) { isConfirming = true }
             .disabled(isRunning)
             .confirmationDialog("Uninstall DynamicMac and delete its data?", isPresented: $isConfirming) {
-                Button("Delete Data and Uninstall", role: .destructive) {
+                Button("Delete Data", role: .destructive) {
                     isRunning = true
                     Task { await container.uninstall() }
                 }
             } message: {
                 Text(
-                    "Deletes your clipboard history, notes, tray, settings and sign-ins for good. This cannot be undone. Your own files stay where they are."
+                    "Deletes your clipboard history, notes, tray, settings and sign-ins for good. This cannot be undone. Your own files stay where they are. Then Finder shows the app, for you to move it to the Trash."
                 )
             }
     }
