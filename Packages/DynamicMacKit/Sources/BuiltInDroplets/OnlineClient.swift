@@ -87,10 +87,15 @@ nonisolated enum OnlineError: Error, Equatable {
     case refused(Int)
     /// The provider named a reason of its own, such as `invalid_client`.
     case rejected(String)
+    /// The key belongs to an earlier build. See `KeyOwner`.
+    case updated
     /// The provider no longer knows this app.
     case unavailable
     /// The creator has not turned this service on at Google.
     case serviceOff(String)
+
+    /// Whether a new sign-in helps.
+    var needsSignIn: Bool { [.signedOut, .notAllowed, .updated].contains(self) }
 
     func text(_ provider: String) -> String {
         switch self {
@@ -103,6 +108,7 @@ nonisolated enum OnlineError: Error, Equatable {
         case .unreadable: "\(provider) sent an answer DynamicMac does not understand."
         case .refused(let status): "\(provider) refused the request (\(status))."
         case .rejected(let reason): "\(provider) refused the sign-in (\(reason))."
+        case .updated: "DynamicMac was updated. Sign in to \(provider) once more."
         case .unavailable:
             "Signing in to \(provider) here is not available right now. Add the account to macOS and connect Apple Mail or Apple Calendar instead."
         case .serviceOff(let name): "\(name) is not turned on for DynamicMac yet. Only its creator can do that."
@@ -180,9 +186,9 @@ nonisolated struct Keychain: TokenVault {
     }
 
     @concurrent func save(_ key: String, for account: String) async -> Bool {
+        // Changing the entry of an earlier build would make macOS ask for a password. A new one belongs to this build.
+        SecItemDelete(query(account) as CFDictionary)
         let value = [kSecValueData: Data(key.utf8)] as [CFString: Any]
-        let status = SecItemUpdate(query(account) as CFDictionary, value as CFDictionary)
-        guard status == errSecItemNotFound else { return status == errSecSuccess }
         return SecItemAdd(query(account).merging(value) { $1 } as CFDictionary, nil) == errSecSuccess
     }
 

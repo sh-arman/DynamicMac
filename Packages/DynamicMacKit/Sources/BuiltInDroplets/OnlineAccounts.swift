@@ -1,11 +1,35 @@
 import CoreKit
 import Foundation
 import Observation
+import Security
 
 nonisolated struct OnlineAccountList: Preferences {
     var accounts: [OnlineAccount] = []
+    /// Which build saved the key of each account. See `KeyOwner`.
+    var owners: [String: String] = [:]
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case accounts = "onlineAccounts" }
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case accounts = "onlineAccounts"
+        case owners = "onlineKeyOwners"
+    }
+}
+
+/// Whom macOS lets read a key without asking for the password of the Keychain: the team that signed the app, or
+/// without a team only the very build that saved it. After an update DynamicMac therefore asks for a new sign-in, instead
+/// of letting macOS ask for a password.
+nonisolated enum KeyOwner {
+    static let current: String = {
+        var code: SecCode?
+        var file: SecStaticCode?
+        var info: CFDictionary?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
+            SecCodeCopyStaticCode(code, [], &file) == errSecSuccess, let file,
+            SecCodeCopySigningInformation(file, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+            let info = info as? [CFString: Any]
+        else { return "" }
+        return info[kSecCodeInfoTeamIdentifier] as? String
+            ?? (info[kSecCodeInfoUnique] as? Data)?.map { String(format: "%02x", $0) }.joined() ?? ""
+    }()
 }
 
 /// The Gmail and Outlook accounts the user signed in to here. One sign-in serves both the mail and the calendar.
@@ -20,12 +44,17 @@ public final class OnlineAccounts {
     @ObservationIgnored private var renewals: [String: Task<OnlineTokens, any Error>] = [:]
     @ObservationIgnored private let vault: any TokenVault
     @ObservationIgnored private let load: OnlineClient.Load
+    @ObservationIgnored private let owner: String
 
     public convenience init(defaults: UserDefaults) {
         self.init(defaults: defaults, vault: Keychain(), load: OnlineClient.online)
     }
 
-    init(defaults: UserDefaults, vault: any TokenVault, load: @escaping OnlineClient.Load) {
+    init(
+        defaults: UserDefaults, vault: any TokenVault, owner: String = KeyOwner.current,
+        load: @escaping OnlineClient.Load
+    ) {
+        self.owner = owner
         saved = PreferenceStore(defaults: defaults)
         self.vault = vault
         self.load = load
@@ -56,6 +85,7 @@ public final class OnlineAccounts {
     func add(_ new: OnlineTokens, from provider: OnlineProvider) async throws {
         let account = OnlineAccount(provider: provider, address: try new.address)
         guard let key = new.refresh, await vault.save(key, for: account.id) else { throw OnlineError.notSaved }
+        saved.owners[account.id] = owner
         tokens[account.id] = new
         if !connected.contains(account) { saved.accounts.append(account) }
         for change in changes { change() }
@@ -65,10 +95,13 @@ public final class OnlineAccounts {
         saved.accounts.removeAll { $0 == account }
         tokens[account.id] = nil
         for change in changes { change() }
-        let key = await vault.read(account.id)
+        let key = isReadable(account) ? await vault.read(account.id) : nil
+        saved.owners[account.id] = nil
         await vault.remove(account.id)
         if let key { await OnlineClient(provider: account.provider, load: load).revoke(key) }
     }
+
+    private func isReadable(_ account: OnlineAccount) -> Bool { saved.owners[account.id] == owner }
 
     /// Runs a request with a valid pass, and drops the answer if the user signed out meanwhile.
     func ask<Answer: Sendable>(
@@ -98,6 +131,7 @@ public final class OnlineAccounts {
     }
 
     private func renew(_ account: OnlineAccount, _ client: OnlineClient) async throws -> OnlineTokens {
+        guard isReadable(account) else { throw OnlineError.updated }
         guard let key = await vault.read(account.id) else { throw OnlineError.signedOut }
         let new = try await client.renew(key)
         // Signing out has deleted the key, so it must not come back.

@@ -41,7 +41,13 @@ public struct MailBoard: View {
                 list
             }
             if let problem {
-                Label(problem, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(.orange)
+                HStack {
+                    Label(problem, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(.orange)
+                    if let account = droplet.signedOut {
+                        Button("Sign In") { Task { await droplet.online.signIn(to: account.provider) } }
+                            .disabled(droplet.online.isSigningIn)
+                    }
+                }
             }
         }
         .padding(Spacing.card)

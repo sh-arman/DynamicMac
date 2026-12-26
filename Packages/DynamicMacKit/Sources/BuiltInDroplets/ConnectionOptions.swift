@@ -213,7 +213,7 @@ private struct OnlineAccountRow: View {
 
     var body: some View {
         LabeledContent {
-            if [.signedOut, .notAllowed].contains(problem) {
+            if problem?.needsSignIn == true {
                 Button("Connect…") { Task { await online.signIn(to: account.provider) } }
                     .disabled(online.isSigningIn)
             }

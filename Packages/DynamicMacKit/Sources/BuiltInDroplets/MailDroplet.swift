@@ -276,7 +276,7 @@ public final class MailDroplet: Droplet {
     /// The account on the card that needs a new sign-in.
     var signedOut: OnlineAccount? {
         connected.first {
-            [.signedOut, .notAllowed].contains(inboxes[$0.id]?.problem) && [Self.everything, $0.id].contains(source)
+            inboxes[$0.id]?.problem?.needsSignIn == true && [Self.everything, $0.id].contains(source)
         }
     }
 
