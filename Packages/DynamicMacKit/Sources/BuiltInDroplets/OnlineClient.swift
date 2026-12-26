@@ -172,9 +172,9 @@ nonisolated protocol TokenVault: Sendable {
 
 /// Off the main thread, because macOS may ask the user first.
 nonisolated struct Keychain: TokenVault {
-    private let service: [CFString: Any] = [
-        kSecClass: kSecClassGenericPassword, kSecAttrService: "DynamicMac Accounts",
-    ]
+    private var service: [CFString: Any] {
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: "DynamicMac Accounts"]
+    }
 
     private func query(_ name: String, _ more: [CFString: Any] = [:]) -> CFDictionary {
         service.merging([kSecAttrAccount: name]) { $1 }.merging(more) { $1 } as CFDictionary
