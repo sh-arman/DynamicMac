@@ -131,7 +131,7 @@ public final class OnlineAccounts {
     }
 
     private func renew(_ account: OnlineAccount, _ client: OnlineClient) async throws -> OnlineTokens {
-        guard isReadable(account) else { throw OnlineError.updated }
+        guard isReadable(account) else { throw connected.contains(account) ? OnlineError.updated : .signedOut }
         guard let key = await vault.read(account.id) else { throw OnlineError.signedOut }
         let new = try await client.renew(key)
         // Signing out has deleted the key, so it must not come back.
