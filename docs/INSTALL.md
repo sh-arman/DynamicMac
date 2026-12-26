@@ -36,10 +36,15 @@ With Homebrew, use `brew upgrade --cask dynamicmac`. It normally keeps your Open
 
 ## Remove
 
-1. Quit DynamicMac and move it from Applications to the Trash.
-2. To delete your history, notes, tray and settings too, move this folder to the Trash. It cannot be brought back once the Trash is empty.
-   `~/Library/Containers/io.github.sh-arman.DynamicMac`
-3. If you signed in to Gmail, sign out in the app before you remove it. That also deletes its key from your Keychain.
+Quit DynamicMac and move it from Applications to the Trash, or run `brew uninstall --cask dynamicmac`.
+
+Your data stays on the Mac, so a new installation continues where you left off, with mail and calendar still connected. To remove everything:
+
+1. Before you remove the app, sign out of Gmail in Mail. This deletes its key from your Keychain. If the app is already gone, open Keychain Access, search for `DynamicMac Accounts` and delete that entry.
+2. Remove the app as above.
+3. In Finder, press Shift-Command-G, enter `~/Library/Containers` and move the folder of DynamicMac to the Trash. It holds your clipboard history, notes, tray and settings, and cannot be brought back once the Trash is empty. In Terminal the folder is called `io.github.sh-arman.DynamicMac`.
+4. To take back its permissions, such as Calendar and Accessibility, run this in Terminal:
+   `tccutil reset All io.github.sh-arman.DynamicMac`
 
 ## Problems
 
