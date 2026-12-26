@@ -1,6 +1,6 @@
 # DynamicMac 1.1.1
 
-Fixes for what the first users found in 1.1.0. Please update, because signing in to Gmail no longer works in 1.1.0.
+Fixes for the bugs found in 1.1.0. Please update, because signing in to Gmail no longer works in 1.1.0.
 
 - **Gmail:** signing in works again. You can also add the account to macOS and use it through Apple Mail and Calendar, without Google's warning.
 - **YouTube and music:** what plays shows soon after it starts.
