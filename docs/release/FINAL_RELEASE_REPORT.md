@@ -111,3 +111,11 @@ DynamicMac 1.1.1 (45), published on 26 December 2026, 00:28 New York time: https
 - **Verified:** Homebrew installs 1.1.1 and upgrades 1.1.0 to 1.1.1, in a temporary folder. Both copies are identical to the app in the DMG.
 - **Verified by Arman on build 43:** Gmail sign-in, YouTube soon after a start, copying, "Copied", no blue frame.
 - **Not tested:** Outlook and Gmail through the accounts of macOS, the first opening on another Mac, Homebrew straight into Applications, `--zap`, macOS 14, Intel. Not notarized.
+
+## 1.1.2
+
+DynamicMac 1.1.2 (46), published on 26 December 2026: https://github.com/sh-arman/DynamicMac/releases/tag/v1.1.2
+
+- **Verified:** 214 package tests on the Mac and all cloud jobs (run 51908621510), with a click through the uninstall (run 51909314218). The public DMG has the SHA-256 `858b06cb10dbcafc130f992010ff1cf8eb4bb586329956a79d0545a4448b37c1`, the same as the tested file.
+- **Verified with made-up data on a copy with its own bundle ID:** the uninstall leaves only empty folders and an empty settings file. macOS does not let the app move itself to the Trash, so Finder shows it.
+- **Not tested:** the uninstall in the real app, turning off the login item, Keep from 1.1.1 to 1.1.2 with a real sign-in, `--zap` with the real names, macOS 14, Intel. Not notarized.
