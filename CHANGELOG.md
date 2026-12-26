@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.1 (not released yet)
+## 1.1.1 (26 December 2026)
 
 ### Added
 - A click on a clip shows "Copied" on the clip itself, and each row of the clipboard page has a Copy button under the pointer.

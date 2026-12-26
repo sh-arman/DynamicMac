@@ -1,9 +1,12 @@
-# DynamicMac 1.1.0
+# DynamicMac 1.1.1
 
-The first public release. DynamicMac turns the top of your screen into a small workspace, with or without a notch: what plays, your next meeting, a clipboard history with search, a file tray, notes, a calculator, a timer, a system monitor and more, all in one window and one island.
+Fixes for what the first users found in 1.1.0. Please update, because signing in to Gmail no longer works in 1.1.0.
 
-- **Island:** what plays, calendar, mail with the first words of messages from Apple Mail, a system card with a Clean button, and a layout that you arrange yourself.
-- **Light:** measured on one MacBook Pro with M2 Pro, the open island with a made-up song needs about 1% of one core and 2% of the graphics chip. The effect on battery life was not measured. [All numbers](https://github.com/sh-arman/DynamicMac/blob/HEAD/docs/performance/PERFORMANCE_BEFORE_AFTER.md), also what did not get better.
+- **Gmail:** signing in works again. You can also add the account to macOS and use it through Apple Mail and Calendar, without Google's warning.
+- **YouTube and music:** what plays shows soon after it starts.
+- **Clipboard:** copies show up sooner while you use the Mac, and a click on a clip shows "Copied" on it.
+- **Window:** no more blue frame around Command Search when it opens.
+- **Updates:** macOS no longer asks for the password of your keychain after an update. DynamicMac asks you to sign in to Gmail once more instead.
 
 ## Install
 
@@ -22,7 +25,7 @@ macOS 14 or later, on Apple silicon and Intel. Used by hand on macOS 27.3 with a
 ## Good to know
 
 - Controls for YouTube need a setting in the browser. The Permissions page shows where.
-- Google has not verified the Gmail sign-in. It shows a warning and works for a limited number of people. Apple Mail and Apple Calendar work without it.
+- Google has not verified the Gmail sign-in inside the app. It shows a warning and works for a limited number of people. Gmail through the accounts of macOS works without it.
 - Outlook works through the accounts of macOS.
 - Updates are not automatic. Download the new version, or use `brew upgrade`.
 

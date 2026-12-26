@@ -29,8 +29,8 @@ State on 26 December 2026, version 1.1.0 (42), commit 0633782. Mac: MacBook Pro 
 | Mail | Reading, filters, answers of Gmail and Outlook made up for the test | Pass (auto) |
 | Mail | Scrolling through read and unread mail, loading older mail | Pass (auto) with made-up mail. With real mail, and with a swipe in the island: Open |
 | Mail | First words of messages from Apple Mail | Pass (auto) with made-up mail. With the real Mail app: Open |
-| Mail | Gmail with a real account | Blocked. Google refused the sign-in on 24 December. Another try by Arman is needed |
-| Mail | Outlook sign-in in the app | Unsupported. The way through macOS: Open |
+| Mail | Gmail with a real account, signing in inside the app | Pass (person), Arman, 1.1.1 build 43, with the new project at Google |
+| Mail | Outlook sign-in in the app | Unsupported. The way through macOS, for Outlook and Gmail: Open |
 | Calendar | Events, repeats, time zones, meeting links | Pass (auto) |
 | Calendar | Real calendars on this Mac | Blocked. macOS has no permission for it yet |
 | System monitor | Readings and their limits | Pass (auto). Pass (click) |
