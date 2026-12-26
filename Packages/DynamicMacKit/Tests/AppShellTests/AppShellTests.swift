@@ -515,6 +515,7 @@ struct AppShellTests {
             MailDroplet.Message(
                 id: id, subject: "Sample", sender: "\"Ada\" <a@example.com>", date: .now, account: account)
         }
+        mail.settings.usesMailApp = true
         mail.update(total: 1, found: [message("1")])
         #expect(notices == 0)
         mail.update(total: 2, found: [message("1"), message("2")])
@@ -913,7 +914,8 @@ struct AppShellTests {
         await vault.put("r1", as: account.id)
         let again = OnlineAccounts(defaults: defaults, vault: vault, owner: "new") { _ in (Data(), 0) }
         await #expect(throws: OnlineError.signedOut) { try await again.ask(account) { $1.access } }
-        #expect(await new.signOutOfAll().isEmpty)
+        // Without a key nothing can end the access at Google, and the user is told.
+        #expect(await new.signOutOfAll() == [account.provider.stillHasAccess])
         #expect(await vault.keys.isEmpty)
     }
 
@@ -1061,6 +1063,7 @@ struct AppShellTests {
         // Mail that was read already is not new.
         var notices = 0
         let mail = MailDroplet(defaults: defaults, online: OnlineAccounts(defaults: defaults)) { _ in notices += 1 }
+        mail.settings.usesMailApp = true
         mail.update(total: 0, found: [])
         mail.update(total: 0, found: [all[1]])
         #expect(notices == 0 && mail.unread == 0)
