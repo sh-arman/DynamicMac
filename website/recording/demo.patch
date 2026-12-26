@@ -1,5 +1,5 @@
 diff --git a/Config/Base.xcconfig b/Config/Base.xcconfig
-index 00e8de0..36abbb5 100644
+index edd4c84..908a652 100644
 --- a/Config/Base.xcconfig
 +++ b/Config/Base.xcconfig
 @@ -4,14 +4,14 @@ CODE_SIGN_STYLE = Manual
@@ -9,8 +9,8 @@ index 00e8de0..36abbb5 100644
 -MACOSX_DEPLOYMENT_TARGET = 14.0
 +MACOSX_DEPLOYMENT_TARGET = 15.0
  SDKROOT = macosx
- MARKETING_VERSION = 1.1.2
- CURRENT_PROJECT_VERSION = 46
+ MARKETING_VERSION = 1.2.0
+ CURRENT_PROJECT_VERSION = 47
  
  SWIFT_VERSION = 6.0
  SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor
@@ -26,7 +26,7 @@ index 00e8de0..36abbb5 100644
 -#include? "Local.xcconfig"
 +
 diff --git a/Packages/DynamicMacKit/Package.swift b/Packages/DynamicMacKit/Package.swift
-index b8e07c6..e4f682f 100644
+index ab8d7ae..bacfa23 100644
 --- a/Packages/DynamicMacKit/Package.swift
 +++ b/Packages/DynamicMacKit/Package.swift
 @@ -2,12 +2,12 @@
@@ -45,10 +45,10 @@ index b8e07c6..e4f682f 100644
          .library(name: "AppShell", targets: ["AppShell"])
      ],
 diff --git a/Packages/DynamicMacKit/Sources/AppShell/AppContainer.swift b/Packages/DynamicMacKit/Sources/AppShell/AppContainer.swift
-index a319992..55328a5 100644
+index 07e6b23..9db8d8e 100644
 --- a/Packages/DynamicMacKit/Sources/AppShell/AppContainer.swift
 +++ b/Packages/DynamicMacKit/Sources/AppShell/AppContainer.swift
-@@ -67,7 +67,7 @@ public final class AppContainer {
+@@ -70,7 +70,7 @@ public final class AppContainer {
          let history: HistoryModel
      }
  
@@ -57,7 +57,7 @@ index a319992..55328a5 100644
      @ObservationIgnored private var powerSource: PowerSource?
      @ObservationIgnored private var isOnBattery = false
      @ObservationIgnored private var isUnattended = false
-@@ -288,7 +288,7 @@ public final class AppContainer {
+@@ -305,7 +305,7 @@ public final class AppContainer {
              openMain()
          }
          #if MEASURE
@@ -68,10 +68,10 @@ index a319992..55328a5 100644
  
 diff --git a/Packages/DynamicMacKit/Sources/AppShell/Director.swift b/Packages/DynamicMacKit/Sources/AppShell/Director.swift
 new file mode 100644
-index 0000000..39de5b1
+index 0000000..43b329a
 --- /dev/null
 +++ b/Packages/DynamicMacKit/Sources/AppShell/Director.swift
-@@ -0,0 +1,326 @@
+@@ -0,0 +1,328 @@
 +import AppKit
 +import AVFoundation
 +import BuiltInDroplets
@@ -131,8 +131,10 @@ index 0000000..39de5b1
 +            container.appearance.backdrop = Backdrop(rawValue: words[0]) ?? .solid
 +            container.appearance.apply()
 +        case "fill":
++            demo.mail.demoConnect()
++            demo.music.demoConnect()
 +            demo.mail.demoFill()
-+            demo.calendar.start()
++            demo.calendar.demoConnect()
 +        case "newmail": demo.mail.demoFill(new: true)
 +        case "play": demo.music.demoPlay(cover: Self.cover())
 +        case "battery": container.tools.system.demoBattery(Int(words[0]) ?? 80, words[1], Int(words[2]) ?? 0)
@@ -446,18 +448,18 @@ index 7983307..a2bd6fa 100644
          if let onChange { onChange(new) } else if new != battery { battery = new }
      }
 diff --git a/Packages/DynamicMacKit/Sources/BuiltInDroplets/CalendarDroplet.swift b/Packages/DynamicMacKit/Sources/BuiltInDroplets/CalendarDroplet.swift
-index e953d23..29b6291 100644
+index fa10d74..6e69139 100644
 --- a/Packages/DynamicMacKit/Sources/BuiltInDroplets/CalendarDroplet.swift
 +++ b/Packages/DynamicMacKit/Sources/BuiltInDroplets/CalendarDroplet.swift
-@@ -152,7 +152,6 @@ public final class CalendarDroplet: Droplet {
+@@ -166,7 +166,6 @@ public final class CalendarDroplet: Droplet {
          readAccess()
-         if access == .granted, observer == nil {
+         if showsMac, observer == nil {
              let store = EKEventStore()
 -            self.store = store
              observer = NotificationCenter.default.addObserver(
                  forName: .EKEventStoreChanged, object: store, queue: .main
              ) { [weak self] _ in MainActor.assumeIsolated { self?.load() } }
-@@ -357,17 +356,7 @@ public final class CalendarDroplet: Droplet {
+@@ -388,17 +387,7 @@ public final class CalendarDroplet: Droplet {
      }
  
      private func findOnMac(from start: Date, to end: Date, all: Bool = false) -> [Event] {
@@ -476,10 +478,10 @@ index e953d23..29b6291 100644
      }
  
      // MARK: Google and Microsoft
-@@ -434,12 +423,7 @@ public final class CalendarDroplet: Droplet {
+@@ -465,12 +454,7 @@ public final class CalendarDroplet: Droplet {
      }
  
-     private func readAccess() {
+     func readAccess() {
 -        access =
 -            switch EKEventStore.authorizationStatus(for: .event) {
 -            case .fullAccess: .granted
@@ -492,10 +494,10 @@ index e953d23..29b6291 100644
  
 diff --git a/Packages/DynamicMacKit/Sources/BuiltInDroplets/DemoData.swift b/Packages/DynamicMacKit/Sources/BuiltInDroplets/DemoData.swift
 new file mode 100644
-index 0000000..73ab401
+index 0000000..fa973cd
 --- /dev/null
 +++ b/Packages/DynamicMacKit/Sources/BuiltInDroplets/DemoData.swift
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,135 @@
 +import AppKit
 +import SwiftUI
 +
@@ -620,11 +622,22 @@ index 0000000..73ab401
 +            cover)
 +    }
 +}
++
++extension CalendarDroplet {
++    /// Since 1.2.0 a permission alone connects nothing.
++    public func demoConnect() {
++        settings.usesMac = true
++        start()
++    }
++}
++
++extension MailDroplet { public func demoConnect() { settings.usesMailApp = true } }
++extension MusicDroplet { public func demoConnect() { settings.sources = [.music] } }
 diff --git a/Packages/DynamicMacKit/Sources/BuiltInDroplets/MailDroplet.swift b/Packages/DynamicMacKit/Sources/BuiltInDroplets/MailDroplet.swift
-index e5aba0a..677d7d0 100644
+index a0ae212..9d8bd0d 100644
 --- a/Packages/DynamicMacKit/Sources/BuiltInDroplets/MailDroplet.swift
 +++ b/Packages/DynamicMacKit/Sources/BuiltInDroplets/MailDroplet.swift
-@@ -100,11 +100,11 @@ public final class MailDroplet: Droplet {
+@@ -108,11 +108,11 @@ public final class MailDroplet: Droplet {
      nonisolated static let everything = "all"
      nonisolated static let mailApp = "mail"
      static let bundleID = "com.apple.mail"
@@ -638,7 +651,7 @@ index e5aba0a..677d7d0 100644
      /// By `mailApp` or the id of an account.
      private(set) var inboxes: [String: Inbox] = [:]
      private var older: [String: Older] = [:]
-@@ -114,7 +114,7 @@ public final class MailDroplet: Droplet {
+@@ -122,7 +122,7 @@ public final class MailDroplet: Droplet {
      /// The first words of messages, by id. Kept in memory only.
      var previews: [String: String] = [:]
      /// The accounts in the Mail app.
@@ -647,7 +660,7 @@ index e5aba0a..677d7d0 100644
      /// Mail was open and allowed, but did not answer the last time.
      private(set) var didFail = false
      @ObservationIgnored private var task: Task<Void, Never>?
-@@ -404,6 +404,7 @@ public final class MailDroplet: Droplet {
+@@ -419,6 +419,7 @@ public final class MailDroplet: Droplet {
      }
  
      private func refreshMailApp() async {
@@ -656,10 +669,10 @@ index e5aba0a..677d7d0 100644
              access = .notRunning
              return
 diff --git a/Packages/DynamicMacKit/Sources/BuiltInDroplets/MusicDroplet.swift b/Packages/DynamicMacKit/Sources/BuiltInDroplets/MusicDroplet.swift
-index 5c5500d..7a6b69e 100644
+index 6cdb8e6..22a6e9d 100644
 --- a/Packages/DynamicMacKit/Sources/BuiltInDroplets/MusicDroplet.swift
 +++ b/Packages/DynamicMacKit/Sources/BuiltInDroplets/MusicDroplet.swift
-@@ -486,6 +486,11 @@ struct ControlsGuide: View {
+@@ -505,6 +505,11 @@ struct ControlsGuide: View {
  #if MEASURE
      extension MusicDroplet {
          /// A made-up song, so that the cost of a player can be measured without playing anything.

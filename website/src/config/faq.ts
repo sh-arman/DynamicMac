@@ -37,7 +37,7 @@ export const faq = [
   {
     question: 'Can I disconnect my accounts?',
     answer:
-      'Yes, at any time in Settings, Mail or Calendar. Sign Out deletes the key from your Keychain, and cancels it at Google.',
+      'Yes, at any time in Settings, Privacy & Accounts. It lists every account and app that is connected, each with a Disconnect button. For Gmail this deletes the key from your Keychain, asks Google to end the access and tells you whether Google confirmed it.',
   },
   {
     question: 'How do I update it?',
@@ -46,7 +46,7 @@ export const faq = [
   {
     question: 'How do I uninstall it?',
     answer:
-      'Press Uninstall DynamicMac in Settings, General. It deletes what the app saved, signs you out and shows the app in Finder. Then move the app to the Trash.',
+      'Press Uninstall DynamicMac in Settings, Advanced. It deletes what the app saved, ends the sign-ins and shows the app in Finder. Then move the app to the Trash. If you only delete the app, macOS keeps its data, and a new copy asks whether to continue with it or to start fresh.',
   },
   {
     question: 'How do I report a bug?',
