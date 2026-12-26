@@ -1,7 +1,8 @@
 How to open DynamicMac
 
 1. Drag DynamicMac to Applications, then eject this disk.
-2. Open DynamicMac. macOS says that it could not check the app. Press Done.
+2. Open DynamicMac. macOS says that it could not check the app. Press Done,
+   not the blue Move to Trash, which removes the app.
 3. Open System Settings, Privacy & Security, and scroll down to Security.
 4. Press Open Anyway, and confirm.
 

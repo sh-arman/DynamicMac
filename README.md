@@ -14,7 +14,7 @@ A native macOS app that turns the top of your screen into a small workspace. Eve
 **[Download DynamicMac 1.1.1 for macOS](https://github.com/sh-arman/DynamicMac/releases/download/v1.1.1/DynamicMac-1.1.1.dmg)** (7 MB, free, macOS 14 or later)
 
 1. Open the file and drag DynamicMac to Applications.
-2. Open DynamicMac. macOS says that it could not check the app, because it is free and not notarized by Apple. Press Done.
+2. Open DynamicMac. macOS says that it could not check the app, because it is free and not notarized by Apple. Press **Done**, not the blue Move to Trash, which removes the app.
 3. In System Settings, Privacy & Security, scroll down and press **Open Anyway**. You do this once.
 
 Or with [Homebrew](https://brew.sh). It asks once whether to trust this app, so press y. Then follow steps 2 and 3:
