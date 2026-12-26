@@ -1,0 +1,205 @@
+---
+import { at } from '../lib/at';
+import { links, product } from '../config/product';
+import { mainDownload } from '../config/releases';
+import Picture from './Picture.astro';
+---
+
+<section class="install wrap" id="install">
+  <h2>Three steps. Then one question from macOS.</h2>
+  <ol class="steps">
+    <li>
+      <svg viewBox="0 0 200 120" aria-hidden="true">
+        <path d="M100 18v52m-22-20 22 22 22-22" />
+        <path d="M56 78v14a10 10 0 0 0 10 10h68a10 10 0 0 0 10-10V78" />
+      </svg>
+      <h3>Download the DMG</h3>
+      <p>
+        <a href={mainDownload.url}>{mainDownload.name}</a> from GitHub.
+      </p>
+    </li>
+    <li>
+      <svg viewBox="0 0 200 120" aria-hidden="true">
+        <rect x="52" y="24" width="96" height="76" rx="12" />
+        <path d="M52 78h96" />
+        <circle cx="132" cy="89" r="3" />
+      </svg>
+      <h3>Open it</h3>
+      <p>A window with the app and the Applications folder appears.</p>
+    </li>
+    <li>
+      <div class="drag" aria-hidden="true">
+        <img src={at('assets/brand/dynamicmac-icon-256.webp')} width="64" height="64" alt="" loading="lazy" />
+        <svg viewBox="0 0 60 20">
+          <path d="M2 10h52m-8-8 8 8-8 8" />
+        </svg>
+        <svg viewBox="0 0 64 64">
+          <path d="M4 16a6 6 0 0 1 6-6h14l6 7h24a6 6 0 0 1 6 6v26a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z" />
+        </svg>
+      </div>
+      <h3>Drag it to Applications</h3>
+      <p>Then eject the DMG and open DynamicMac.</p>
+    </li>
+  </ol>
+
+  <div class="first">
+    <Picture
+      path="/assets/images/first-open"
+      widths={[258, 516]}
+      width={516}
+      height={565}
+      sizes="258px"
+      alt="The warning of macOS: DynamicMac.app Not Opened, with the buttons Move to Trash and Done"
+    />
+    <div>
+      <h3>The first time, macOS says “Not Opened”</h3>
+      <p>
+        DynamicMac is signed, but not checked by Apple. Apple checks only apps from paid developer accounts.
+        The warning does not mean that malware was found. You allow this one app, and all protection stays on:
+      </p>
+      <ol>
+        <li>
+          Press <strong>Done</strong>. “Move to Trash” would remove the app.
+        </li>
+        <li>
+          Open <strong>System Settings, Privacy &amp; Security</strong> and scroll to Security.
+        </li>
+        <li>
+          Next to DynamicMac press <strong>Open Anyway</strong>, and confirm with your password or Touch ID.
+        </li>
+      </ol>
+      <p class="note">
+        The button is there for about an hour after you tried. Do this only with a copy from the official
+        page. <a href={links.apple}>Apple’s own guide</a>· <a href={links.install}>Full install guide</a>
+      </p>
+    </div>
+  </div>
+
+  <div class="brew">
+    <h3>Prefer Homebrew?</h3>
+    <div class="command">
+      <code tabindex="0">{product.homebrew}</code>
+      <button type="button" data-copy={product.homebrew} hidden>
+        Copy
+      </button>
+    </div>
+    <p class="note">Press y when Homebrew asks whether to trust this app.</p>
+  </div>
+</section>
+
+<style>
+  .install {
+    padding-block: clamp(80px, 13vh, 150px);
+  }
+  h2 {
+    max-width: 14em;
+  }
+  ol {
+    padding: 0;
+  }
+  .steps {
+    display: grid;
+    gap: 40px;
+    margin: 48px 0 72px;
+    list-style: none;
+  }
+  .steps svg,
+  .drag {
+    height: 120px;
+    margin-bottom: 16px;
+  }
+  .steps > li > svg {
+    margin-left: -44px;
+  }
+  svg {
+    fill: none;
+    stroke: var(--mint);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .drag {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .drag svg {
+    width: 72px;
+    height: 64px;
+    margin: 0;
+  }
+  .drag svg:first-of-type {
+    width: 48px;
+    height: 18px;
+  }
+  .steps p {
+    margin: 6px 0 0;
+  }
+  .first {
+    display: grid;
+    gap: 32px;
+    padding: clamp(24px, 4vw, 56px);
+    border-radius: 28px;
+    background: var(--panel);
+  }
+  .first :global(img) {
+    width: 258px;
+    height: auto;
+  }
+  .first ol {
+    margin: 20px 0;
+    padding-left: 1.3em;
+    color: var(--ink);
+  }
+  .first ol li {
+    padding: 5px 0;
+  }
+  .note {
+    font-size: 14px;
+  }
+  .brew {
+    margin-top: 48px;
+  }
+  .command {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: fit-content;
+    max-width: 100%;
+    margin: 14px 0;
+    padding: 6px 6px 6px 20px;
+    border-radius: 16px;
+    background: #000;
+  }
+  .command code {
+    padding: 12px 0;
+    overflow-x: auto;
+    background: none;
+    white-space: nowrap;
+  }
+  .command button {
+    flex: none;
+    min-width: 84px;
+    min-height: 44px;
+    border: 0;
+    border-radius: 11px;
+    background: #1b2b27;
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .command button:hover {
+    background: #28403a;
+  }
+  @media (min-width: 800px) {
+    .steps {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .first {
+      grid-template-columns: auto 1fr;
+      gap: 64px;
+      align-items: center;
+    }
+  }
+</style>

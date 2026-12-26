@@ -1,0 +1,144 @@
+---
+// Only measured numbers, from docs/performance/PERFORMANCE_BEFORE_AFTER.md. The worse results are linked, not hidden.
+import { links } from '../config/product';
+
+const numbers = [
+  {
+    value: '0.03%',
+    name: 'of one processor core while the island is closed and resting',
+    before: '0.20 / 0.14%',
+    after: '0.02 / 0.03%',
+    share: 0.15,
+  },
+  {
+    value: '2.1%',
+    name: 'graphics load with a song playing in the open island',
+    before: '14.3%',
+    after: '2.1%',
+    share: 0.15,
+  },
+  {
+    value: '17 MB',
+    name: 'installed, for both kinds of processor',
+    before: '39.7 MB',
+    after: '17.1 MB',
+    share: 0.43,
+  },
+];
+---
+
+<section class="performance" id="performance">
+  <div class="wrap">
+    <h2>Powerful functionality. Thoughtful engineering.</h2>
+    <p class="lead">
+      Swift and SwiftUI, one third-party library, no web view. We measured, fixed and measured again.
+    </p>
+    <dl>
+      {numbers.map((number) => (
+        <div class="number" data-reveal>
+          <dt>{number.name}</dt>
+          <dd class="value">{number.value}</dd>
+          <dd class="bars">
+            <span class="bar">
+              <i /> before {number.before}
+            </span>
+            <span class="bar after" style={`--share: ${number.share}`}>
+              <i /> after {number.after}
+            </span>
+          </dd>
+        </div>
+      ))}
+    </dl>
+    <p class="note">
+      Measured on one MacBook Pro with M2 Pro and macOS 27.3, on development builds and versions 1.0.0 and
+      1.1.0. Two runs where two numbers are shown. macOS still draws a lot while the island opens and closes,
+      and battery life was not measured. <a href={links.measurements}>All measurements, good and bad</a>
+    </p>
+  </div>
+</section>
+
+<style>
+  .performance {
+    padding-block: clamp(72px, 12vh, 140px);
+    background: linear-gradient(160deg, #0fa67d, #006b58 70%);
+    color: #fff;
+  }
+  h2 {
+    max-width: 14em;
+  }
+  .lead,
+  dt,
+  .bars,
+  .note {
+    color: #e4fff5;
+  }
+  .note a {
+    color: #fff;
+  }
+  dl {
+    display: grid;
+    gap: 40px;
+    margin: 64px 0 56px;
+  }
+  .number {
+    display: flex;
+    flex-direction: column;
+  }
+  .value {
+    order: -1;
+    margin: 0;
+    font-size: clamp(64px, 9vw, 128px);
+    font-weight: 700;
+    font-stretch: 112%;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  dt {
+    min-height: 3em;
+    margin-top: 10px;
+    max-width: 20em;
+  }
+  .bars {
+    margin: 16px 0 0;
+    font-size: 14px;
+  }
+  .bar {
+    display: block;
+    margin-top: 10px;
+  }
+  .bar i {
+    display: block;
+    height: 8px;
+    margin-bottom: 4px;
+    border-radius: 9px;
+    background: rgb(255 255 255 / 0.3);
+    transform-origin: 0 50%;
+    transition: transform 1s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .after i {
+    background: #fff;
+    transform: scaleX(var(--share));
+    border-radius: 0;
+  }
+  :global(html.js) .number:not(.seen) .after i {
+    transform: scaleX(1);
+  }
+  .note {
+    max-width: 62em;
+    margin: 0;
+    font-size: 14px;
+  }
+  @media (min-width: 900px) {
+    .note a {
+      color: #fff;
+    }
+    dl {
+      grid-template-columns: repeat(3, auto);
+      justify-content: space-between;
+    }
+    .value {
+      font-size: clamp(64px, 7.4vw, 112px);
+    }
+  }
+</style>

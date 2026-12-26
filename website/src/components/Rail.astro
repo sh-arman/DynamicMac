@@ -1,0 +1,184 @@
+---
+// Moves sideways while the page scrolls down, where the browser can do that in CSS. Elsewhere it is a row to swipe.
+import Clip from './Clip.astro';
+import Picture from './Picture.astro';
+
+const shots = [
+  {
+    path: '/assets/screenshots/settings-layout',
+    title: 'Your layout',
+    text: 'Drag features in, out and around the island.',
+    alt: 'The layout settings with the cards of the island',
+  },
+  {
+    path: '/assets/screenshots/appearance-light',
+    title: 'Your look',
+    text: 'Light, dark or Custom, with a live preview.',
+    alt: 'The appearance settings in light mode',
+  },
+  {
+    path: '/assets/screenshots/cleaner',
+    title: 'Cleaner',
+    text: 'See every file first. What you confirm goes to the Trash.',
+    alt: 'The cleaner with free space and the kinds of files it can look for',
+  },
+];
+---
+
+<section class="rail" id="more" aria-labelledby="more-title">
+  <div class="pin">
+    <h2 id="more-title">And it keeps going.</h2>
+    <div class="window" tabindex="0" role="group" aria-label="More features">
+      <div class="track">
+        <article>
+          <Clip
+            name="clipboard"
+            label="The clipboard history in the island. A clip is found by typing and copied with a click."
+          />
+          <h3>Clipboard history</h3>
+          <p>
+            Text, links, images, files and colors. <kbd>⇧⌘V</kbd>
+          </p>
+        </article>
+        <article>
+          <Clip
+            name="search"
+            width={1200}
+            height={750}
+            label="Command search finds a page, then works out a formula."
+          />
+          <h3>Command search</h3>
+          <p>
+            Every page, action and note from the keyboard. <kbd>⌃⌥K</kbd>
+          </p>
+        </article>
+        <article>
+          <div class="player">
+            <Picture
+              path="/assets/screenshots/now-playing"
+              widths={[486]}
+              width={486}
+              height={417}
+              sizes="340px"
+              alt="The music card with a sample song and buttons for play and skip"
+            />
+          </div>
+          <h3>Now playing</h3>
+          <p>Music, Spotify, and YouTube in Safari and Chrome.</p>
+        </article>
+        {shots.map((shot) => (
+          <article>
+            <Picture
+              path={shot.path}
+              widths={[800, 1600]}
+              width={1600}
+              height={1000}
+              sizes="(min-width: 900px) 760px, 84vw"
+              alt={shot.alt}
+            />
+            <h3>{shot.title}</h3>
+            <p>{shot.text}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+    <p class="also">
+      Also inside: file tray, notes, calculator, focus timer, download progress and text from anything on
+      screen.
+    </p>
+  </div>
+</section>
+
+<style>
+  .rail {
+    padding-block: 72px;
+  }
+  h2 {
+    width: min(1400px, 100% - 40px);
+    margin: 0 auto 32px;
+  }
+  .window {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 20px;
+    scrollbar-width: none;
+  }
+  .track {
+    display: flex;
+    gap: 24px;
+    width: max-content;
+    padding-inline: 20px;
+  }
+  article {
+    flex: none;
+    width: min(84vw, 760px, 88vh);
+    scroll-snap-align: start;
+  }
+  article :global(.clip),
+  article > :global(picture) {
+    display: block;
+    overflow: hidden;
+    border-radius: 14px;
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .player {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 10;
+    border-radius: 14px;
+    background: url('/assets/images/dunes-960.webp') center / cover;
+  }
+  .player :global(img) {
+    width: auto;
+    height: auto;
+    max-width: 48%;
+  }
+  h3 {
+    margin-top: 20px;
+  }
+  article p {
+    margin: 6px 0 0;
+  }
+  .also {
+    width: min(1400px, 100% - 40px);
+    margin: 32px auto 0;
+  }
+  @supports (animation-timeline: view()) {
+    @media (min-width: 1000px) and (min-height: 640px) and (prefers-reduced-motion: no-preference) {
+      .rail {
+        height: 320vh;
+        padding: 0;
+        view-timeline: --rail block;
+        /* Otherwise the scroll padding of the page counts too. */
+        view-timeline-inset: 0;
+      }
+      .pin {
+        position: sticky;
+        top: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        height: 100vh;
+        padding-top: 56px;
+        overflow: clip;
+      }
+      .window {
+        overflow: visible;
+      }
+      article {
+        width: min(760px, 78vh);
+      }
+      .track {
+        padding-inline: max(20px, (100vw - 1400px) / 2);
+        animation: slide linear both;
+        animation-timeline: --rail;
+        animation-range: contain 0% contain 100%;
+      }
+      @keyframes slide {
+        to {
+          transform: translateX(calc(100vw - 100%));
+        }
+      }
+    }
+  }
+</style>

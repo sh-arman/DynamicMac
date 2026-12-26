@@ -1,0 +1,16 @@
+---
+import { at } from '../lib/at';
+import Page from '../layouts/Page.astro';
+---
+
+<Page title="Page not found | DynamicMac" description="This page does not exist." isHidden>
+  <section class="wrap prose">
+    <h1>Nothing in this notch.</h1>
+    <p class="lead">The page does not exist, or it has moved.</p>
+    <p>
+      <a class="button" href={at('')}>
+        Back to DynamicMac
+      </a>
+    </p>
+  </section>
+</Page>

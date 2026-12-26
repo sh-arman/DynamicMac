@@ -1,0 +1,134 @@
+---
+// The island opens under the visitor's own scrolling. On phones, and with reduced motion, it is a plain section.
+import Clip from './Clip.astro';
+
+const lines = [
+  'It waits in the notch.',
+  'It speaks up when something arrives.',
+  'It opens when you need it.',
+];
+---
+
+<section class="scrub" id="product" data-scrub>
+  <div class="pin">
+    <h2>
+      {lines.map((line, index) => (
+        <span class:list={{ on: index === 0 }}>{line} </span>
+      ))}
+    </h2>
+    <div class="view">
+      <Clip
+        name="island-open"
+        scrubbed
+        label="From an empty notch, to a notice about new mail, to the open island."
+      />
+    </div>
+    <p>No notch? The island floats at the top of any display.</p>
+  </div>
+</section>
+
+<script>
+  const section = document.querySelector<HTMLElement>('[data-scrub]')!;
+  const video = section.querySelector('video')!;
+  const lines = [...section.querySelectorAll('h2 span')];
+  const pins = matchMedia(
+    '(min-width: 821px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)',
+  );
+  let isQueued = false;
+
+  function draw() {
+    isQueued = false;
+    if (!pins.matches) return;
+    const box = section.getBoundingClientRect();
+    const progress = Math.min(Math.max(-box.top / (box.height - innerHeight), 0), 1);
+    const step = progress < 0.2 ? 0 : progress < 0.55 ? 1 : 2;
+    lines.forEach((line, index) => line.classList.toggle('on', index === step));
+    if (video.duration && !video.seeking)
+      video.currentTime = Math.min(progress * 1.15, 0.999) * video.duration;
+  }
+  const queue = () => {
+    if (!isQueued) requestAnimationFrame(draw);
+    isQueued = true;
+  };
+  addEventListener('scroll', queue, { passive: true });
+  addEventListener('resize', queue);
+  // A seek that was still busy may have skipped the last position.
+  video.addEventListener('seeked', () => {
+    const box = section.getBoundingClientRect();
+    if (box.top < innerHeight && box.bottom > 0) {
+      const goal =
+        Math.min(Math.min(Math.max(-box.top / (box.height - innerHeight), 0), 1) * 1.15, 0.999) *
+        video.duration;
+      if (pins.matches && Math.abs(goal - video.currentTime) > 0.04) queue();
+    }
+  });
+  video.addEventListener('loadedmetadata', queue);
+  pins.addEventListener('change', queue);
+
+  // Without the pinned section the island opens once by itself. With reduced motion the poster shows it open.
+  new IntersectionObserver(
+    ([entry]) => {
+      if (pins.matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (!entry!.isIntersecting) video.pause();
+      else if (!video.ended) video.play().catch(() => {});
+    },
+    { threshold: 0.6 },
+  ).observe(video);
+</script>
+
+<style>
+  .scrub {
+    padding-block: 72px;
+  }
+  .pin {
+    width: min(1180px, 100% - 40px);
+    margin-inline: auto;
+  }
+  h2 {
+    max-width: 19em;
+    font-size: clamp(30px, 4.4vw, 60px);
+  }
+  h2 span {
+    display: block;
+    transition: color 0.35s;
+  }
+  .view {
+    margin-top: 32px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    aspect-ratio: 1600 / 1000;
+  }
+  p {
+    margin: 18px 0 0;
+  }
+  @media (min-width: 821px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
+    .scrub {
+      height: 260vh;
+      padding: 0;
+    }
+    .pin {
+      position: sticky;
+      top: 0;
+      display: grid;
+      align-content: center;
+      height: 100vh;
+      padding-top: 56px;
+    }
+    h2 span {
+      color: #647a72;
+    }
+    h2 span.on {
+      color: var(--ink);
+    }
+    .view {
+      aspect-ratio: auto;
+      height: 46vh;
+      min-height: 260px;
+    }
+    /* The upper part of the screen, large. */
+    .view :global(video) {
+      height: auto;
+    }
+  }
+</style>

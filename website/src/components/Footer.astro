@@ -1,0 +1,84 @@
+---
+import { at } from '../lib/at';
+import { creator } from '../config/creator';
+import { links, product } from '../config/product';
+import { mainDownload } from '../config/releases';
+import Logo from './Logo.astro';
+
+const items = [
+  ['Download', mainDownload.url],
+  ['Changelog', at('#changelog')],
+  ['Documentation', links.documentation],
+  ['Known limits', links.limits],
+  ['GitHub', product.repository],
+  ['Report a bug', links.issues],
+  ['Creator', at('#about')],
+  ...(creator.email ? [['Contact', `mailto:${creator.email}`]] : []),
+  ['Privacy policy', at('privacy')],
+  ['Terms', at('terms')],
+  ['License', links.license],
+] as const;
+---
+
+<footer>
+  <div class="wrap">
+    <div>
+      <Logo />
+      <p>Calendar, mail, clipboard, music and system at the top of your Mac’s screen.</p>
+    </div>
+    <ul>
+      {items.map(([name, href]) => (
+        <li>
+          <a {href}>{name}</a>
+        </li>
+      ))}
+    </ul>
+    <p class="legal">
+      © {new Date().getFullYear()} {creator.name}. {product.license} license. Mac and macOS are trademarks of
+      Apple Inc. Not affiliated with Apple, Google or Microsoft.
+    </p>
+  </div>
+</footer>
+
+<style>
+  footer {
+    padding-block: 56px 48px;
+    border-top: 1px solid var(--line);
+  }
+  .wrap {
+    display: grid;
+    gap: 32px;
+  }
+  p {
+    max-width: 26em;
+    margin: 4px 0 0;
+    font-size: 15px;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    columns: 2;
+    list-style: none;
+  }
+  a {
+    display: inline-block;
+    padding: 9px 0;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  a:hover {
+    color: var(--mint);
+  }
+  .legal {
+    max-width: none;
+    font-size: 13px;
+  }
+  @media (min-width: 800px) {
+    .wrap {
+      grid-template-columns: 1fr 1fr;
+    }
+    .legal {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

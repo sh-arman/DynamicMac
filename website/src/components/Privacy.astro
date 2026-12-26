@@ -1,0 +1,142 @@
+---
+import { at } from '../lib/at';
+import Clip from './Clip.astro';
+import Picture from './Picture.astro';
+
+const promises = [
+  {
+    title: 'No account, no ads, no statistics',
+    text: 'Nothing is saved until you agree on the first screen.',
+  },
+  {
+    title: 'Online for two things',
+    text: 'Your mail and calendar after you sign in inside the app, and pictures of YouTube videos, which you can turn off.',
+  },
+  {
+    title: 'Every permission is optional',
+    text: 'You are asked when a feature needs it. Settings shows which ones are allowed.',
+  },
+  {
+    title: 'Disconnect whenever you like',
+    text: 'Sign Out deletes the key from your Keychain, and cancels it at Google.',
+  },
+  {
+    title: 'Leave without a trace of your data',
+    text: 'Uninstall deletes the history, notes, settings and sign-ins that the app saved.',
+  },
+];
+---
+
+<section class="privacy wrap" id="privacy">
+  <h2>Your Mac. Your data. Your control.</h2>
+  <div class="media">
+    <figure class="main">
+      <Clip name="settings" label="The settings, from connected accounts to permissions and privacy." />
+    </figure>
+    <figure class="side">
+      <Picture
+        path="/assets/screenshots/connected-accounts"
+        widths={[800, 1600]}
+        width={1600}
+        height={1000}
+        sizes="(min-width: 900px) 520px, 90vw"
+        alt="The settings for calendar accounts, where accounts are added and removed"
+      />
+    </figure>
+  </div>
+  <ul>
+    {promises.map((promise) => (
+      <li>
+        <h3>{promise.title}</h3>
+        <p>{promise.text}</p>
+      </li>
+    ))}
+  </ul>
+  <div class="google">
+    <h3>Why it asks for your Google account</h3>
+    <p>
+      Only if you sign in to Google inside the app. From Gmail it then shows how many messages are unread, and
+      the sender, subject and date of messages in your inbox. It does not ask for the text of messages, and
+      cannot send, change or delete mail. From Google Calendar it shows the title, time, place and meeting
+      link of events in your main calendar, and cannot change them. This goes straight from Google to your
+      Mac. The creator of the app receives none of it.
+    </p>
+  </div>
+  <p class="note">
+    The clipboard history is not encrypted by the app. FileVault protects it when your Mac is off. Read the{' '}
+    <a href={at('privacy')}>privacy policy</a>.
+  </p>
+</section>
+
+<style>
+  .privacy {
+    padding-block: clamp(80px, 13vh, 150px);
+  }
+  .media {
+    position: relative;
+    margin: 48px 0;
+  }
+  figure {
+    margin: 0;
+  }
+  figure :global(.clip),
+  figure :global(picture) {
+    display: block;
+    overflow: hidden;
+    border-radius: 14px;
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 30px 80px rgb(0 0 0 / 0.55);
+  }
+  .side {
+    margin-top: 20px;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    padding: 20px 0;
+    border-top: 1px solid var(--line);
+  }
+  li p {
+    margin: 4px 0 0;
+  }
+  .google {
+    padding: 20px 0;
+    border-top: 1px solid var(--line);
+  }
+  .google p {
+    max-width: 52em;
+    margin: 6px 0 0;
+  }
+  .note {
+    margin: 24px 0 0;
+    font-size: 14px;
+  }
+  @media (min-width: 900px) {
+    .main {
+      width: 74%;
+    }
+    .side {
+      position: absolute;
+      right: 0;
+      bottom: -40px;
+      width: 42%;
+      margin: 0;
+    }
+    .media {
+      margin-bottom: 96px;
+    }
+    li {
+      display: grid;
+      grid-template-columns: 5fr 7fr;
+      gap: 32px;
+      align-items: baseline;
+    }
+    li p {
+      margin: 0;
+    }
+  }
+</style>

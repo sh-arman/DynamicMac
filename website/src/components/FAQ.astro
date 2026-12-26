@@ -1,0 +1,28 @@
+---
+import { faq } from '../config/faq';
+---
+
+<section class="faq wrap" id="faq">
+  <h2>Questions</h2>
+  {faq.map((item) => (
+    <details>
+      <summary>
+        <h3>{item.question}</h3>
+      </summary>
+      <p set:html={item.answer} />
+    </details>
+  ))}
+</section>
+
+<style>
+  .faq {
+    padding-block: clamp(72px, 12vh, 130px);
+  }
+  h2 {
+    margin-bottom: 40px;
+  }
+  p {
+    max-width: 44em;
+    margin: 0 0 8px;
+  }
+</style>

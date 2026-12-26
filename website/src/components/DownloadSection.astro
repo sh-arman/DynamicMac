@@ -1,0 +1,129 @@
+---
+import { at } from '../lib/at';
+import { links, product } from '../config/product';
+import { downloadSize, latest, longDate, mainDownload } from '../config/releases';
+
+// Two buttons only when a release has a file for each kind of processor.
+const separate = latest.downloads.filter((file) => file.processor !== 'universal');
+const files = separate.length > 1 ? separate : [mainDownload];
+const names = {
+  universal: 'Download DynamicMac',
+  apple: 'Download for Apple silicon',
+  intel: 'Download for Intel',
+};
+const facts = [
+  ['Version', latest.version],
+  ['Released', longDate(latest.date)],
+  ['Needs', product.minimumSystem],
+  ['Processor', mainDownload.processor === 'universal' ? 'Apple silicon and Intel' : 'See the buttons'],
+  ['Size', downloadSize],
+];
+---
+
+<section class="get" id="download">
+  <div class="wrap">
+    <img src={at('assets/brand/dynamicmac-icon-256.webp')} width="112" height="112" alt="" loading="lazy" />
+    <h2>Make your Mac feel more connected.</h2>
+    <p class="lead">Discover a more thoughtful way to experience your Mac.</p>
+    <div class="actions">
+      {files.map((file) => (
+        <a class="button" href={file.url}>
+          {names[file.processor]}
+        </a>
+      ))}
+    </div>
+    <dl>
+      {facts.map(([name, value]) => (
+        <div>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+    {files.map(
+      (file) =>
+        file.sha256 && (
+          <p class="sum">
+            SHA-256 of {file.name}
+            <code>{file.sha256}</code>
+          </p>
+        ),
+    )}
+    <p class="links">
+      <a href={latest.page}>Release notes</a>
+      <a href={product.repository}>Source code</a>
+      <a href={links.releases}>All releases</a>
+    </p>
+  </div>
+</section>
+
+<style>
+  .get {
+    padding-block: clamp(90px, 15vh, 180px);
+    text-align: center;
+    background:
+      linear-gradient(rgb(5 10 9 / 0.62), rgb(5 10 9 / 0.6) 50%, rgb(5 10 9 / 0.78)),
+      url('/assets/images/dunes-1920.webp') center / cover;
+  }
+  h2 {
+    margin: 24px auto 0;
+    max-width: 12em;
+    font-size: clamp(38px, 6vw, 80px);
+  }
+  .get img {
+    margin-inline: auto;
+  }
+  .lead,
+  dt,
+  dd,
+  .sum {
+    color: #dcebe5;
+  }
+  .lead {
+    margin-inline: auto;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 36px;
+  }
+  dl {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 20px 40px;
+    margin: 44px 0 32px;
+  }
+  dt {
+    font-size: 14px;
+  }
+  dd {
+    margin: 2px 0 0;
+    font-weight: 600;
+  }
+  .sum {
+    margin: 0 auto;
+    font-size: 13px;
+  }
+  .sum code {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 8px auto 0;
+    overflow-wrap: anywhere;
+    background: rgb(0 0 0 / 0.6);
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 28px;
+    margin: 28px 0 0;
+  }
+  .links a {
+    padding: 10px 0;
+    color: #fff;
+  }
+</style>

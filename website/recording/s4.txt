@@ -1,0 +1,29 @@
+closewindow
+quiet
+fill
+clips
+wait 2
+preset Overview
+wait 6
+rec clipboard island
+wait 0.5
+island clipboard
+wait 2
+type meet
+wait 1.8
+shot clipboard-island island
+stop
+closeisland
+place Clipboard
+size 1200 750
+back
+quiet
+wait 1.5
+shot clipboard main
+place Music and Video
+play
+wait 1
+shot music main
+place Cleaner
+wait 1
+shot cleaner main

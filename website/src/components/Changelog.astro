@@ -1,0 +1,67 @@
+---
+import { marked } from 'marked';
+import { links } from '../config/product';
+import { longDate, releases, sections } from '../config/releases';
+
+const inline = (text: string) => marked.parseInline(text) as string;
+---
+
+<section class="changelog wrap" id="changelog">
+  <h2>What’s new</h2>
+  {releases.slice(0, 4).map((release, index) => (
+    <details open={index === 0}>
+      <summary>
+        <h3>{release.version}</h3>
+        <time datetime={release.date}>{longDate(release.date)}</time>
+      </summary>
+      {sections(release).map((section) => (
+        <div class="part">
+          <h4>{section.title}</h4>
+          <ul>
+            {section.items.map((item) => (
+              <li set:html={inline(item)} />
+            ))}
+          </ul>
+        </div>
+      ))}
+      <a href={release.page}>See {release.version} on GitHub</a>
+    </details>
+  ))}
+  <p>
+    <a href={links.releases}>All releases</a>
+  </p>
+</section>
+
+<style>
+  .changelog {
+    padding-block: clamp(80px, 13vh, 140px) 40px;
+  }
+  h2 {
+    margin-bottom: 40px;
+  }
+  .part {
+    margin: 8px 0 20px;
+  }
+  h4 {
+    margin: 0 0 6px;
+  }
+  ul {
+    margin: 0;
+    padding-left: 1.2em;
+    color: var(--dim);
+  }
+  li {
+    max-width: 44em;
+    padding: 3px 0;
+  }
+  time {
+    color: var(--dim);
+    font-size: 15px;
+  }
+  @media (min-width: 800px) {
+    .part {
+      display: grid;
+      grid-template-columns: 160px 1fr;
+    }
+  }
+</style>

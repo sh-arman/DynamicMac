@@ -1,0 +1,35 @@
+---
+import Changelog from '../components/Changelog.astro';
+import Creator from '../components/Creator.astro';
+import DownloadSection from '../components/DownloadSection.astro';
+import FAQ from '../components/FAQ.astro';
+import FeatureShowcase from '../components/FeatureShowcase.astro';
+import Gallery from '../components/Gallery.astro';
+import Hero from '../components/Hero.astro';
+import Installation from '../components/Installation.astro';
+import Performance from '../components/Performance.astro';
+import Privacy from '../components/Privacy.astro';
+import Rail from '../components/Rail.astro';
+import ScrollVideoSection from '../components/ScrollVideoSection.astro';
+import { product } from '../config/product';
+import Page from '../layouts/Page.astro';
+---
+
+<Page
+  title={`${product.name}: ${product.tagline}`}
+  description={`${product.description} Free and open source.`}
+  isHome
+>
+  <Hero />
+  <ScrollVideoSection />
+  <FeatureShowcase />
+  <Rail />
+  <Performance />
+  <Privacy />
+  <Gallery />
+  <Creator />
+  <Installation />
+  <DownloadSection />
+  <Changelog />
+  <FAQ />
+</Page>
