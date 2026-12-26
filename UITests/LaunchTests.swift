@@ -111,6 +111,8 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(main.buttons["Hide Options"].waitForExistence(timeout: 3))
         Thread.sleep(forTimeInterval: 1)
         capture("7 Main options")
+        // The options must not cover what the page is for.
+        XCTAssertTrue(main.buttons["Scan"].isHittable)
         main.buttons["Hide Options"].click()
         main.buttons["place.Notes"].click()
         XCTAssertTrue(main.textViews.firstMatch.waitForExistence(timeout: 3))

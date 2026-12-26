@@ -41,6 +41,16 @@ struct MainView: View {
             }
         }
 
+        /// How much width the page and its options need side by side.
+        var widthWithOptions: CGFloat {
+            switch self {
+            case .calendar: 1050
+            case .mail, .notes, .system: 860
+            case .calculator: 760
+            case .dashboard, .music, .clipboard, .tray, .cleaner: 0
+            }
+        }
+
         var symbol: String { settings?.symbol ?? "square.grid.2x2.fill" }
         var color: Color { settings?.color ?? .indigo }
     }
@@ -73,8 +83,8 @@ struct MainView: View {
             header.padding(.horizontal, Spacing.large)
             GeometryReader { area in
                 let shown = navigation.showsOptions ? options : nil
-                // A page needs its width, so in a small window the options lie over it.
-                let isBeside = area.size.width >= 1000
+                // Where a page would be cut off or squeezed, the options lie over it.
+                let isBeside = area.size.width >= widthWithOptions
                 PageRouter(container: container).frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.trailing, shown != nil && isBeside ? 331 : 0)
                     .overlay(alignment: .trailing) {
@@ -111,6 +121,10 @@ struct MainView: View {
         case .place(let place): place.rawValue
         case .settings(let page): page.category.rawValue
         }
+    }
+
+    private var widthWithOptions: CGFloat {
+        if case .place(let place) = navigation.route { place.widthWithOptions } else { 0 }
     }
 
     private var options: SettingsView.Page? {

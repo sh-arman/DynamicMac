@@ -9,8 +9,8 @@
 | R3 | A screenshot of a Retina display is pasted at twice its size. The PNG does not say that it has two pixels per point (`AreaCapture.read`) | Medium | Read | Fixed, test `aRetinaPictureKeepsItsSizeInPoints`, passes |
 | R4 | "Screenshot copied" and "Text copied" also show when the storage could not be opened and nothing was copied (`AppContainer.capture`) | Low | Read | Fixed, no test |
 | R5 | The privacy policy says first that only mail and calendar use the internet, and later that video pictures do too | Medium, trust | Read | Fixed, no test |
-| R6 | The app draws much more than it needs to while media plays: 6 to 8% of a core, 62% of it display updates | High | Measured, build 30 | Known in 1.0.0 and named in the release notes. The next update works on it |
-| R7 | Moving the island costs 27% of a core and 44% in WindowServer for as long as it moves | High | Measured | Known in 1.0.0. Cause being looked for, one part at a time |
+| R6 | The app draws much more than it needs to while media plays: 6 to 8% of a core, 62% of it display updates | High | Measured, build 30 | Better in 1.1.0: the graphics chip at about 2% instead of 14%, and 11% less energy, measured with a made-up song. With a real player: not measured |
+| R7 | Moving the island costs 27% of a core and 44% in WindowServer for as long as it moves | High | Measured | Partly better in 1.1.0: 24% of a core and less energy. WindowServer stays at about 45%, even with an empty island |
 | R8 | Dark look: white text on the light blue of selected buttons is hard to read | Low | Pictures of sample data | Fixed, seen in the pictures |
 | R9 | Dark look: a thin light frame around the sidebar | Low | Pictures | Fixed, seen in the pictures |
 | R10 | Light look: file icons are white on white in the Downloads card | Low | Pictures | Fixed, seen in the pictures |
