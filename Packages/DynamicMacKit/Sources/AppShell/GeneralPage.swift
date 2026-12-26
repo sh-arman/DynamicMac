@@ -80,6 +80,11 @@ struct GeneralPage: View {
             Button("Show Welcome Screen") { container.showOnboarding() }
             Button("Quit DynamicMac") { NSApp.terminate(nil) }
         }
+        Section {
+            UninstallButton(container: container)
+        } footer: {
+            Text("Dragging the app to the Trash yourself keeps your data, so that a new copy can go on with it.")
+        }
     }
 }
 

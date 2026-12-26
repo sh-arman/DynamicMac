@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2 (not released yet)
+
+### Added
+- Uninstall DynamicMac under Settings, General. It deletes everything the app saved, signs out of your accounts and removes the app.
+
 ## 1.1.1 (26 December 2026)
 
 ### Added

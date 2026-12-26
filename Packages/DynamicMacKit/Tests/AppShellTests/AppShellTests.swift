@@ -1361,6 +1361,34 @@ struct AppShellTests {
         }
     }
 
+    @Test func uninstallingLeavesNothingBehindAndTouchesNoOtherFile() async throws {
+        let files = FileManager.default
+        let base = directory.appending(path: "Home")
+        let (caches, own) = (base.appending(path: "Caches"), base.appending(path: "Own"))
+        for folder in [caches, own] { try files.createDirectory(at: folder, withIntermediateDirectories: true) }
+        defer { try? files.removeItem(at: directory) }
+        let file = own.appending(path: "a.txt")
+        try Data("a".utf8).write(to: file)
+        try Data("b".utf8).write(to: caches.appending(path: "b"))
+        try files.createSymbolicLink(at: caches.appending(path: "link"), withDestinationURL: own)
+        let container = AppContainer(
+            dataDirectory: base.appending(path: "Data"), defaults: defaults, pasteboard: .withUniqueName(),
+            loginItem: FakeLoginItem(status: .disabled), installation: Installation(app: file, folders: [caches]))
+        container.general.savesPower = true
+        #expect(files.fileExists(atPath: container.dataDirectory.path()))
+        #expect(container.erase())
+        #expect(try files.contentsOfDirectory(atPath: base.path()).sorted() == ["Caches", "Own"])
+        #expect(try files.contentsOfDirectory(atPath: caches.path()).isEmpty)
+        #expect(try String(contentsOf: file, encoding: .utf8) == "a")
+        #expect(!GeneralSettings(defaults: defaults).savesPower)
+    }
+
+    @Test func throwawayDataHasNoInstallation() {
+        let container = AppContainer.live(arguments: [AppContainer.temporaryDataArgument])
+        defer { try? FileManager.default.removeItem(at: container.dataDirectory) }
+        #expect(container.installation == nil)
+    }
+
     @Test func presetsChangeTheIslandAndKeepTheUsersOwn() throws {
         defer { try? FileManager.default.removeItem(at: directory) }
         let container = makeContainer()

@@ -36,15 +36,22 @@ With Homebrew, use `brew upgrade --cask dynamicmac`. It normally keeps your Open
 
 ## Remove
 
-Quit DynamicMac and move it from Applications to the Trash, or run `brew uninstall --cask dynamicmac`.
+In DynamicMac, open Settings, General and press **Uninstall DynamicMac…** (from version 1.1.2). It deletes your history, notes, tray, settings and sign-ins for good, and then removes the app. If macOS does not let it move itself to the Trash, Finder shows it and you drag it there.
 
-Your data stays on the Mac, so a new installation continues where you left off, with mail and calendar still connected. To remove everything:
+With Homebrew, this does the same:
 
-1. Before you remove the app, sign out of Gmail in Mail. This deletes its key from your Keychain. If the app is already gone, open Keychain Access, search for `DynamicMac Accounts` and delete that entry.
-2. Remove the app as above.
-3. In Finder, press Shift-Command-G, enter `~/Library/Containers` and move the folder of DynamicMac to the Trash. It holds your clipboard history, notes, tray and settings, and cannot be brought back once the Trash is empty. In Terminal the folder is called `io.github.sh-arman.DynamicMac`.
-4. To take back its permissions, such as Calendar and Accessibility, run this in Terminal:
-   `tccutil reset All io.github.sh-arman.DynamicMac`
+```sh
+brew uninstall --zap --cask dynamicmac
+```
+
+If you only move the app to the Trash, or use `brew uninstall` without `--zap`, your data stays. A new installation then continues where you left off, with mail and calendar still connected. macOS tells an app nothing when it is thrown away, so it cannot clean up at that moment.
+
+To clean up after an app that is already gone:
+
+1. In Finder, press Shift-Command-G, enter `~/Library/Containers` and move the folder of DynamicMac to the Trash. In Terminal it is called `io.github.sh-arman.DynamicMac`.
+2. In Keychain Access, search for `DynamicMac Accounts` and delete what you find.
+
+macOS keeps its own list of permissions. To clear that too, run `tccutil reset All io.github.sh-arman.DynamicMac` in Terminal.
 
 ## Problems
 

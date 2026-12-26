@@ -22,6 +22,9 @@ public final class AppContainer {
     public static let temporaryDataArgument = "--temporary-data"
 
     let dataDirectory: URL
+    let defaults: UserDefaults
+    /// `nil` on throwaway data.
+    let installation: Installation?
     let general: GeneralSettings
     let loginItem: LoginItemModel
     let onboarding: OnboardingModel
@@ -78,9 +81,11 @@ public final class AppContainer {
 
     public init(
         dataDirectory: URL, defaults: UserDefaults, pasteboard: NSPasteboard, loginItem: any LoginItem,
-        keyPoster: any KeyPoster = SystemKeyPoster()
+        keyPoster: any KeyPoster = SystemKeyPoster(), installation: Installation? = nil
     ) {
         self.dataDirectory = dataDirectory
+        self.defaults = defaults
+        self.installation = installation
         general = GeneralSettings(defaults: defaults)
         self.loginItem = LoginItemModel(service: loginItem)
         onboarding = OnboardingModel(defaults: defaults)
@@ -235,7 +240,7 @@ public final class AppContainer {
         guard arguments.contains(temporaryDataArgument) else {
             return AppContainer(
                 dataDirectory: URL.applicationSupportDirectory.appending(path: "DynamicMac"), defaults: .standard,
-                pasteboard: .general, loginItem: SystemLoginItem())
+                pasteboard: .general, loginItem: SystemLoginItem(), installation: .current)
         }
         let name = "DynamicMac.\(UUID().uuidString)"
         // A UI test passes the name of its own pasteboard after the argument.

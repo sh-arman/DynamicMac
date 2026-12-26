@@ -113,6 +113,8 @@ public final class OnlineAccounts {
         if let key { await OnlineClient(provider: account.provider, load: load).revoke(key) }
     }
 
+    public func signOutOfAll() async { for account in connected { await signOut(of: account) } }
+
     private func isReadable(_ account: OnlineAccount) -> Bool { saved.owners[account.id] == owner }
 
     /// Runs a request with a valid pass, and drops the answer if the user signed out meanwhile.
