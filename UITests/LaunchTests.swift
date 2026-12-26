@@ -274,6 +274,30 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
     }
 
+    /// On throwaway data this deletes only that data, and leaves the app where it is.
+    @MainActor func testUninstall() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--temporary-data"]
+        app.launch()
+        let start = app.buttons["Get Started"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        start.click()
+        let settings = openSettings("General", in: app)
+        let uninstall = settings.buttons["Uninstall DynamicMac…"]
+        let page = settings.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.7))
+        for _ in 0..<10 where !(uninstall.exists && uninstall.isHittable) {
+            page.scroll(byDeltaX: 0, deltaY: -200)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        capture("Uninstall")
+        uninstall.click()
+        let confirm = settings.sheets.buttons["Delete Data"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+        capture("Uninstall question")
+        confirm.click()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+    }
+
     @MainActor func testNotices() throws {
         let app = XCUIApplication()
         let settings = openSettings("Notifications", in: app)
