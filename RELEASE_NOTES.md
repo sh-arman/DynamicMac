@@ -1,12 +1,9 @@
-# DynamicMac 1.1.1
+# DynamicMac 1.1.2
 
-Fixes for the bugs found in 1.1.0. Please update, because signing in to Gmail no longer works in 1.1.0.
+- **Uninstall:** Settings, General has "Uninstall DynamicMac…". It deletes everything the app saved, signs you out of your accounts and shows the app in Finder, for you to move it to the Trash.
+- **Gmail:** Sign In Again and Sign Out also work after an update. In 1.1.1 they could fail.
 
-- **Gmail:** signing in works again. You can also add the account to macOS and use it through Apple Mail and Calendar, without Google's warning.
-- **YouTube and music:** what plays shows soon after it starts.
-- **Clipboard:** copies show up sooner while you use the Mac, and a click on a clip shows "Copied" on it.
-- **Window:** no more blue frame around Command Search when it opens.
-- **Updates:** the password window of macOS no longer comes by surprise after an update. DynamicMac asks first whether to keep your Gmail sign-in or to sign in again.
+After the update, DynamicMac asks once whether to keep your Gmail sign-in. Keep needs the password of your Mac, Sign In Again does not.
 
 ## Install
 

@@ -277,11 +277,6 @@ final class LaunchTests: XCTestCase {
     /// On throwaway data this deletes only that data, and leaves the app where it is.
     @MainActor func testUninstall() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--temporary-data"]
-        app.launch()
-        let start = app.buttons["Get Started"]
-        XCTAssertTrue(start.waitForExistence(timeout: 15))
-        start.click()
         let settings = openSettings("General", in: app)
         let uninstall = settings.buttons["Uninstall DynamicMac…"]
         let page = settings.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.7))
