@@ -124,7 +124,7 @@ DynamicMac 1.1.2 (46), published on 26 December 2026: https://github.com/sh-arma
 
 DynamicMac 1.2.0 (47), for the report that a deleted and newly installed copy was still connected to everything. The cause and everything the app stores are in [PERSISTENCE_AUDIT.md](PERSISTENCE_AUDIT.md).
 
-- **Verified:** 222 package tests on the Mac and all cloud jobs (run 51916893186), with a click through Connected Accounts, Reset Everything and Uninstall.
+- **Verified:** 222 package tests on the Mac and the cloud jobs (runs 51916893186 and 51918707389), with a click through Connected Accounts, Reset Everything and Uninstall.
 - **Verified with made-up data on a copy with its own bundle ID:** first start, restart, installing again with both answers, a newer build, Reset Everything, uninstall.
 - **Verified:** the DMG has the SHA-256 `72f0222b717b1802e2ae074f6c0c85042cb5beea908d45b38138a8dc02afca7c`. Bundle ID, entitlements and designated requirement are the same as in 1.1.2.
 - **Not tested:** ending the access at Google with a real account, the update from 1.1.2 with real data, turning off a real login item, the uninstall of the real app, macOS 14, Intel. Not notarized.
