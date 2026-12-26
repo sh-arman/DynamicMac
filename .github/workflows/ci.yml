@@ -29,6 +29,8 @@ jobs:
       - run: sw_vers && xcodebuild -version && swift --version
       - name: Check formatting
         run: xcrun swift-format lint --strict --recursive App Packages/DynamicMacKit/Sources Packages/DynamicMacKit/Tests UITests
+      - name: The website has the privacy policy of the app
+        run: tail -n +4 docs/privacy.md | diff - Packages/DynamicMacKit/Sources/AppShell/Resources/PrivacyPolicy.md
       - name: Unit and integration tests
         run: swift test --package-path Packages/DynamicMacKit
 

@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last changed on 25 December 2026.
+Last changed on 26 December 2026.
 
 DynamicMac works on your Mac. It has no account, no ads and no statistics, and its creator receives nothing from it. It uses the internet for two things only: your mail and calendar, after you sign in to Gmail or Outlook in DynamicMac, and the small pictures of YouTube videos, which you can turn off.
 
@@ -20,7 +20,7 @@ Text that looks like a password, key or card number is skipped unless you turn t
 
 ## What goes online
 
-Your mail and calendar, only after you sign in to Gmail or Outlook, and the pictures of YouTube videos. You sign in on the page of Google or Microsoft, and DynamicMac never sees your password. From then on it asks Google or Microsoft, straight from your Mac, for your address, the number of unread messages, and the sender, subject, date, identifier and state (read, important) of the newest ones and of the older ones you scroll to, and the title, time, place and meeting link of the events in your main calendar. The permission it asks for does not include the text of messages or attachments, and it cannot change your mail or your calendar. Descriptions and guests of events are not asked for. You can turn off the mail or the calendar of an account. No other server is involved.
+Your mail and calendar, only after you sign in to Gmail or Outlook, and the pictures of YouTube videos. When you press sign in, DynamicMac first asks Google or Microsoft whether they still know the app, without anything about you. You sign in on their page, and DynamicMac never sees your password. From then on it asks Google or Microsoft, straight from your Mac, for your address, the number of unread messages, and the sender, subject, date, identifier and state (read, important) of the newest ones and of the older ones you scroll to, and the title, time, place and meeting link of the events in your main calendar. The permission it asks for does not include the text of messages or attachments, and it cannot change your mail or your calendar. Descriptions and guests of events are not asked for. You can turn off the mail or the calendar of an account. No other server is involved.
 
 While a YouTube video plays, DynamicMac loads its picture from YouTube's picture server. That server sees your internet address and which video it is, but no account and no cookies. Turn this off with Pictures of videos under Settings, Permissions.
 
@@ -43,6 +43,10 @@ Clips are deleted on their own after the time you choose. You can erase the hist
 ## Permissions
 
 macOS asks you before DynamicMac uses your calendars, other apps, the screen or the keyboard. You can take back each permission in System Settings, under Privacy & Security.
+
+## Questions
+
+Ask in the [issues of the project](https://github.com/sh-arman/DynamicMac/issues), or write to the address on the About page of the app. Do not put private data into an issue, because everyone can read it.
 
 ## Links
 
