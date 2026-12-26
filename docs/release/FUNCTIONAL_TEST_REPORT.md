@@ -19,12 +19,15 @@ State on 26 December 2026, version 1.1.0 (42), commit 0633782. Mac: MacBook Pro 
 | Island | Beside the real notch, two displays, full-screen video | Open |
 | Island | The Overview layout, and the dashboard with the same cards | Pass (click), without connected accounts. With made-up mail and events: seen in drawn pictures |
 | Window | Every page and its options, light and dark, 920 and 1080 points wide | Seen in drawn pictures. Cleaner with options: Pass (click) |
+| Window | No blue frame around Command Search on opening | Pass (person), Arman, 1.1.1 build 43 |
 | Clipboard | Saving, limits, private copies, search, copying again, text in pictures | Pass (auto). Pass (click) |
+| Clipboard | A copy shows soon, a click shows "Copied" | Pass (person), Arman, 1.1.1 build 43 |
 | Clipboard | Pasting right away into other apps | Open |
 | Tray | Dropping, removing, missing files, a failed change is told | Pass (auto) |
 | Tray | Dragging from and to Finder, Photos and Mail | Open |
 | Music, Spotify | Reading and controlling the players | Open |
-| YouTube in Chrome | Title, picture and controls | Pass (person), Arman, build 26. The code that read a removed extension has changed since |
+| YouTube in Chrome | Title, picture and controls | Pass (person), Arman, build 26 |
+| YouTube in Chrome | Shows soon after a start | Pass (person), Arman, 1.1.1 build 43 |
 | YouTube in Safari | The same | Open |
 | Mail | Reading, filters, answers of Gmail and Outlook made up for the test | Pass (auto) |
 | Mail | Scrolling through read and unread mail, loading older mail | Pass (auto) with made-up mail. With real mail, and with a swipe in the island: Open |
