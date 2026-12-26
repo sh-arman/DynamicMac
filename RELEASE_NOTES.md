@@ -25,8 +25,8 @@ macOS 14 or later, on Apple silicon and Intel. Used by hand on macOS 27.3 with a
 ## Good to know
 
 - Controls for YouTube need a setting in the browser. The Permissions page shows where.
-- Google has not verified the Gmail sign-in inside the app. It shows a warning and works for a limited number of people. Gmail through the accounts of macOS works without it.
-- Outlook works through the accounts of macOS.
+- Google has not verified the Gmail sign-in inside the app. It shows a warning and works for a limited number of people. To avoid it, add Gmail to the accounts of macOS and use Apple Mail and Calendar.
+- Outlook has no sign-in inside the app. Add it to the accounts of macOS and use Apple Mail and Calendar. This way is not yet tested with a real account.
 - Updates are not automatic. Download the new version, or use `brew upgrade`.
 
 All changes are in the [changelog](https://github.com/sh-arman/DynamicMac/blob/HEAD/CHANGELOG.md), all limits in [LIMITS.md](https://github.com/sh-arman/DynamicMac/blob/HEAD/docs/LIMITS.md).

@@ -5,7 +5,7 @@ State on 26 December 2026, version 1.1.0 (42), commit 0633782. Mac: MacBook Pro 
 | Word | Meaning |
 | --- | --- |
 | Pass (auto) | An automatic test of the logic passes, 206 in all. Nobody clicked it in this version |
-| Pass (click) | The click-through did it on this version, with made-up data on a cloud Mac without a notch, macOS 27 (run 51881676185) |
+| Pass (click) | The click-through did it on this version, with made-up data on a cloud Mac without a notch, macOS 27 (run 51881676185, again on 1.1.1 build 45 in run 51901230337) |
 | Pass (person) | A person did it. The build is named |
 | Older | It passed on an older build and was not repeated |
 | Open | Not tested |
