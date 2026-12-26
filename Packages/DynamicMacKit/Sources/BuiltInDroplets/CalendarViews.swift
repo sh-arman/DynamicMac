@@ -62,7 +62,7 @@ struct CalendarWidget: View {
 
     private func waiting(for account: OnlineAccount, _ problem: OnlineError?) -> some View {
         today(problem?.text(account.provider.name) ?? "Checking your calendar…") {
-            HStack { SignInButtons(online: droplet.online, account: account, problem: problem) }
+            CardSignInButtons(online: droplet.online, account: account, problem: problem)
         }
     }
 

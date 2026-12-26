@@ -52,10 +52,8 @@ struct MailWidget: View {
                     droplet.inboxes[account.id]?.problem?.text(account.provider.name) ?? "",
                     symbol: "person.badge.key.fill"
                 ) {
-                    HStack {
-                        SignInButtons(
-                            online: droplet.online, account: account, problem: droplet.inboxes[account.id]?.problem)
-                    }
+                    CardSignInButtons(
+                        online: droplet.online, account: account, problem: droplet.inboxes[account.id]?.problem)
                 }
             } else if !messages.isEmpty {
                 ScrollView {

@@ -219,6 +219,24 @@ struct SignInButtons: View {
     }
 }
 
+/// The same on a card, where a narrow one has room for a single short button.
+struct CardSignInButtons: View {
+    let online: OnlineAccounts
+    let account: OnlineAccount
+    let problem: OnlineError?
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack { SignInButtons(online: online, account: account, problem: problem) }
+            if problem == .updated {
+                Button("Keep") { Task { await online.keep(account) } }
+            } else if problem?.needsSignIn == true {
+                Button("Sign In") { Task { await online.signIn(to: account.provider) } }.disabled(online.isSigningIn)
+            }
+        }
+    }
+}
+
 private struct OnlineAccountRow: View {
     let online: OnlineAccounts
     let account: OnlineAccount

@@ -108,7 +108,7 @@ nonisolated enum OnlineError: Error, Equatable {
         case .unreadable: "\(provider) sent an answer DynamicMac does not understand."
         case .refused(let status): "\(provider) refused the request (\(status))."
         case .rejected(let reason): "\(provider) refused the sign-in (\(reason))."
-        case .updated: "DynamicMac was updated. To keep \(provider), macOS asks for your Mac's password once."
+        case .updated: "To keep \(provider) after the update, macOS needs your password once."
         case .unavailable:
             "Signing in to \(provider) here is not available right now. Add the account to macOS and connect Apple Mail or Apple Calendar instead."
         case .serviceOff(let name): "\(name) is not turned on for DynamicMac yet. Only its creator can do that."
