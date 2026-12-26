@@ -74,3 +74,21 @@ An update by hand to a newer version and a deleted app that is replaced by a new
 ## How a copy is recognized
 
 DynamicMac remembers its build number and the number macOS gave the folder of the app. Checked on macOS 27.3: it stays the same after a restart, after `brew upgrade` (Homebrew changes the content of the folder) and after moving the app. It is new after deleting the app and copying it again. Replacing the app in Finder was not tried.
+
+## What was tested
+
+On 26 December 2026, on macOS 27.3, with a copy of build 47 that had another bundle ID and only made-up data:
+
+| Test | Result |
+| --- | --- |
+| First start | No question, nothing connected. macOS logged only status lookups and no permission request in the first minute |
+| Restart | No question |
+| Same build deleted and copied again, Continue | Asked before calendar or mail were looked at. Settings and a note stayed. The next start asked nothing |
+| The same, Start Fresh | Settings and the note were gone, new database, welcome screen |
+| A newer build in a new place | No question, data kept |
+| Reset Everything | The app quit, one new copy started by itself with the welcome screen and a new database |
+| Uninstall | Only empty folders and an empty settings file were left |
+
+The questions, the pages and the buttons were clicked through on a cloud Mac. The answers of Google, keys left in the Keychain, a damaged database and the states of a permission are covered by package tests with made-up answers.
+
+**Not tested:** ending the access at Google with a real account, turning off a real login item, Replace in Finder, the uninstall of the real app with real data, macOS 14 and Intel.
