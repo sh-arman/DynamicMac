@@ -1,0 +1,101 @@
+# Final release report
+
+DynamicMac 1.1.0 (42), the first public release, published on 25 December 2026, 22:51 New York time. Checked again on 26 December.
+
+| Word | Meaning |
+| --- | --- |
+| Verified | Done and checked, with the evidence named |
+| Not tested | Done, but nobody has checked it independently |
+| Blocked | Needs an account, a permission or a step by the owner |
+| Not implemented | The app does not have it |
+
+## Short version
+
+- **Verified:** the public download, its checksum and signature, the installed app, 206 automatic tests, the click-through, less work for the graphics chip while a song plays.
+- **Not tested:** the warning of macOS at the first opening, battery life, heat, real players and calendars in this version, macOS 14, Intel.
+- **Blocked:** Homebrew (its repository is private), Gmail, notarization.
+- **Not implemented:** signing in to Outlook inside the app, automatic updates.
+
+## 1 and 2. Bugs
+
+14 bugs are listed in [BUG_REPORT.md](BUG_REPORT.md).
+
+| State | Bugs |
+| --- | --- |
+| Fixed, with a test that passes | R1, R2, R3, R13 |
+| Fixed, seen in drawn pictures | R8, R9, R10, R14 |
+| Fixed, no test | R4, R5 |
+| Partly better | R6, R7: drawing while media plays and while the island moves |
+| Not in the hands of the app | R12: macOS keeps an old screen recording switch. The app says what to do |
+| Unknown | R11: the Scan button in the dark look, not yet looked at on a real screen |
+
+## 3 and 4. Features
+
+[FUNCTIONAL_TEST_REPORT.md](FUNCTIONAL_TEST_REPORT.md) lists each module and how it was tested. [LIMITS.md](../LIMITS.md) lists what the app cannot do.
+
+- **Blocked:** Gmail with a real account (Google refused the sign-in on 24 December), real calendars on the test Mac (no permission given).
+- **Not supported:** signing in to Outlook inside the app. The way through the accounts of macOS is not tested.
+
+## 5. Performance
+
+One MacBook Pro with M2 Pro, macOS 27.3, a made-up song. "Before" is build 1.0.0. [All numbers](../performance/PERFORMANCE_BEFORE_AFTER.md).
+
+| | Before | 1.1.0 |
+| --- | --- | --- |
+| Island open, graphics chip | 14.3% | about 2% |
+| Island open, energy of the app | 1.36 / 1.41 mW | 1.27 / 1.19 mW |
+| Island open, processor time | 0.71 / 0.72% | 1.01 / 1.02%, **worse** |
+
+- WindowServer still uses about 45% of a core while the island moves. This is not solved.
+- **Not measured:** battery life, heat, network activity, all pages in 1.1.0.
+
+## 6 and 7. Size and dependencies
+
+| | Size |
+| --- | --- |
+| App before (build 28) | 39.7 MB |
+| App 1.1.0 | 17.1 MB |
+| DMG 1.1.0 | 7.4 MB |
+
+No package was removed, since only GRDB is used and it is needed. The unreachable Chrome extension and its helper are gone. [What made the difference](APP_SIZE_BEFORE_AFTER.md).
+
+## 8 and 9. Repository and authorship
+
+- The repository is public, with a new README, pictures with made-up data, install guide, changelog, license, and guides for contributing and security. No secrets were found in the history or the app.
+- The default branch is `arman-main`. It has no protection rule yet, which only the owner can add.
+- GitHub shows two contributors. The older commits were made by Claude and still say so. New commits carry the name Arman Hasan and name Claude as co-author. No history was rewritten.
+
+## 10. DMG
+
+Verified with the public file on the Mac, without a GitHub login:
+
+- SHA-256 `526ad9c4b2c695570752634e0a65c398bf7b8591d2d1dac00271091161550019` matches.
+- The DMG opens and holds the app, the Applications link and a note on how to open it.
+- The app inside is version 1.1.0 (42), for Apple silicon and Intel, macOS 14 or later, and the same build as the installed one, which runs.
+
+Not tested: a click on the download button in a browser, and the first opening of a downloaded copy.
+
+## 11. Signing and notarization
+
+- The signature is valid and the hardened runtime is on. The certificate is self-signed.
+- **The app is not notarized.** This needs a paid Apple developer account. The check of macOS (`spctl`) rejects the app, as expected, so everyone must press Open Anyway once.
+- For notarization later: join the Apple Developer Program, sign with a Developer ID, submit with `notarytool`, staple, build a new DMG.
+
+## 12 and 15. Homebrew
+
+**Blocked.** The cask has the version and checksum of 1.1.0, but its repository `homebrew-dynamicmac` is still private, so the command fails for everyone else. Installing and removing through Homebrew from GitHub are not tested. The command comes back to the README after that test:
+
+`brew install --cask sh-arman/dynamicmac/dynamicmac` (does not work yet)
+
+## 13 and 14. Links
+
+- Release: https://github.com/sh-arman/DynamicMac/releases/tag/v1.1.0
+- DMG: https://github.com/sh-arman/DynamicMac/releases/download/v1.1.0/DynamicMac-1.1.0.dmg
+
+## 16. Known issues
+
+- WindowServer load while the island moves (R7).
+- The changelog link in the notes on the release page has a typing mistake and leads nowhere. Only the owner can edit it.
+- YouTube controls need a setting in the browser.
+- Google has not verified the Gmail sign-in, so only a limited number of people could use it.
+- Everything marked Open in the functional test report.

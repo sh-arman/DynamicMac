@@ -8,8 +8,10 @@ Universal release builds, measured on Arman's Mac, December 2026.
 | Build 30 | 16.8 MB |
 | **1.0.0 (31)** | **16.6 MB, 58% less** |
 | Download, DMG of 1.0.0 (31), trial build | 7.2 MB |
+| 1.1.0 (42) | 17.1 MB |
+| Download, DMG of 1.1.0 (42) | 7.4 MB |
 
-What the 16.6 MB are:
+What the 16.6 MB of 1.0.0 are:
 
 | Part | Size |
 | --- | --- |
