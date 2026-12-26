@@ -37,6 +37,10 @@ nonisolated enum KeyOwner {
 public final class OnlineAccounts {
     private(set) var isSigningIn = false
     private(set) var problem: String?
+    /// Where the user can end an access that the provider did not confirm to have ended.
+    private(set) var problemPage: URL?
+    /// What a provider confirmed after the last sign-out.
+    private(set) var confirmation: String?
     /// Called after a sign-in or a sign-out.
     @ObservationIgnored var changes: [() -> Void] = []
     private let saved: PreferenceStore<OnlineAccountList>
@@ -68,7 +72,8 @@ public final class OnlineAccounts {
     /// Opens the provider's own page in a browser window. DynamicMac never sees the password.
     func signIn(to provider: OnlineProvider) async {
         guard !isSigningIn else { return }
-        (isSigningIn, problem) = (true, nil)
+        isSigningIn = true
+        (problem, problemPage, confirmation) = (nil, nil, nil)
         defer { isSigningIn = false }
         do {
             let client = OnlineClient(provider: provider, load: load)
@@ -107,14 +112,46 @@ public final class OnlineAccounts {
         for change in changes { change() }
         let key = isReadable(account) ? await key(of: account) : nil
         saved.owners[account.id] = nil
-        if await !removeKeys(of: account) { problem = Self.leftover }
-        if let key { await OnlineClient(provider: account.provider, load: load).revoke(key) }
+        let isGone = await removeKeys(of: account)
+        await end(key, at: account.provider)
+        if !isGone { problem = [problem, Self.leftover].compactMap(\.self).joined(separator: " ") }
     }
 
-    /// - Returns: Whether the Keychain holds no key any more.
-    public func signOutOfAll() async -> Bool {
-        for account in connected { await signOut(of: account) }
-        return await removeKeys()
+    /// Ends the access at the provider, and says honestly how that went.
+    private func end(_ key: String?, at provider: OnlineProvider) async {
+        let isEnded: Bool
+        if let key { isEnded = await OnlineClient(provider: provider, load: load).revoke(key) } else { isEnded = false }
+        confirmation = isEnded ? "\(provider.company) confirmed that DynamicMac has no access any more." : nil
+        problem = isEnded ? nil : provider.stillHasAccess
+        problemPage = isEnded ? nil : provider.accessPage
+    }
+
+    /// - Returns: What the user still has to do, in sentences. Empty when nothing is left.
+    public func signOutOfAll() async -> [String] {
+        var open: Set<String> = []
+        for account in connected {
+            await signOut(of: account)
+            if problemPage != nil { open.insert(account.provider.stillHasAccess) }
+        }
+        return open.sorted() + (await removeKeys() ? [] : [Self.leftover])
+    }
+
+    /// Keys of this build whose account is gone, because someone deleted the data of the app but not its keys.
+    public func removeOrphans() async {
+        for name in await vault.names() where name.hasSuffix(" \(owner)") && !isSigningIn {
+            guard !connected.contains(where: { name.hasPrefix("\($0.id) ") }),
+                let provider = OnlineProvider.allCases.first(where: { name.hasPrefix("\($0.rawValue):") })
+            else { continue }
+            let key = await vault.read(name)
+            if await vault.remove(name) { await end(key, at: provider) }
+        }
+    }
+
+    /// Whether an earlier build left a key that belongs to no account here. Looking at the names asks for no password.
+    public func hasLeftover() async -> Bool {
+        await vault.names().contains { name in
+            !connected.contains { name == $0.id || name.hasPrefix("\($0.id) ") }
+        }
     }
 
     /// macOS lets only the build that saved a key delete it.

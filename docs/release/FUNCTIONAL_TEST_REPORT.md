@@ -56,3 +56,7 @@ State on 26 December 2026, version 1.1.0 (42), commit 0633782. Mac: MacBook Pro 
 | VoiceOver, 8 hours without a break, sleep and wake | | Open |
 | macOS 15 and 26 | The app starts and keeps running for 15 seconds | Pass (auto), run 51881676185 |
 | macOS 14, Intel | | Open |
+| Connections | New data connects nothing, each service has Connect and Disconnect | Pass (auto). Pass (click), 1.2.0 build 47 |
+| Connections | Disconnecting a real Gmail account, with the answer of Google | Open. Pass (auto) with made-up answers |
+| Installing again | Continue, Start Fresh, a newer version | Pass on Arman's Mac with a test copy and made-up data, build 47 |
+| Reset Everything, Uninstall | | Pass on Arman's Mac with a test copy and made-up data, build 47. Pass (click). With the real app: Open |

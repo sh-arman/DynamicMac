@@ -151,7 +151,7 @@ final class LaunchTests: XCTestCase {
             "Screenshots", "Downloads",
             "Timer and Battery", "System Monitor", "Cleaner", "Calendar", "Mail", "Performance",
             "Music and Video", "Permissions", "Privacy",
-            "Storage",
+            "Connected Accounts", "Storage", "Advanced",
             "About", "Layout",
         ] {
             openPage(page, in: settings)
@@ -277,18 +277,53 @@ final class LaunchTests: XCTestCase {
     /// On throwaway data this deletes only that data, and leaves the app where it is.
     @MainActor func testUninstall() throws {
         let app = XCUIApplication()
-        let settings = openSettings("General", in: app)
+        let settings = openSettings("Advanced", in: app)
         let uninstall = settings.buttons["Uninstall DynamicMac…"]
-        let page = settings.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.7))
-        for _ in 0..<10 where !(uninstall.exists && uninstall.isHittable) {
-            page.scroll(byDeltaX: 0, deltaY: -200)
-            Thread.sleep(forTimeInterval: 0.3)
-        }
+        XCTAssertTrue(uninstall.waitForExistence(timeout: 3))
         capture("Uninstall")
         uninstall.click()
         let confirm = settings.sheets.buttons["Delete Data"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 3))
         capture("Uninstall question")
+        confirm.click()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+    }
+
+    /// Nothing is connected on new data, whatever macOS remembers, and everything can be connected one by one.
+    @MainActor func testNothingConnectsByItself() throws {
+        let app = XCUIApplication()
+        let settings = openSettings("Connected Accounts", in: app)
+        for name in ["Gmail", "Apple Calendar", "Apple Mail", "YouTube in Safari"] {
+            XCTAssertTrue(settings.buttons["Connect \(name)"].waitForExistence(timeout: 5), name)
+        }
+        let disconnect = settings.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Disconnect'"))
+        XCTAssertEqual(disconnect.count, 0)
+        capture("Connected accounts")
+        settings.buttons["Connect YouTube in Safari"].click()
+        let leave = settings.buttons["Disconnect YouTube in Safari"]
+        XCTAssertTrue(leave.waitForExistence(timeout: 5))
+        capture("Connected accounts with Safari")
+        leave.click()
+        XCTAssertTrue(settings.buttons["Connect YouTube in Safari"].waitForExistence(timeout: 5))
+        XCTAssertEqual(disconnect.count, 0)
+        app.terminate()
+    }
+
+    /// On throwaway data this deletes only that data, and does not start again.
+    @MainActor func testResetEverything() throws {
+        let app = XCUIApplication()
+        let settings = openSettings("Advanced", in: app)
+        XCTAssertTrue(settings.staticTexts["No problems found"].waitForExistence(timeout: 10))
+        settings.buttons["Reset Settings…"].click()
+        let settingsOnly = settings.sheets.buttons["Reset Settings"]
+        XCTAssertTrue(settingsOnly.waitForExistence(timeout: 3))
+        capture("Reset settings question")
+        settingsOnly.click()
+        XCTAssertTrue(settingsOnly.waitForNonExistence(timeout: 3))
+        settings.buttons["Reset Everything…"].click()
+        let confirm = settings.sheets.buttons["Delete Everything"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+        capture("Reset everything question")
         confirm.click()
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
     }
@@ -442,9 +477,10 @@ final class LaunchTests: XCTestCase {
             case "Island", "Layout": "Dynamic Island"
             case "Mail", "Calendar": "\(page) Accounts"
             case "System Monitor": "System Monitoring"
-            case "Privacy", "Storage": "Privacy and Security"
+            case "Connected Accounts", "Privacy", "Storage": "Privacy & Accounts"
             case "Shortcuts": "Keyboard Shortcuts"
-            case "General", "Appearance", "Notifications", "Performance", "About", "Music and Video", "Permissions":
+            case "General", "Appearance", "Notifications", "Performance", "About", "Music and Video", "Permissions",
+                "Advanced":
                 page
             default: "Modules"
             }

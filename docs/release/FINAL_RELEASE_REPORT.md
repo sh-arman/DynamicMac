@@ -119,3 +119,12 @@ DynamicMac 1.1.2 (46), published on 26 December 2026: https://github.com/sh-arma
 - **Verified:** 214 package tests on the Mac and all cloud jobs (run 51908621510), with a click through the uninstall (run 51909314218). The public DMG has the SHA-256 `858b06cb10dbcafc130f992010ff1cf8eb4bb586329956a79d0545a4448b37c1`, the same as the tested file.
 - **Verified with made-up data on a copy with its own bundle ID:** the uninstall leaves only empty folders and an empty settings file. macOS does not let the app move itself to the Trash, so Finder shows it.
 - **Not tested:** the uninstall in the real app, turning off the login item, Keep from 1.1.1 to 1.1.2 with a real sign-in, `--zap` with the real names, macOS 14, Intel. Not notarized.
+
+## 1.2.0
+
+DynamicMac 1.2.0 (47), for the report that a deleted and newly installed copy was still connected to everything. The cause and everything the app stores are in [PERSISTENCE_AUDIT.md](PERSISTENCE_AUDIT.md).
+
+- **Verified:** 222 package tests on the Mac and all cloud jobs (run 51916893186), with a click through Connected Accounts, Reset Everything and Uninstall.
+- **Verified with made-up data on a copy with its own bundle ID:** first start, restart, installing again with both answers, a newer build, Reset Everything, uninstall.
+- **Verified:** the DMG has the SHA-256 `72f0222b717b1802e2ae074f6c0c85042cb5beea908d45b38138a8dc02afca7c`. Bundle ID, entitlements and designated requirement are the same as in 1.1.2.
+- **Not tested:** ending the access at Google with a real account, the update from 1.1.2 with real data, turning off a real login item, the uninstall of the real app, macOS 14, Intel. Not notarized.

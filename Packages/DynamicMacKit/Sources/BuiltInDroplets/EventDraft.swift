@@ -82,7 +82,7 @@ enum EventProblem: Error {
 
 /// Changes to the calendars on this Mac. Each one follows a click on Save or Delete.
 extension CalendarDroplet {
-    public var canWrite: Bool { access == .granted && !writableCalendars.isEmpty }
+    public var canWrite: Bool { showsMac && !writableCalendars.isEmpty }
 
     /// Without the hidden ones, where a new event would seem to be lost.
     var writableCalendars: [EKCalendar] {

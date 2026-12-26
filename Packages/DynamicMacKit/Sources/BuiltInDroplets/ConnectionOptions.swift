@@ -56,14 +56,6 @@ extension Set {
             if $0 { set.wrappedValue.remove(element) } else { set.wrappedValue.insert(element) }
         }
     }
-
-    @MainActor fileprivate static func contains(_ element: Element, in set: Binding<Set>) -> Binding<Bool> {
-        Binding {
-            set.wrappedValue.contains(element)
-        } set: {
-            if $0 { set.wrappedValue.insert(element) } else { set.wrappedValue.remove(element) }
-        }
-    }
 }
 
 // MARK: Players
@@ -85,14 +77,19 @@ public struct MusicOptions: View {
         .onChange(of: settings.showsArtwork) { Task { await droplet.renewPicture() } }
         Section("From") {
             ForEach(MusicDroplet.available.filter { Automation.isInstalled($0.bundleID) }) { source in
-                Toggle(source.name, isOn: Set.contains(source, in: $settings.sources))
+                Toggle(
+                    source.name,
+                    isOn: Binding {
+                        settings.sources.contains(source)
+                    } set: {
+                        if $0 { Task { await droplet.connect([source]) } } else { droplet.disconnect(source) }
+                    })
             }
             ForEach(MediaSite.allCases) { site in
                 Toggle(site.name, isOn: Set.isMissing(site, from: $settings.skippedSites))
             }
             LabeledContent("What macOS allows") { Button("Permissions…", action: droplet.allowControls) }
         }
-        .onChange(of: settings.sources) { Task { await droplet.refresh(isWatched: true) } }
         .onChange(of: settings.skippedSites) { Task { await droplet.refresh(isWatched: true) } }
     }
 }
@@ -237,7 +234,7 @@ struct CardSignInButtons: View {
     }
 }
 
-private struct OnlineAccountRow: View {
+struct OnlineAccountRow: View {
     let online: OnlineAccounts
     let account: OnlineAccount
     let checkedAt: Date?
@@ -247,7 +244,7 @@ private struct OnlineAccountRow: View {
     var body: some View {
         LabeledContent {
             SignInButtons(online: online, account: account, problem: problem)
-            Button("Sign Out…") { isConfirming = true }
+            Button("Disconnect…") { isConfirming = true }.accessibilityLabel("Disconnect \(account.address)")
         } label: {
             let isFine = checkedAt != nil && problem == nil
             Label {
@@ -266,14 +263,10 @@ private struct OnlineAccountRow: View {
                 Text(account.provider.name)
             }
         }
-        .confirmationDialog("Sign out of \(account.address)?", isPresented: $isConfirming) {
-            Button("Sign Out", role: .destructive) { Task { await online.signOut(of: account) } }
+        .confirmationDialog("Disconnect \(account.address)?", isPresented: $isConfirming) {
+            Button("Disconnect", role: .destructive) { Task { await online.signOut(of: account) } }
         } message: {
-            Text(
-                account.provider == .gmail
-                    ? "Its mail and events leave the island. This deletes the key from your Keychain and cancels it at Google."
-                    : "Its mail and events leave the island. This deletes the key from your Keychain. To cancel it at Microsoft too, remove DynamicMac on your Microsoft account page, under Privacy."
-            )
+            Text(account.provider.disconnecting)
         }
     }
 }

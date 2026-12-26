@@ -2,6 +2,7 @@ import AppKit
 import DesignSystem
 import DropletKit
 import SwiftUI
+import TestSupport
 import Testing
 
 @testable import IslandKit
@@ -30,12 +31,12 @@ struct IslandControllerTests {
     }
 
     private let notices = NoticeCenter(
-        settings: NoticeSettings(defaults: UserDefaults(suiteName: "Notices.\(UUID().uuidString)")!), play: { _ in })
+        settings: NoticeSettings(defaults: .temporary()), play: { _ in })
 
     private func controller(
         _ droplets: [FakeDroplet] = [FakeDroplet()], timing: IslandController.Timing = .init()
     ) throws -> IslandController {
-        let defaults = try #require(UserDefaults(suiteName: "IslandControllerTests.\(UUID().uuidString)"))
+        let defaults = UserDefaults.temporary()
         let controller = IslandController(
             layout: IslandLayout(display: Self.display(), prefersPill: false),
             registry: DropletRegistry(droplets, defaults: defaults),
@@ -341,7 +342,7 @@ struct IslandControllerTests {
     }
 
     @Test func oldSwitchesMoveToTheNewSettings() throws {
-        let defaults = try #require(UserDefaults(suiteName: "Notices.\(UUID().uuidString)"))
+        let defaults = UserDefaults.temporary()
         defaults.set(false, forKey: "mailNotices")
         defaults.set(true, forKey: "mediaAnnounces")
         let settings = NoticeSettings.migrated(in: defaults)
@@ -354,7 +355,7 @@ struct IslandControllerTests {
     /// The clearest glass must still take them.
     @Test func onlyTheVisibleIslandTakesClicks() async throws {
         let screen = try #require(NSScreen.screens.first)
-        let defaults = try #require(UserDefaults(suiteName: "IslandControllerTests.\(UUID().uuidString)"))
+        let defaults = UserDefaults.temporary()
         let appearance = AppearanceSettings(defaults: defaults)
         appearance.values.theme = .custom
         appearance.values.customBase = .light

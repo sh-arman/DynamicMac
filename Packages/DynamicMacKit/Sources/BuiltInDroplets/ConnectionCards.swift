@@ -8,8 +8,7 @@ struct ConnectMenu: View {
         let name: String
         let isConnected: Bool
         let connect: () -> Void
-        /// `nil` where only System Settings can take it back.
-        var disconnect: (() -> Void)?
+        let disconnect: () -> Void
     }
 
     let title: String
@@ -28,14 +27,10 @@ struct ConnectMenu: View {
             if !isEmpty {
                 Section("Connected") {
                     ForEach(online.connected) { account in
-                        Menu(account.address) { Button("Sign Out…") { leaving = account } }
+                        Menu(account.address) { Button("Disconnect…") { leaving = account } }
                     }
                     if let app, app.isConnected {
-                        if let disconnect = app.disconnect {
-                            Menu(app.name) { Button("Disconnect", action: disconnect) }
-                        } else {
-                            Text(app.name)
-                        }
+                        Menu(app.name) { Button("Disconnect", action: app.disconnect) }
                     }
                 }
             }
@@ -68,16 +63,16 @@ struct ConnectMenu: View {
             }
         }
         .confirmationDialog(
-            "Sign out of \(leaving?.address ?? "")?",
+            "Disconnect \(leaving?.address ?? "")?",
             isPresented: Binding {
                 leaving != nil
             } set: {
                 if !$0 { leaving = nil }
             }, presenting: leaving
         ) { account in
-            Button("Sign Out", role: .destructive) { Task { await online.signOut(of: account) } }
-        } message: { _ in
-            Text("Its mail and events leave DynamicMac. Nothing changes in the account.")
+            Button("Disconnect", role: .destructive) { Task { await online.signOut(of: account) } }
+        } message: {
+            Text($0.provider.disconnecting)
         }
     }
 
@@ -145,7 +140,7 @@ extension ConnectMenu {
             app: MailDroplet.isAvailable
                 ? MacApp(
                     name: "Apple Mail", isConnected: droplet.usesMailApp, connect: droplet.connectMailApp,
-                    disconnect: { droplet.settings.usesMailApp = false }) : nil,
+                    disconnect: droplet.disconnectMailApp) : nil,
             willConnect: willConnect)
     }
 
@@ -154,14 +149,8 @@ extension ConnectMenu {
             title: "Connect Calendar", online: droplet.online,
             name: { $0 == .gmail ? "Google Calendar" : "Outlook Calendar" },
             app: MacApp(
-                name: "Apple Calendar", isConnected: droplet.access == .granted,
-                connect: {
-                    if droplet.access == .denied {
-                        CalendarDroplet.openPrivacySettings()
-                    } else {
-                        Task { await droplet.requestAccess() }
-                    }
-                }))
+                name: "Apple Calendar", isConnected: droplet.showsMac, connect: droplet.connectMac,
+                disconnect: droplet.disconnectMac))
     }
 }
 

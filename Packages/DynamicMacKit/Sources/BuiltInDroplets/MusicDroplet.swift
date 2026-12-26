@@ -9,7 +9,8 @@ import SwiftUI
 public typealias MusicSettings = PreferenceStore<MusicPreferences>
 
 public nonisolated struct MusicPreferences: Preferences {
-    var sources = Set(MediaSource.allCases)
+    /// The connected ones. A permission macOS remembers from an earlier copy connects nothing by itself.
+    var sources: Set<MediaSource> = []
     var skippedSites: Set<MediaSite> = []
     var showsBesideNotch = true
     var keepsCard = false
@@ -18,6 +19,13 @@ public nonisolated struct MusicPreferences: Preferences {
     public var loadsVideoPictures = true
 
     public init() {}
+
+    /// A reset leaves the connections alone.
+    public var restored: Self {
+        var result = Self()
+        result.sources = sources
+        return result
+    }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case sources = "mediaSources"
@@ -120,7 +128,7 @@ public final class MusicDroplet: Droplet {
     }
 
     public var hasContent: Bool {
-        settings.keepsCard || track != nil || (!undecided.isEmpty && !access.values.contains(.granted))
+        settings.keepsCard || track != nil || (!offered.isEmpty && !active.contains { access[$0] == .granted })
     }
 
     public func start() {
@@ -228,9 +236,12 @@ public final class MusicDroplet: Droplet {
 
     public func makeView() -> AnyView { AnyView(MusicWidget(info: info, droplet: self)) }
 
-    /// Running apps the user has not decided about yet.
-    var undecided: [MediaSource] {
-        active.filter { access[$0] == .undecided }
+    /// Running apps the user can connect now: all of them at first, and later those macOS has not asked about yet.
+    var offered: [MediaSource] {
+        let isNew = settings.sources.isEmpty
+        return (isNew ? Self.available : active).filter { source in
+            access[source].map { $0 == .undecided || isNew && $0 != .notRunning } ?? false
+        }
     }
 
     /// Every running player and browser refuses to answer.
@@ -242,8 +253,15 @@ public final class MusicDroplet: Droplet {
     private var active: [MediaSource] { Self.available.filter(settings.sources.contains) }
 
     func connect(_ sources: [MediaSource]) async {
+        settings.sources.formUnion(sources)
         for source in sources { access[source] = await Automation.access(to: source.bundleID, asking: true) }
         await refresh()
+    }
+
+    func disconnect(_ source: MediaSource) {
+        settings.sources.remove(source)
+        tracks[source] = nil
+        if self.source == source { (self.source, track, artwork) = (nil, nil, nil) }
     }
 
     /// - Parameter isWatched: Whether the user looks at the settings, which also show what is paused.
@@ -267,6 +285,7 @@ public final class MusicDroplet: Droplet {
         }
         // It may have been turned off while an app was thinking.
         guard task != nil else { return }
+        tracks = tracks.filter { settings.sources.contains($0.key) }
         // Each change draws the card again, so a player that only went on changes nothing.
         if MediaSource.isAsExpected(tracks, after: self.tracks, since: positionsAt) {
             tracks = self.tracks
@@ -532,7 +551,7 @@ private struct MusicWidget: View {
     }
 
     private var idle: some View {
-        let undecided = droplet.undecided
+        let offered = droplet.offered
         return HStack(spacing: Spacing.medium) {
             Image(systemName: "music.note")
                 .font(.system(size: 22, weight: .medium))
@@ -545,9 +564,9 @@ private struct MusicWidget: View {
             VStack(alignment: .leading, spacing: Spacing.small) {
                 if MusicDroplet.available.isEmpty {
                     message("Not available in this version")
-                } else if !undecided.isEmpty {
-                    message("Show what plays in \(undecided.map(\.name).formatted(.list(type: .and)))")
-                    Button("Connect") { Task { await droplet.connect(undecided) } }.quietButton()
+                } else if !offered.isEmpty {
+                    message("Show what plays in \(offered.map(\.name).formatted(.list(type: .and)))")
+                    Button("Connect") { Task { await droplet.connect(offered) } }.quietButton()
                 } else if droplet.isDenied {
                     message("DynamicMac may not see what plays")
                     Button("Allow…", action: droplet.allowControls).quietButton()

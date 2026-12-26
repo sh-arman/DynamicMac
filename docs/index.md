@@ -17,7 +17,7 @@ Signing in to Google is optional. If you do it, DynamicMac shows two things on y
 - **Gmail:** how many messages are unread, and the sender, subject and date of messages in your inbox. It does not ask for the text of messages and cannot send, change or delete mail.
 - **Google Calendar:** the title, time, place and meeting link of events in your main calendar. It cannot change them.
 
-This goes straight from Google to your Mac. The creator of the app receives none of it. You can sign out in the app at any time.
+This goes straight from Google to your Mac. The creator of the app receives none of it. You can disconnect in the app at any time.
 
 [Privacy policy](privacy) · [Terms](terms) · [Questions](https://github.com/sh-arman/DynamicMac/issues)
 

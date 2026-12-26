@@ -1,9 +1,13 @@
-# DynamicMac 1.1.2
+# DynamicMac 1.2.0
 
-- **Uninstall:** Settings, General has "Uninstall DynamicMac…". It deletes everything the app saved, signs you out of your accounts and shows the app in Finder, for you to move it to the Trash.
-- **Gmail:** Sign In Again and Sign Out also work after an update. In 1.1.1 they could fail.
+- **Nothing connects by itself.** Calendar, Mail, music and YouTube each wait for your click, also when macOS still remembers the permission from an earlier copy.
+- **Connected Accounts:** one page with every account and app, its state and a Disconnect button. After Gmail, it says whether Google confirmed the end of the access.
+- **Reset or uninstall:** Settings, Advanced has Reset Settings, Reset Everything and Uninstall DynamicMac, and a check-up.
+- **Installed again?** DynamicMac asks whether to continue with your earlier data or to start fresh.
 
-After the update, DynamicMac asks once whether to keep your Gmail sign-in. Keep needs the password of your Mac, Sign In Again does not.
+After this update DynamicMac asks that question once. Continue with My Data keeps everything. It also asks once whether to keep your Gmail sign-in. Keep needs the password of your Mac, Sign In Again does not.
+
+macOS keeps the permissions you gave, also after an uninstall. You can turn them off in System Settings, Privacy & Security.
 
 ## Install
 

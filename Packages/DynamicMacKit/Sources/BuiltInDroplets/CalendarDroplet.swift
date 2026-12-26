@@ -18,6 +18,9 @@ public nonisolated enum CalendarSpan: String, Codable, CaseIterable, Identifiabl
 }
 
 public nonisolated struct CalendarPreferences: Preferences {
+    /// Whether the calendars of this Mac are connected. The permission alone, which macOS remembers from an earlier copy,
+    /// connects nothing.
+    var usesMac = false
     var hiddenCalendars: Set<String> = []
     var span = CalendarSpan.day
     /// What the calendar window shows.
@@ -31,7 +34,15 @@ public nonisolated struct CalendarPreferences: Preferences {
 
     public init() {}
 
+    /// A reset leaves the connection alone.
+    public var restored: Self {
+        var result = Self()
+        result.usesMac = usesMac
+        return result
+    }
+
     public enum CodingKeys: String, CodingKey, CaseIterable {
+        case usesMac = "calendarUseMac"
         case hiddenCalendars = "calendarHidden"
         case span = "calendarSpan"
         case boardSpan = "calendarBoardSpan"
@@ -127,14 +138,17 @@ public final class CalendarDroplet: Droplet {
     /// The Google and Microsoft accounts whose events are shown.
     var connected: [OnlineAccount] { online.connected.filter { !settings.hiddenCalendars.contains($0.id) } }
 
+    /// Whether the calendars of this Mac are connected and macOS allows it.
+    var showsMac: Bool { settings.usesMac && access == .granted }
+
     /// Whether there is a calendar to show, on this Mac or online.
-    var isReady: Bool { access == .granted || !connected.isEmpty }
+    var isReady: Bool { showsMac || !connected.isEmpty }
 
     /// `nil` before the first answer.
     func checkedAt(_ account: OnlineAccount) -> Date? { pages.last { $0.account == account }?.checkedAt }
 
     /// Without a calendar on this Mac, an account that has not answered yet leaves nothing to show.
-    var isWaiting: Bool { access != .granted && connected.allSatisfy { checkedAt($0) == nil } }
+    var isWaiting: Bool { !showsMac && connected.allSatisfy { checkedAt($0) == nil } }
 
     public var status: CompactStatus? {
         guard settings.showsCountdown, let next = events.first(where: { !$0.isAllDay && $0.start > now }) else {
@@ -150,7 +164,7 @@ public final class CalendarDroplet: Droplet {
     public func start() {
         isOn = true
         readAccess()
-        if access == .granted, observer == nil {
+        if showsMac, observer == nil {
             let store = EKEventStore()
             self.store = store
             observer = NotificationCenter.default.addObserver(
@@ -194,8 +208,25 @@ public final class CalendarDroplet: Droplet {
     public func makeView() -> AnyView { AnyView(CalendarWidget(droplet: self)) }
 
     func requestAccess() async {
+        settings.usesMac = true
         _ = try? await EKEventStore().requestFullAccessToEvents()
         start()
+    }
+
+    /// Asks macOS once, and leads to System Settings after a no.
+    func connectMac() {
+        settings.usesMac = true
+        readAccess()
+        if access == .denied { Self.openPrivacySettings() } else { Task { await requestAccess() } }
+    }
+
+    func disconnectMac() {
+        settings.usesMac = false
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        (observer, store, draft) = (nil, nil, nil)
+        guard isOn else { return }
+        run()
+        load()
     }
 
     func open() { openWindow() }
@@ -433,7 +464,7 @@ public final class CalendarDroplet: Droplet {
             && left <= Double(settings.reminderMinutes) * 60 && (event.meeting != nil || !settings.remindsOnlyMeetings)
     }
 
-    private func readAccess() {
+    func readAccess() {
         access =
             switch EKEventStore.authorizationStatus(for: .event) {
             case .fullAccess: .granted

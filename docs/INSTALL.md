@@ -32,21 +32,23 @@ shasum -a 256 ~/Downloads/DynamicMac*.dmg
 
 Quit DynamicMac, then replace the app in Applications with the new one. macOS may ask you to press Open Anyway again.
 
-With Homebrew, use `brew upgrade --cask dynamicmac`. It normally keeps your Open Anyway. Your data stays either way.
+With Homebrew, use `brew upgrade --cask dynamicmac`. It normally keeps your Open Anyway. Your data and connections stay either way. The first update from 1.1.2 or before asks once whether to continue with them.
 
 ## Remove
 
-1. In DynamicMac, open Settings, General and press **Uninstall DynamicMac…** (from version 1.1.2). It deletes your history, notes, tray, settings and sign-ins for good, and shows the app in Finder.
+1. In DynamicMac, open Settings, Advanced and press **Uninstall DynamicMac…** (in 1.1.2 under General). It deletes your history, notes, tray, settings and sign-ins for good, asks Google to end its access, and shows the app in Finder.
 2. Move the app to the Trash. If you installed it with Homebrew, run `brew uninstall --cask dynamicmac` instead.
 
-If you only do step 2, your data stays. A new installation then continues where you left off, with mail and calendar still connected. macOS tells an app nothing when it is thrown away, so it cannot clean up at that moment.
+If you only do step 2, your data stays, because macOS tells an app nothing when it is thrown away. If you install DynamicMac again, it asks whether to continue with that data or to start fresh.
+
+To start again without removing the app, use **Reset Everything…** on the same page.
 
 To clean up after an app that is already gone:
 
 1. In Finder, press Shift-Command-G, enter `~/Library/Containers` and move the folder of DynamicMac to the Trash. In Terminal it is called `io.github.sh-arman.DynamicMac`.
 2. In Keychain Access, search for `DynamicMac Accounts` and delete what you find.
 
-macOS keeps its own list of permissions. To clear that too, run `tccutil reset All io.github.sh-arman.DynamicMac` in Terminal.
+macOS keeps its own list of permissions, and no app can clear it. A remembered permission does not mean that data is left. Turn them off in System Settings, Privacy & Security, or run Apple's command `tccutil reset All io.github.sh-arman.DynamicMac` in Terminal. [PERSISTENCE_AUDIT.md](release/PERSISTENCE_AUDIT.md) lists everything that is stored, and where.
 
 ## Problems
 

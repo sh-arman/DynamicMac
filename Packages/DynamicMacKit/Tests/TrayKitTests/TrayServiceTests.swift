@@ -1,6 +1,7 @@
 import AppKit
 import CoreKit
 import GRDB
+import TestSupport
 import Testing
 
 @testable import PersistenceKit
@@ -14,7 +15,7 @@ final class TrayServiceTests {
     init() throws {
         tray = TrayService(
             store: try TrayStore(database: AppDatabase.open(in: directory)), pasteboard: pasteboard,
-            settings: TraySettings(defaults: try #require(UserDefaults(suiteName: "TrayTests.\(UUID().uuidString)"))))
+            settings: TraySettings(defaults: .temporary()))
     }
 
     isolated deinit {

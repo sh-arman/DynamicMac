@@ -1,5 +1,6 @@
 import AppKit
 import CoreKit
+import TestSupport
 import Testing
 
 @testable import CalculatorKit
@@ -59,7 +60,7 @@ final class CalculatorTests {
     private let calculator: Calculator
 
     init() throws {
-        defaults = try #require(UserDefaults(suiteName: "Calculator.\(UUID().uuidString)"))
+        defaults = .temporary()
         calculator = Calculator(defaults: defaults, pasteboard: pasteboard)
     }
 

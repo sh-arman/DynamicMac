@@ -42,9 +42,14 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Two copies would write to the same history. The sandbox does not let this one close the other.
     private static func quitIfAlreadyRunning() {
         guard !ProcessInfo.processInfo.arguments.contains(AppContainer.temporaryDataArgument),
-            let id = Bundle.main.bundleIdentifier,
-            NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: { $0 != .current })
+            let id = Bundle.main.bundleIdentifier
         else { return }
+        var isRunning: Bool {
+            NSRunningApplication.runningApplications(withBundleIdentifier: id).contains { $0 != .current }
+        }
+        // After a complete reset the old one is still on its way out.
+        for _ in 0..<30 where isRunning { RunLoop.current.run(until: .now + 0.1) }
+        guard isRunning else { return }
         let alert = NSAlert()
         alert.messageText = "DynamicMac is already running"
         alert.informativeText = "To use this copy, first quit the other one from its icon in the menu bar."

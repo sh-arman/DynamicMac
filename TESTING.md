@@ -123,3 +123,17 @@ Virtual machines have no notch. Intel builds are produced but untested.
 2. Open Mail. The Connect menu lists Gmail, Outlook and Apple Mail once. Connect Gmail, sign out in the same menu, sign in again. Filter by unread, important and account, and search. Read a message elsewhere: its dot goes at the next check.
 3. Turn on low-power mode under Settings, Performance. Backgrounds become solid and the bars beside the notch stand still. Turn it off: everything is as before.
 4. Open the System Monitor, then cover the window or put it in the Dock. After a few seconds DynamicMac takes less than 1% of a core in Activity Monitor.
+
+### Installing, removing and starting over
+
+Automatic, on made-up data: `newDataConnectsNothing` (B), `anUpdateKeepsDataAndConnections` (C), `aReinstalledCopyIsNoticed`, `afterErasingTheNextStartIsTheFirst` (A, D), `aPermissionAloneOrASwitchAloneIsNoConnection` (E), `signingOutSaysWhatTheProviderAnswered`, `keysWithoutTheirDataAreRemoved`, `aDamagedDatabaseIsReported`, and in the UI tests `testNothingConnectsByItself`, `testResetEverything` and `testUninstall`.
+
+By hand, with a build that has another bundle ID, or on a Mac whose data may go:
+
+1. **A, removed in Finder.** Move the app to the Trash, install the same version, open it. It asks before anything connects. Continue: everything is there. Repeat with Start Fresh: the welcome screen comes, and no account, clip or connection is left.
+2. **B, new.** On a Mac without data, open the app. No question, and macOS asks for no permission until you press a Connect button.
+3. **C, update.** Install a newer version with Homebrew and by hand. No question, and everything is there.
+4. **D, Reset Everything.** The app quits and opens again with the welcome screen. Google's page of connected apps no longer lists DynamicMac.
+5. **E, permissions.** Turn Calendars and Automation off in System Settings. Connected Accounts says so, and the button leads there. Turn them on again.
+6. **Disconnect.** Disconnect each service. Its content leaves the cards at once and does not come back after a restart.
+7. Without an internet connection, disconnect Gmail. DynamicMac says that Google did not confirm it, and offers the page.

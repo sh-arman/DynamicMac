@@ -57,9 +57,9 @@ nonisolated enum MediaState: Equatable {
         switch self {
         case .unavailable: .off("Not in this version")
         case .missing: .off("Not installed")
-        case .off: .off("Turned off")
+        case .off: .off("Not connected")
         case .closed: .off("Closed")
-        case .undecided: .off("Not connected")
+        case .undecided: .off("Not asked yet")
         case .denied: .problem("Not allowed")
         case .connected: .connected
         case .waiting: .off("No video open")
@@ -96,9 +96,8 @@ private struct MediaRow: View {
                 .font(.callout).foregroundStyle(state.connection.color).fixedSize()
             Group {
                 switch state {
-                case .off: Button("Turn On") { droplet.settings.sources.insert(source) }
                 case .closed: Button("Open") { Automation.launch(source.bundleID) }
-                case .undecided: Button("Connect") { Task { await droplet.connect([source]) } }
+                case .off, .undecided: Button("Connect") { Task { await droplet.connect([source]) } }
                 case .denied, .titlesOnly: Button("Fix…", action: droplet.allowControls)
                 case .connected, .waiting, .unavailable, .missing: EmptyView()
                 }
