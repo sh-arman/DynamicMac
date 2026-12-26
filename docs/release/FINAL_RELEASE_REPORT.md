@@ -11,9 +11,9 @@ DynamicMac 1.1.0 (42), the first public release, published on 25 December 2026, 
 
 ## Short version
 
-- **Verified:** the public download, its checksum and signature, the installed app, 206 automatic tests, the click-through, less work for the graphics chip while a song plays.
+- **Verified:** the public download, installing and removing with Homebrew, its checksum and signature, the installed app, 206 automatic tests, the click-through, less work for the graphics chip while a song plays.
 - **Not tested:** the warning of macOS at the first opening, battery life, heat, real players and calendars in this version, macOS 14, Intel.
-- **Blocked:** Homebrew (its repository is private), Gmail, notarization.
+- **Blocked:** Gmail, notarization.
 - **Not implemented:** signing in to Outlook inside the app, automatic updates.
 
 ## 1 and 2. Bugs
@@ -83,9 +83,13 @@ Not tested: a click on the download button in a browser, and the first opening o
 
 ## 12 and 15. Homebrew
 
-**Blocked.** The cask has the version and checksum of 1.1.0, but its repository `homebrew-dynamicmac` is still private, so the command fails for everyone else. Installing and removing through Homebrew from GitHub are not tested. The command comes back to the README after that test:
+```sh
+brew install --cask sh-arman/dynamicmac/dynamicmac
+```
 
-`brew install --cask sh-arman/dynamicmac/dynamicmac` (does not work yet)
+Verified on the Mac with the public repository: Homebrew asks once whether to trust the app, downloads the release, checks its checksum and installs 1.1.0 (42), the same build as in the DMG. `brew audit --online` and `brew style` find no problems. Removing works, quits the running app and leaves its data.
+
+Not tested: installing straight into Applications (the test used a temporary folder, because the app was already there), an upgrade from one version to the next, and `--zap`, which moves the data to the Trash.
 
 ## 13 and 14. Links
 
@@ -95,7 +99,6 @@ Not tested: a click on the download button in a browser, and the first opening o
 ## 16. Known issues
 
 - WindowServer load while the island moves (R7).
-- The changelog link in the notes on the release page has a typing mistake and leads nowhere. Only the owner can edit it.
 - YouTube controls need a setting in the browser.
 - Google has not verified the Gmail sign-in, so only a limited number of people could use it.
 - Everything marked Open in the functional test report.
