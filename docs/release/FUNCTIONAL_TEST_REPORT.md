@@ -1,11 +1,11 @@
 # Functional test report
 
-State on 25 December 2026, version 1.0.0 (38), commit 637caf7. Mac: MacBook Pro 16-inch 2023, M2 Pro, macOS 27.3. The app in the release is built from this commit; later commits change documents only.
+State on 26 December 2026, version 1.1.0 (42), commit 0633782. Mac: MacBook Pro 16-inch 2023, M2 Pro, macOS 27.3. The app in the release is built from this code; later commits change documents only.
 
 | Word | Meaning |
 | --- | --- |
-| Pass (auto) | An automatic test of the logic passes, 204 in all. Nobody clicked it in this version |
-| Pass (click) | The click-through did it on this version, with made-up data on a cloud Mac without a notch, macOS 27 (run 51754310297) |
+| Pass (auto) | An automatic test of the logic passes, 206 in all. Nobody clicked it in this version |
+| Pass (click) | The click-through did it on this version, with made-up data on a cloud Mac without a notch, macOS 27 (run 51881676185) |
 | Pass (person) | A person did it. The build is named |
 | Older | It passed on an older build and was not repeated |
 | Open | Not tested |
@@ -14,9 +14,11 @@ State on 25 December 2026, version 1.0.0 (38), commit 637caf7. Mac: MacBook Pro 
 
 | Module | Check | Result |
 | --- | --- | --- |
-| Start | The app from the DMG starts on empty data, runs 20 seconds and quits without a crash report | Older, build 31. Build 38 was installed on the Mac from the same source and runs |
+| Start | The app from the DMG starts on empty data, runs 20 seconds and quits without a crash report | Older, build 31. Build 40 was installed on the Mac and runs |
 | Island | States, layout, swipes, notices | Pass (auto). Pass (click) |
 | Island | Beside the real notch, two displays, full-screen video | Open |
+| Island | The Overview layout, and the dashboard with the same cards | Pass (click), without connected accounts. With made-up mail and events: seen in drawn pictures |
+| Window | Every page and its options, light and dark, 920 and 1080 points wide | Seen in drawn pictures. Cleaner with options: Pass (click) |
 | Clipboard | Saving, limits, private copies, search, copying again, text in pictures | Pass (auto). Pass (click) |
 | Clipboard | Pasting right away into other apps | Open |
 | Tray | Dropping, removing, missing files, a failed change is told | Pass (auto) |
@@ -26,6 +28,7 @@ State on 25 December 2026, version 1.0.0 (38), commit 637caf7. Mac: MacBook Pro 
 | YouTube in Safari | The same | Open |
 | Mail | Reading, filters, answers of Gmail and Outlook made up for the test | Pass (auto) |
 | Mail | Scrolling through read and unread mail, loading older mail | Pass (auto) with made-up mail. With real mail, and with a swipe in the island: Open |
+| Mail | First words of messages from Apple Mail | Pass (auto) with made-up mail. With the real Mail app: Open |
 | Mail | Gmail with a real account | Blocked. Google refused the sign-in on 24 December. Another try by Arman is needed |
 | Mail | Outlook sign-in in the app | Unsupported. The way through macOS: Open |
 | Calendar | Events, repeats, time zones, meeting links | Pass (auto) |
@@ -48,5 +51,5 @@ State on 25 December 2026, version 1.0.0 (38), commit 637caf7. Mac: MacBook Pro 
 | Mail, Calendar | The Connect menus open and list their choices | Pass (click) |
 | Open at login | | Open. It failed once from a build folder |
 | VoiceOver, 8 hours without a break, sleep and wake | | Open |
-| macOS 15 and 26 | The app starts and keeps running | Older |
+| macOS 15 and 26 | The app starts and keeps running for 15 seconds | Pass (auto), run 51881676185 |
 | macOS 14, Intel | | Open |

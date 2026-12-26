@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (1.1.0)
+## 1.1.0 (26 December 2026)
 
 ### Added
 - The mail card shows the first words of messages from Apple Mail, and the account when there are several.
