@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.0
+
+### Added
+- Settings, Privacy & Accounts, Connected Accounts: every account and app DynamicMac uses, with its real state, the time of the last check and a Disconnect button.
+- Settings, Advanced: a check-up, Reset Settings, Reset Everything and Uninstall. Reset Everything deletes all data and sign-ins and starts with the welcome screen.
+- A copy that was installed again asks whether to continue with the earlier data or to start fresh.
+- After disconnecting Gmail, DynamicMac says whether Google confirmed the end of the access. If not, a button leads to your Google account page.
+
+### Changed
+- Nothing connects by itself. Calendar, Mail, Music, Spotify and YouTube in Safari or Chrome each wait for a click, also when macOS still remembers the permission. What you used before the update stays connected.
+- Reset Settings no longer touches your connections. Uninstall moved from General to Advanced.
+
+### Fixed
+- A sign-in that was left in the Keychain without its data is removed at the next start of the same build.
+
 ## 1.1.2 (26 December 2026)
 
 ### Added

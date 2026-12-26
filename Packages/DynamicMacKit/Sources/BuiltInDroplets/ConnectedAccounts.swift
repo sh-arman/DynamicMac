@@ -86,11 +86,15 @@ public struct ConnectedAccounts: View {
     }
 
     private var appleCalendar: some View {
-        ServiceRow(
+        let fix: Fix? =
+            switch calendar.access {
+            case .granted: nil
+            case .denied: Fix(title: "Open Settings") { calendar.connectMac() }
+            case .undecided, .notRunning: Fix(title: "Allow") { calendar.connectMac() }
+            }
+        return ServiceRow(
             name: "Apple Calendar", state: calendar.macConnection, isUsed: calendar.settings.usesMac,
-            isOn: isOn(calendar.info.id), checkedAt: calendar.loadedAt,
-            fix: calendar.access == .granted
-                ? nil : (calendar.access == .denied ? "Open Settings" : "Allow", calendar.connectMac)
+            isOn: isOn(calendar.info.id), checkedAt: calendar.loadedAt, fix: fix
         ) {
             turnOn(calendar.info.id)
             calendar.connectMac()
@@ -100,12 +104,12 @@ public struct ConnectedAccounts: View {
     }
 
     private var appleMail: some View {
-        let fix: ServiceRow.Fix? =
+        let fix: Fix? =
             switch mail.access {
             case .granted: nil
-            case .denied: ("Open Settings", Automation.openPrivacySettings)
-            case .undecided: ("Allow", mail.connectMailApp)
-            case .notRunning, nil: ("Open", { Automation.launch(MailDroplet.bundleID) })
+            case .denied: Fix(title: "Open Settings") { Automation.openPrivacySettings() }
+            case .undecided: Fix(title: "Allow") { mail.connectMailApp() }
+            case .notRunning, nil: Fix(title: "Open") { Automation.launch(MailDroplet.bundleID) }
             }
         return ServiceRow(
             name: "Apple Mail", state: mail.macConnection, isUsed: mail.settings.usesMailApp, isOn: isOn(mail.info.id),
@@ -120,11 +124,11 @@ public struct ConnectedAccounts: View {
 
     private func player(_ source: MediaSource) -> some View {
         let state = music.state(of: source)
-        let fix: ServiceRow.Fix? =
+        let fix: Fix? =
             switch state {
-            case .closed: ("Open", { Automation.launch(source.bundleID) })
-            case .undecided: ("Allow", { Task { await music.connect([source]) } })
-            case .denied, .titlesOnly: ("Fix…", music.allowControls)
+            case .closed: Fix(title: "Open") { Automation.launch(source.bundleID) }
+            case .undecided: Fix(title: "Allow") { Task { await music.connect([source]) } }
+            case .denied, .titlesOnly: Fix(title: "Fix…") { music.allowControls() }
             case .off, .connected, .waiting, .unavailable, .missing: nil
             }
         return ServiceRow(
@@ -139,9 +143,13 @@ public struct ConnectedAccounts: View {
     }
 }
 
-private struct ServiceRow: View {
-    typealias Fix = (title: String, action: () -> Void)
+/// The button that helps where a connected service does not work.
+private struct Fix {
+    let title: String
+    let action: () -> Void
+}
 
+private struct ServiceRow: View {
     let name: String
     let state: ConnectionState
     let isUsed: Bool

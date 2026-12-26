@@ -78,7 +78,11 @@ struct AppShellTests {
 
     @Test func temporaryDataNeverUsesTheRealFolder() {
         let container = AppContainer.live(arguments: [AppContainer.temporaryDataArgument])
-        defer { try? FileManager.default.removeItem(at: container.dataDirectory) }
+        defer {
+            try? FileManager.default.removeItem(at: container.dataDirectory)
+            // It has the name of the folder.
+            container.defaults.removePersistentDomain(forName: container.dataDirectory.lastPathComponent)
+        }
         #expect(container.dataDirectory.path().hasPrefix(URL.temporaryDirectory.path()))
     }
 
@@ -1578,7 +1582,11 @@ struct AppShellTests {
 
     @Test func throwawayDataHasNoInstallation() {
         let container = AppContainer.live(arguments: [AppContainer.temporaryDataArgument])
-        defer { try? FileManager.default.removeItem(at: container.dataDirectory) }
+        defer {
+            try? FileManager.default.removeItem(at: container.dataDirectory)
+            // It has the name of the folder.
+            container.defaults.removePersistentDomain(forName: container.dataDirectory.lastPathComponent)
+        }
         #expect(container.installation == nil)
     }
 

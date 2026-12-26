@@ -25,3 +25,6 @@ Each line is a limit of macOS, of a provider, or of this version. The app says t
 | Cleaner | Only folders you allow, only to the Trash | On purpose |
 | Opening the app | macOS warns the first time | The app is not notarized, which needs a paid Apple developer account. See [INSTALL.md](INSTALL.md) |
 | Heat and battery | No claim | Only processor time and energy were measured, in [docs/performance](performance) |
+| Deleting the app | An app that is moved to the Trash in Finder leaves its data and permissions | macOS tells the app nothing. Use Uninstall DynamicMac under Settings, Advanced, first |
+| Uninstall and reset | Permissions stay in System Settings, and Finder has to move the app to the Trash | Only macOS changes its permissions, and the sandbox does not let an app delete itself |
+| Installed again | A newer version after a deleted one keeps the earlier data without a question | To an app it looks like an update |
