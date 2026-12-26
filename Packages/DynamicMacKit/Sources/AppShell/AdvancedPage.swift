@@ -51,8 +51,9 @@ extension AppContainer {
 
     /// After an update or a new installation, once the accounts had time to answer.
     func checkNewCopy() {
-        Task {
+        Task { [weak self] in
             try? await Task.sleep(for: .seconds(20))
+            guard let self else { return }
             let found = await findProblems()
             // Only how many, never which.
             Log.app.notice("Check of a new copy: \(found.count) problems")
