@@ -6,7 +6,7 @@ Fixes for what the first users found in 1.1.0. Please update, because signing in
 - **YouTube and music:** what plays shows soon after it starts.
 - **Clipboard:** copies show up sooner while you use the Mac, and a click on a clip shows "Copied" on it.
 - **Window:** no more blue frame around Command Search when it opens.
-- **Updates:** macOS no longer asks for the password of your keychain after an update. DynamicMac asks you to sign in to Gmail once more instead.
+- **Updates:** the password window of macOS no longer comes by surprise after an update. DynamicMac asks first whether to keep your Gmail sign-in or to sign in again.
 
 ## Install
 

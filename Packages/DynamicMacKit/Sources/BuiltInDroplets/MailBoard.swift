@@ -44,8 +44,8 @@ public struct MailBoard: View {
                 HStack {
                     Label(problem, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(.orange)
                     if let account = droplet.signedOut {
-                        Button("Sign In") { Task { await droplet.online.signIn(to: account.provider) } }
-                            .disabled(droplet.online.isSigningIn)
+                        SignInButtons(
+                            online: droplet.online, account: account, problem: droplet.inboxes[account.id]?.problem)
                     }
                 }
             }

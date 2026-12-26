@@ -62,9 +62,7 @@ struct CalendarWidget: View {
 
     private func waiting(for account: OnlineAccount, _ problem: OnlineError?) -> some View {
         today(problem?.text(account.provider.name) ?? "Checking your calendar…") {
-            if problem?.needsSignIn == true {
-                Button("Connect") { Task { await droplet.online.signIn(to: account.provider) } }
-            }
+            HStack { SignInButtons(online: droplet.online, account: account, problem: problem) }
         }
     }
 

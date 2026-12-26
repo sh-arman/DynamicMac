@@ -204,6 +204,21 @@ private struct OnlineAccountsSection: View {
     }
 }
 
+/// The way back into an account that needs its user.
+struct SignInButtons: View {
+    let online: OnlineAccounts
+    let account: OnlineAccount
+    let problem: OnlineError?
+
+    var body: some View {
+        if problem == .updated { Button("Keep") { Task { await online.keep(account) } } }
+        if problem?.needsSignIn == true {
+            Button("Sign In Again") { Task { await online.signIn(to: account.provider) } }
+                .disabled(online.isSigningIn)
+        }
+    }
+}
+
 private struct OnlineAccountRow: View {
     let online: OnlineAccounts
     let account: OnlineAccount
@@ -213,10 +228,7 @@ private struct OnlineAccountRow: View {
 
     var body: some View {
         LabeledContent {
-            if problem?.needsSignIn == true {
-                Button("Connect…") { Task { await online.signIn(to: account.provider) } }
-                    .disabled(online.isSigningIn)
-            }
+            SignInButtons(online: online, account: account, problem: problem)
             Button("Sign Out…") { isConfirming = true }
         } label: {
             let isFine = checkedAt != nil && problem == nil

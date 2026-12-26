@@ -15,8 +15,8 @@ nonisolated struct OnlineAccountList: Preferences {
 }
 
 /// Whom macOS lets read a key without asking for the password of the Keychain: the team that signed the app, or
-/// without a team only the very build that saved it. After an update DynamicMac therefore asks for a new sign-in, instead
-/// of letting macOS ask for a password.
+/// without a team only the very build that saved it. After an update DynamicMac therefore leaves the key alone until the
+/// user has chosen to keep it or to sign in again.
 nonisolated enum KeyOwner {
     static let current: String = {
         var code: SecCode?
@@ -88,6 +88,18 @@ public final class OnlineAccounts {
         saved.owners[account.id] = owner
         tokens[account.id] = new
         if !connected.contains(account) { saved.accounts.append(account) }
+        for change in changes { change() }
+    }
+
+    /// Takes over the key that an earlier build saved. macOS asks for the password of this Mac once, so this only
+    /// happens after a click.
+    func keep(_ account: OnlineAccount) async {
+        guard let key = await vault.read(account.id), connected.contains(account) else { return }
+        guard await vault.save(key, for: account.id) else {
+            problem = OnlineError.notSaved.text(account.provider.name)
+            return
+        }
+        saved.owners[account.id] = owner
         for change in changes { change() }
     }
 

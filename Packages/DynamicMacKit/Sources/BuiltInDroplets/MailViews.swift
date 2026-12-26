@@ -52,7 +52,10 @@ struct MailWidget: View {
                     droplet.inboxes[account.id]?.problem?.text(account.provider.name) ?? "",
                     symbol: "person.badge.key.fill"
                 ) {
-                    Button("Connect") { Task { await droplet.online.signIn(to: account.provider) } }
+                    HStack {
+                        SignInButtons(
+                            online: droplet.online, account: account, problem: droplet.inboxes[account.id]?.problem)
+                    }
                 }
             } else if !messages.isEmpty {
                 ScrollView {

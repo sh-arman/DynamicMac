@@ -12,7 +12,7 @@
 - A copy shows up sooner while you use the Mac, and copying from the history is confirmed at once.
 - Command Search no longer has a blue frame when the window opens. The frame appears once you use the Tab key.
 - When Google does not know the app any more, the Mail page says so instead of opening a broken page.
-- macOS no longer asks for the password of your keychain after an update. DynamicMac asks you to sign in to Gmail once more instead.
+- macOS no longer asks for the password of your keychain after an update. DynamicMac first asks whether you want to keep your Gmail sign-in, which needs the password once, or sign in again.
 
 ## 1.1.0 (26 December 2026)
 

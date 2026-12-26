@@ -852,7 +852,7 @@ struct AppShellTests {
     }
 
     /// macOS would ask for the password of the Keychain when another build reads the key.
-    @Test func anUpdateAsksForANewSignInAndNeverReadsTheOldKey() async throws {
+    @Test func anUpdateReadsTheOldKeyOnlyWhenAsked() async throws {
         let vault = TestVault()
         let answer: OnlineClient.Load = { _ in
             (Data(#"{"access_token":"b","refresh_token":"r2","expires_in":3600}"#.utf8), 200)
@@ -863,10 +863,14 @@ struct AppShellTests {
         let new = OnlineAccounts(defaults: defaults, vault: vault, owner: "new", load: answer)
         await #expect(throws: OnlineError.updated) { try await new.ask(account) { $1.access } }
         #expect(await vault.reads == 0 && new.connected == [account])
-        try await new.add(Self.tokens(expires: 0), from: .gmail)
+        await new.keep(account)
         #expect(try await new.ask(account) { $1.access } == "b")
-        #expect(new.connected == [account])
-        #expect(await vault.reads == 1)
+        #expect(await vault.reads == 2)
+        let next = OnlineAccounts(defaults: defaults, vault: vault, owner: "next", load: answer)
+        await #expect(throws: OnlineError.updated) { try await next.ask(account) { $1.access } }
+        try await next.add(Self.tokens(), from: .gmail)
+        #expect(try await next.ask(account) { $1.access } == "a")
+        #expect(next.connected == [account] && next.problem == nil)
         // The tests are signed too, if only for this Mac.
         #expect(!KeyOwner.current.isEmpty)
     }
