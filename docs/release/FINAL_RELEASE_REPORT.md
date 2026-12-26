@@ -102,3 +102,12 @@ Not tested: installing straight into Applications (the test used a temporary fol
 - YouTube controls need a setting in the browser.
 - Google has not verified the Gmail sign-in, so only a limited number of people could use it.
 - Everything marked Open in the functional test report.
+
+## 1.1.1
+
+DynamicMac 1.1.1 (45), published on 26 December 2026, 00:28 New York time: https://github.com/sh-arman/DynamicMac/releases/tag/v1.1.1
+
+- **Verified:** 211 package tests on the Mac and all cloud jobs (run 51901230337). The public DMG has the SHA-256 `b12ea689880f8062ed05a77005d3d58f3db9e1d035b8ecd559e361f2994ce7d1`, the same as the tested file.
+- **Verified:** Homebrew installs 1.1.1 and upgrades 1.1.0 to 1.1.1, in a temporary folder. Both copies are identical to the app in the DMG.
+- **Verified by Arman on build 43:** Gmail sign-in, YouTube soon after a start, copying, "Copied", no blue frame.
+- **Not tested:** Outlook and Gmail through the accounts of macOS, the first opening on another Mac, Homebrew straight into Applications, `--zap`, macOS 14, Intel. Not notarized.
