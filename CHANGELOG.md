@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0
+## 1.2.0 (26 December 2026)
 
 ### Added
 - Settings, Privacy & Accounts, Connected Accounts: every account and app DynamicMac uses, with its real state, the time of the last check and a Disconnect button.
