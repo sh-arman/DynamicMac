@@ -25,6 +25,6 @@ export const gallery = [
   {
     file: 'connected-accounts',
     name: 'Accounts',
-    alt: 'The settings for calendar accounts, with reminders and what the island shows',
+    alt: 'The page Connected Accounts, with a Disconnect button for Apple Calendar and Apple Mail',
   },
 ] as const;

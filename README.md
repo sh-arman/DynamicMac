@@ -11,7 +11,7 @@ A native macOS app that turns the top of your screen into a small workspace. Eve
 
 ## Download
 
-**[Download DynamicMac for macOS](https://github.com/sh-arman/DynamicMac/releases/latest/download/DynamicMac.dmg)** (7 MB, free, macOS 14 or later)
+**[Download DynamicMac for macOS](https://github.com/sh-arman/DynamicMac/releases/latest/download/DynamicMac.dmg)** (7.5 MB, free, macOS 14 or later)
 
 Open the file and drag DynamicMac to Applications. Or use [Homebrew](https://brew.sh), and press y when it asks whether to trust this app:
 
@@ -85,7 +85,7 @@ Change them in Settings. If you hide the menu bar icon, open DynamicMac again fr
 
 The app moves files only in the cleaner, to the Trash, in folders you allowed: after you saw the list and confirmed, or, for app caches and old logs, when you press Clean on the system card.
 
-All of them are optional. Settings, Privacy shows which ones are allowed. The full [privacy policy](Packages/DynamicMacKit/Sources/AppShell/Resources/PrivacyPolicy.md) is in the app too.
+All of them are optional, and nothing connects by itself. Settings, Privacy & Accounts lists what is connected, each with a Disconnect button. Settings, Advanced has a complete reset and the uninstall. The full [privacy policy](Packages/DynamicMacKit/Sources/AppShell/Resources/PrivacyPolicy.md) is in the app too.
 
 ## Accounts and browsers
 

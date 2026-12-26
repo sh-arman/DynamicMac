@@ -1,0 +1,44 @@
+enable mail
+fill
+play
+preset Expanded
+fast
+size 1200 750
+quiet
+back
+place Dashboard
+wait 2
+shot dashboard main
+settings Privacy
+wait 1
+shot privacy main
+settings Connected Accounts
+wait 1.5
+shot accounts main
+settings Advanced
+wait 1
+shot advanced main
+settings General
+wait 1
+rec settings main
+wait 1.4
+settings Mail
+wait 1.4
+settings Layout
+wait 1.6
+settings Appearance
+wait 1.2
+settings Connected Accounts
+wait 2
+settings Advanced
+wait 1.6
+stop
+settings Appearance
+wait 1
+theme light
+wait 1.2
+shot appearance-light main
+theme dark
+settings Layout
+wait 1
+shot layout main
