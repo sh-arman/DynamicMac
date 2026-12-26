@@ -1,0 +1,696 @@
+diff --git a/Config/Base.xcconfig b/Config/Base.xcconfig
+index 00e8de0..36abbb5 100644
+--- a/Config/Base.xcconfig
++++ b/Config/Base.xcconfig
+@@ -4,14 +4,14 @@ CODE_SIGN_STYLE = Manual
+ CODE_SIGN_IDENTITY = -
+ DEVELOPMENT_TEAM =
+ 
+-MACOSX_DEPLOYMENT_TARGET = 14.0
++MACOSX_DEPLOYMENT_TARGET = 15.0
+ SDKROOT = macosx
+ MARKETING_VERSION = 1.1.2
+ CURRENT_PROJECT_VERSION = 46
+ 
+ SWIFT_VERSION = 6.0
+ SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor
+-SWIFT_TREAT_WARNINGS_AS_ERRORS = YES
++SWIFT_TREAT_WARNINGS_AS_ERRORS = NO
+ GCC_TREAT_WARNINGS_AS_ERRORS = YES
+ ENABLE_USER_SCRIPT_SANDBOXING = YES
+ ENABLE_HARDENED_RUNTIME = YES
+@@ -19,4 +19,4 @@ ALWAYS_SEARCH_USER_PATHS = NO
+ GENERATE_INFOPLIST_FILE = YES
+ COMBINE_HIDPI_IMAGES = YES
+ 
+-#include? "Local.xcconfig"
++
+diff --git a/Packages/DynamicMacKit/Package.swift b/Packages/DynamicMacKit/Package.swift
+index b8e07c6..e4f682f 100644
+--- a/Packages/DynamicMacKit/Package.swift
++++ b/Packages/DynamicMacKit/Package.swift
+@@ -2,12 +2,12 @@
+ 
+ import PackageDescription
+ 
+-let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]
++let strict: [SwiftSetting] = [.define("MEASURE")]
+ let mainActor = strict + [.defaultIsolation(MainActor.self)]
+ 
+ let package = Package(
+     name: "DynamicMacKit",
+-    platforms: [.macOS(.v14)],
++    platforms: [.macOS(.v15)],
+     products: [
+         .library(name: "AppShell", targets: ["AppShell"])
+     ],
+diff --git a/Packages/DynamicMacKit/Sources/AppShell/AppContainer.swift b/Packages/DynamicMacKit/Sources/AppShell/AppContainer.swift
+index a319992..55328a5 100644
+--- a/Packages/DynamicMacKit/Sources/AppShell/AppContainer.swift
++++ b/Packages/DynamicMacKit/Sources/AppShell/AppContainer.swift
+@@ -67,7 +67,7 @@ public final class AppContainer {
+         let history: HistoryModel
+     }
+ 
+-    @ObservationIgnored private lazy var windows = WindowPresenter { [weak self] in self?.releaseMemorySoon() }
++    @ObservationIgnored lazy var windows = WindowPresenter { [weak self] in self?.releaseMemorySoon() }
+     @ObservationIgnored private var powerSource: PowerSource?
+     @ObservationIgnored private var isOnBattery = false
+     @ObservationIgnored private var isUnattended = false
+@@ -288,7 +288,7 @@ public final class AppContainer {
+             openMain()
+         }
+         #if MEASURE
+-            Task { await Measurement(container: self).run() }
++            Task { await Director(container: self).run() }
+         #endif
+     }
+ 
+diff --git a/Packages/DynamicMacKit/Sources/AppShell/Director.swift b/Packages/DynamicMacKit/Sources/AppShell/Director.swift
+new file mode 100644
+index 0000000..39de5b1
+--- /dev/null
++++ b/Packages/DynamicMacKit/Sources/AppShell/Director.swift
+@@ -0,0 +1,326 @@
++import AppKit
++import AVFoundation
++import BuiltInDroplets
++import DesignSystem
++import IslandKit
++import ScreenCaptureKit
++import SwiftUI
++
++/// Plays a list of steps from a file and films the app's own windows. Only for the recordings of the website.
++final class Director {
++    private let container: AppContainer
++    private var recorder: Recorder?
++    private var backdrop: NSWindow?
++    private let folder: String
++
++    init(container: AppContainer) {
++        self.container = container
++        folder = ProcessInfo.processInfo.environment["DEMO_OUT"] ?? NSTemporaryDirectory()
++    }
++
++    func run() async {
++        setvbuf(stdout, nil, _IOLBF, 0)
++        container.onboarding.finish()
++        container.appearance.theme = .dark
++        container.appearance.apply()
++        await wait(1)
++        let path = ProcessInfo.processInfo.environment["DEMO_STEPS"] ?? ""
++        let steps = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
++        for line in steps.split(separator: "\n") where !line.hasPrefix("#") {
++            let words = line.split(separator: " ").map(String.init)
++            guard let first = words.first else { continue }
++            print("STEP \(line)")
++            await step(first, Array(words.dropFirst()), String(line.dropFirst(first.count + 1)))
++        }
++        NSApp.terminate(nil)
++    }
++
++    private func number(_ words: [String], _ index: Int, _ other: Double = 0) -> Double {
++        words.indices.contains(index) ? Double(words[index]) ?? other : other
++    }
++
++    private var main: NSWindow? { NSApp.windows.first { $0.isVisible && $0.styleMask.contains(.titled) } }
++    private var panel: NSWindow? {
++        NSApp.windows.first { $0.isVisible && $0.accessibilityLabel() == "DynamicMac island" }
++    }
++    private func window(_ name: String) -> NSWindow? { name == "island" ? panel : main }
++
++    private func step(_ name: String, _ words: [String], _ rest: String) async {
++        let demo = container.integrations
++        switch name {
++        case "wait": await wait(number(words, 0, 1))
++        case "theme":
++            container.appearance.theme = Theme(rawValue: words[0]) ?? .dark
++            container.appearance.apply()
++            container.island.settingsChanged()
++        case "backdrop":
++            container.appearance.backdrop = Backdrop(rawValue: words[0]) ?? .solid
++            container.appearance.apply()
++        case "fill":
++            demo.mail.demoFill()
++            demo.calendar.start()
++        case "newmail": demo.mail.demoFill(new: true)
++        case "play": demo.music.demoPlay(cover: Self.cover())
++        case "battery": container.tools.system.demoBattery(Int(words[0]) ?? 80, words[1], Int(words[2]) ?? 0)
++        case "place": withAnimation(.easeInOut(duration: 0.25)) { container.openMain(MainView.Place(rawValue: rest)) }
++        case "settings": container.openSettings(SettingsView.Page(rawValue: rest))
++        case "options": container.navigation.showsOptions.toggle()
++        case "preset": if let preset = container.island.presets.first(where: { $0.name == rest }) { container.island.apply(preset) }
++        case "enable": container.droplets.setEnabled(true, words[0])
++        case "island": container.island.open(page: words.first)
++        case "closeisland": container.island.close()
++        case "notice": container.island.showExample()
++        case "size":
++            main?.setContentSize(CGSize(width: number(words, 0), height: number(words, 1)))
++            main?.center()
++        case "back":
++            guard let main else { break }
++            if let backdrop { main.removeChildWindow(backdrop); backdrop.orderOut(nil) }
++            let window = NSWindow(contentRect: main.frame.insetBy(dx: 1, dy: 1), styleMask: .borderless, backing: .buffered, defer: false)
++            window.isReleasedWhenClosed = false
++            window.contentView = NSHostingView(
++                rootView: LinearGradient(
++                    colors: [Color(red: 0.09, green: 0.1, blue: 0.2), Color(red: 0.2, green: 0.16, blue: 0.36), Color(red: 0.36, green: 0.2, blue: 0.3)],
++                    startPoint: .topLeading, endPoint: .bottomTrailing).clipShape(.rect(cornerRadius: 26)))
++            window.isOpaque = false
++            window.backgroundColor = .clear
++            window.order(.below, relativeTo: main.windowNumber)
++            main.addChildWindow(window, ordered: .below)
++            backdrop = window
++        case "quiet":
++            for window in [main, panel] { window?.ignoresMouseEvents = true }
++        case "fast": container.tools.system.demoFast()
++        case "closewindow":
++            backdrop?.close()
++            main?.close()
++        case "span": demo.calendar.demoSpan(words[0])
++        case "turn": demo.calendar.demoTurn(Int(words[0]) ?? 1)
++        case "pick": demo.calendar.demoPick(Int(words[0]) ?? 0)
++        case "palette": container.run(.palette)
++        case "clips": await clips()
++        case "note":
++            container.storage?.notes.add()
++        case "timer": Self.press("Start", in: panel)
++        case "press": print("  pressed", Self.press(rest, in: window("main")) || Self.press(rest, in: panel))
++        case "tree": Self.dump(window(words[0]), 0)
++        case "click": click(window(words[0]), number(words, 1), number(words, 2))
++        case "scroll": await scroll(window(words[0]), number(words, 1), number(words, 2), number(words, 3), number(words, 4, 30))
++        case "type": await type(rest)
++        case "escape": key("\u{1b}", 53)
++        case "return": key("\r", 36)
++        case "rec":
++            if let window = window(words[1]) {
++                do {
++                    let new = try await Recorder(window: window, url: URL(filePath: "\(folder)/\(words[0]).mov"))
++                    recorder = new
++                } catch { print("  RECORD FAILED \(error)") }
++            } else { print("  NO WINDOW") }
++        case "stop":
++            print("  frames", await recorder?.stop() ?? 0)
++            recorder = nil
++        case "shot":
++            if let window = window(words[1]) { print("  shot", await Recorder.picture(of: window, to: URL(filePath: "\(folder)/\(words[0]).png"))) }
++        case "windows":
++            for window in NSApp.windows { print("  ", window.windowNumber, window.isVisible, window.frame, window.accessibilityLabel() ?? "", window.title) }
++        default: print("  ? \(name)")
++        }
++    }
++
++    private func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
++
++    private func click(_ window: NSWindow?, _ x: Double, _ y: Double) {
++        guard let window else { return }
++        let point = NSPoint(x: x, y: window.frame.height - y)
++        for (type, pressure) in [(NSEvent.EventType.leftMouseDown, Float(1)), (.leftMouseUp, 0)] {
++            if let event = NSEvent.mouseEvent(
++                with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
++                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: pressure)
++            { NSApp.postEvent(event, atStart: false) }
++        }
++    }
++
++    private func scroll(_ window: NSWindow?, _ x: Double, _ y: Double, _ amount: Double, _ steps: Double) async {
++        guard let window, let view = window.contentView else { return }
++        // Moves the scroll view itself. Eased, like fingers on a trackpad.
++        let point = view.convert(NSPoint(x: x, y: window.frame.height - y), from: nil)
++        var found = view.hitTest(view.superview?.convert(point, from: view) ?? point)
++        while let next = found, !(next is NSScrollView) { found = next.superview }
++        guard let area = (found as? NSScrollView) ?? Self.scrollView(in: view, at: point, view) else { return print("  no scroll view") }
++        let start = area.contentView.bounds.origin
++        for index in 1...Int(steps) {
++            let t = Double(index) / steps
++            let eased = t * t * (3 - 2 * t)
++            area.contentView.scroll(to: NSPoint(x: start.x, y: start.y + amount * eased))
++            area.reflectScrolledClipView(area.contentView)
++            await wait(1 / 60)
++        }
++    }
++
++    private static func scrollView(in view: NSView, at point: NSPoint, _ root: NSView) -> NSScrollView? {
++        for child in view.subviews.reversed() {
++            if let found = scrollView(in: child, at: point, root) { return found }
++        }
++        guard let area = view as? NSScrollView, area.convert(area.bounds, to: root).contains(point) else { return nil }
++        return area
++    }
++
++    private func type(_ text: String) async {
++        for letter in text {
++            key(String(letter), 0)
++            await wait(0.09)
++        }
++    }
++
++    private func key(_ text: String, _ code: UInt16) {
++        guard let window = NSApp.keyWindow ?? main else { return }
++        for type in [NSEvent.EventType.keyDown, .keyUp] {
++            if let event = NSEvent.keyEvent(
++                with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
++                windowNumber: window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text,
++                isARepeat: false, keyCode: code)
++            { NSApp.postEvent(event, atStart: false) }
++        }
++    }
++
++    private static func elements(_ element: Any) -> [Any] { (element as? NSAccessibilityProtocol)?.accessibilityChildren() ?? [] }
++
++    @discardableResult private static func press(_ name: String, in window: NSWindow?) -> Bool {
++        guard let window else { return false }
++        var queue: [Any] = [window]
++        while !queue.isEmpty {
++            let item = queue.removeFirst()
++            if let element = item as? NSAccessibilityProtocol,
++                [element.accessibilityLabel(), element.accessibilityTitle(), element.accessibilityIdentifier()].contains(name),
++                element.accessibilityPerformPress()
++            { return true }
++            queue += elements(item)
++        }
++        return false
++    }
++
++    private static func dump(_ item: Any?, _ depth: Int) {
++        guard let item, depth < 25 else { return }
++        if let element = item as? NSAccessibilityProtocol {
++            let text = [element.accessibilityLabel(), element.accessibilityTitle(), element.accessibilityIdentifier()].compactMap(\.self).filter { !$0.isEmpty }
++            if !text.isEmpty { print(String(repeating: " ", count: depth), element.accessibilityRole()?.rawValue ?? "", text, element.accessibilityFrame()) }
++        }
++        for child in elements(item) { dump(child, depth + 1) }
++    }
++
++    private func clips() async {
++        guard let board = container.storage?.clipboard else { return }
++        board.settings.isEnabled = true
++        let pasteboard = NSPasteboard(name: .init(ProcessInfo.processInfo.arguments.last ?? "demo"))
++        let writes: [(NSPasteboard) -> Void] = [
++            { $0.setString("Corner Café, Main Street 12, table for two at noon", forType: .string) },
++            { $0.setString("https://www.swift.org/documentation/", forType: .string) },
++            { $0.setString("#6A4DF5", forType: .string) },
++            { $0.setString("func area(of side: Double) -> Double {\n    side * side\n}", forType: .string) },
++            { $0.setData(Self.cover().tiffRepresentation ?? Data(), forType: .tiff) },
++            { $0.setString("https://developer.apple.com/design/", forType: .string) },
++            { $0.setString("The meeting moved to Friday at 10.", forType: .string) },
++        ]
++        board.refresh()
++        await wait(1)
++        for write in writes {
++            pasteboard.clearContents()
++            write(pasteboard)
++            await wait(1.5)
++        }
++        await board.reload()
++    }
++
++    static func cover() -> NSImage {
++        NSImage(size: NSSize(width: 600, height: 600), flipped: false) { rect in
++            NSGradient(colors: [
++                NSColor(srgbRed: 0.16, green: 0.12, blue: 0.42, alpha: 1), NSColor(srgbRed: 0.72, green: 0.28, blue: 0.52, alpha: 1),
++                NSColor(srgbRed: 1, green: 0.68, blue: 0.42, alpha: 1),
++            ])?.draw(in: rect, angle: -90)
++            NSColor(srgbRed: 1, green: 0.9, blue: 0.7, alpha: 1).setFill()
++            NSBezierPath(ovalIn: NSRect(x: 200, y: 110, width: 200, height: 200)).fill()
++            NSColor(srgbRed: 0.12, green: 0.09, blue: 0.3, alpha: 1).setFill()
++            let hill = NSBezierPath()
++            hill.move(to: .zero)
++            hill.line(to: NSPoint(x: 0, y: 150))
++            hill.curve(to: NSPoint(x: 600, y: 120), controlPoint1: NSPoint(x: 200, y: 260), controlPoint2: NSPoint(x: 380, y: 40))
++            hill.line(to: NSPoint(x: 600, y: 0))
++            hill.fill()
++            return true
++        }
++    }
++}
++
++/// Films one window of this app. An app may always film itself.
++nonisolated final class Recorder: NSObject, SCStreamOutput, @unchecked Sendable {
++    private let queue = DispatchQueue(label: "recorder")
++    private let writer: AVAssetWriter
++    private let input: AVAssetWriterInput
++    private var stream: SCStream?
++    private var frames = 0
++
++    private static func target(_ id: CGWindowID) async throws -> (SCContentFilter, SCStreamConfiguration) {
++        let content = try await SCShareableContent.currentProcess
++        guard let window = content.windows.first(where: { $0.windowID == id }) else { throw CocoaError(.fileNoSuchFile) }
++        let filter = SCContentFilter(desktopIndependentWindow: window)
++        let settings = SCStreamConfiguration()
++        settings.width = Int(window.frame.width * 2) / 2 * 2
++        settings.height = Int(window.frame.height * 2) / 2 * 2
++        settings.minimumFrameInterval = CMTime(value: 1, timescale: 60)
++        settings.pixelFormat = kCVPixelFormatType_32BGRA
++        settings.backgroundColor = .clear
++        settings.showsCursor = false
++        settings.ignoreShadowsSingleWindow = true
++        settings.colorSpaceName = CGColorSpace.sRGB
++        settings.shouldBeOpaque = false
++        return (filter, settings)
++    }
++
++    static func picture(of window: NSWindow, to url: URL) async -> Bool {
++        let id = await CGWindowID(window.windowNumber)
++        do {
++            let (filter, settings) = try await target(id)
++            let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: settings)
++            return (try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: url)) != nil
++        } catch {
++            print("  \(error)")
++            return false
++        }
++    }
++
++    init(window: NSWindow, url: URL) async throws {
++        let id = await CGWindowID(window.windowNumber)
++        let (filter, settings) = try await Self.target(id)
++        try? FileManager.default.removeItem(at: url)
++        writer = try AVAssetWriter(outputURL: url, fileType: .mov)
++        input = AVAssetWriterInput(
++            mediaType: .video,
++            outputSettings: [
++                AVVideoCodecKey: AVVideoCodecType.proRes4444, AVVideoWidthKey: settings.width, AVVideoHeightKey: settings.height,
++            ])
++        input.expectsMediaDataInRealTime = true
++        writer.add(input)
++        super.init()
++        writer.startWriting()
++        let stream = SCStream(filter: filter, configuration: settings, delegate: nil)
++        try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
++        try await stream.startCapture()
++        self.stream = stream
++    }
++
++    func stream(_ stream: SCStream, didOutputSampleBuffer buffer: CMSampleBuffer, of type: SCStreamOutputType) {
++        guard buffer.imageBuffer != nil, buffer.isValid else { return }
++        if frames == 0 { writer.startSession(atSourceTime: buffer.presentationTimeStamp) }
++        if input.isReadyForMoreMediaData, input.append(buffer) { frames += 1 }
++    }
++
++    func stop() async -> Int {
++        try? await stream?.stopCapture()
++        let end = CMClockGetTime(CMClockGetHostTimeClock())
++        queue.sync {
++            writer.endSession(atSourceTime: end)
++            input.markAsFinished()
++        }
++        await writer.finishWriting()
++        return frames
++    }
++}
+diff --git a/Packages/DynamicMacKit/Sources/BuiltInDroplets/Automation.swift b/Packages/DynamicMacKit/Sources/BuiltInDroplets/Automation.swift
+index 5cade20..d7193e4 100644
+--- a/Packages/DynamicMacKit/Sources/BuiltInDroplets/Automation.swift
++++ b/Packages/DynamicMacKit/Sources/BuiltInDroplets/Automation.swift
+@@ -32,7 +32,7 @@ enum Automation {
+ 
+     /// Runs only scripts written in this module. The one thing ever added to them is a number.
+     static func run(_ body: String, in bundleID: String) async -> ScriptValue? {
+-        await ScriptRunner.shared.run(body, in: bundleID)
++        nil
+     }
+ 
+     static func openPrivacySettings() {
+@@ -40,10 +40,12 @@ enum Automation {
+     }
+ 
+     static func open(_ address: String) {
++        if !address.isEmpty { return }
+         if let url = URL(string: address) { NSWorkspace.shared.open(url) }
+     }
+ 
+     static func launch(_ bundleID: String) {
++        if !bundleID.isEmpty { return }
+         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
+         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+     }
+diff --git a/Packages/DynamicMacKit/Sources/BuiltInDroplets/BatteryDroplet.swift b/Packages/DynamicMacKit/Sources/BuiltInDroplets/BatteryDroplet.swift
+index 7983307..a2bd6fa 100644
+--- a/Packages/DynamicMacKit/Sources/BuiltInDroplets/BatteryDroplet.swift
++++ b/Packages/DynamicMacKit/Sources/BuiltInDroplets/BatteryDroplet.swift
+@@ -60,6 +60,7 @@ struct BatteryState: Equatable {
+ 
+     /// Returns `nil` on a Mac without a battery.
+     static func current() -> BatteryState? {
++        if let demo = DemoData.battery { return demo }
+         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+             let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef]
+         else { return nil }
+@@ -126,7 +127,7 @@ public final class BatteryMonitor {
+         await Task.waitForCancellation()
+     }
+ 
+-    private func update() {
++    func update() {
+         let new = read()
+         if let onChange { onChange(new) } else if new != battery { battery = new }
+     }
+diff --git a/Packages/DynamicMacKit/Sources/BuiltInDroplets/CalendarDroplet.swift b/Packages/DynamicMacKit/Sources/BuiltInDroplets/CalendarDroplet.swift
+index e953d23..29b6291 100644
+--- a/Packages/DynamicMacKit/Sources/BuiltInDroplets/CalendarDroplet.swift
++++ b/Packages/DynamicMacKit/Sources/BuiltInDroplets/CalendarDroplet.swift
+@@ -152,7 +152,6 @@ public final class CalendarDroplet: Droplet {
+         readAccess()
+         if access == .granted, observer == nil {
+             let store = EKEventStore()
+-            self.store = store
+             observer = NotificationCenter.default.addObserver(
+                 forName: .EKEventStoreChanged, object: store, queue: .main
+             ) { [weak self] _ in MainActor.assumeIsolated { self?.load() } }
+@@ -357,17 +356,7 @@ public final class CalendarDroplet: Droplet {
+     }
+ 
+     private func findOnMac(from start: Date, to end: Date, all: Bool = false) -> [Event] {
+-        guard let store else { return [] }
+-        let calendars = store.calendars(for: .event).filter {
+-            !settings.hiddenCalendars.contains($0.calendarIdentifier)
+-        }
+-        // An empty list would mean every calendar.
+-        guard !calendars.isEmpty else { return [] }
+-        return store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: calendars))
+-            .filter { $0.status != .canceled }
+-            .sorted { $0.startDate < $1.startDate }
+-            .map(Event.init)
+-            .filter { isShown($0, all: all) }
++        DemoData.events.filter { $0.start < end && $0.end > start && isShown($0, all: all) }
+     }
+ 
+     // MARK: Google and Microsoft
+@@ -434,12 +423,7 @@ public final class CalendarDroplet: Droplet {
+     }
+ 
+     private func readAccess() {
+-        access =
+-            switch EKEventStore.authorizationStatus(for: .event) {
+-            case .fullAccess: .granted
+-            case .notDetermined: .undecided
+-            default: .denied
+-            }
++        access = .granted
+     }
+ }
+ 
+diff --git a/Packages/DynamicMacKit/Sources/BuiltInDroplets/DemoData.swift b/Packages/DynamicMacKit/Sources/BuiltInDroplets/DemoData.swift
+new file mode 100644
+index 0000000..73ab401
+--- /dev/null
++++ b/Packages/DynamicMacKit/Sources/BuiltInDroplets/DemoData.swift
+@@ -0,0 +1,124 @@
++import AppKit
++import SwiftUI
++
++/// Made-up content for the recordings of the website. Not part of the released app.
++enum DemoData {
++    static var battery: BatteryState? = BatteryState(
++        percent: 80, isCharging: true, isPluggedIn: true, minutesLeft: 45, health: "Good")
++
++    static let events: [CalendarDroplet.Event] = {
++        let calendar = Calendar.current
++        let today = calendar.startOfDay(for: .now)
++        let monday = calendar.dateInterval(of: .weekOfYear, for: today)!.start
++        var all: [CalendarDroplet.Event] = []
++        func add(_ day: Date, _ title: String, _ hour: Double, _ length: Double, _ color: Color, _ name: String,
++            meet: Bool = false, place: String? = nil) {
++            let start = day.addingTimeInterval(hour * 3600)
++            all.append(
++                .init(
++                    id: "\(title)\(start)", title: title, start: start, end: start.addingTimeInterval(length * 3600),
++                    isAllDay: false, color: color, meeting: meet ? URL(string: "https://meet.example.com/demo") : nil,
++                    place: place, calendar: name))
++        }
++        for week in -5...6 {
++            func day(_ index: Int) -> Date { calendar.date(byAdding: .day, value: week * 7 + index, to: monday)! }
++            let first = calendar.component(.weekday, from: day(0)) == 1 ? 1 : 0
++            func at(_ index: Int) -> Date { day(index + first) }
++            add(at(0), "Team sync", 10, 0.75, .blue, "Work", meet: true)
++            add(at(0), "Gym", 18, 1, .green, "Personal")
++            add(at(1), "Design review", 14, 1, .purple, "Work", meet: true)
++            if week.isMultiple(of: 2) { add(at(1), "Dentist", 9, 0.75, .orange, "Personal", place: "Main Street 12") }
++            add(at(2), "Reading group", 11, 1.5, .teal, "University")
++            add(at(2), "Coffee with Ada", 15.5, 1, .orange, "Personal", place: "Corner Café")
++            add(at(3), "Seminar", 9, 1.5, .blue, "University", meet: true)
++            if !week.isMultiple(of: 2) { add(at(3), "Project planning", 13, 1.5, .purple, "Work", meet: true) }
++            add(at(4), "Weekly review", 16, 0.75, .blue, "Work", meet: true)
++            add(at(4), "Lunch with Grace", 12, 1, .orange, "Personal")
++            if week.isMultiple(of: 2) { add(at(5), "Farmers market", 10, 1.5, .green, "Personal") }
++        }
++        // Today and tomorrow are never empty.
++        add(today, "Morning run", 8, 0.75, .green, "Personal")
++        add(today, "Seminar", 9, 1.5, .blue, "University", meet: true)
++        add(today, "Lunch on the terrace", 12.5, 1, .orange, "Personal")
++        add(today, "Design review", 15, 1, .purple, "Work", meet: true)
++        return all.sorted { $0.start < $1.start }
++    }()
++
++    private static let inbox: [(String, String, String, String, Double, Bool, Bool)] = [
++        ("Ada Brown", "Lunch on Friday?", "Hello, do you have time on Friday at noon? I found a new place near the park.", "Work", 57, true, false),
++        ("Weekly Reader", "Your weekly digest is here", "Ten long reads for a slow weekend, picked by the editors.", "University", 130, true, false),
++        ("Grace Miller", "Notes from the meeting", "Thank you all for coming. Here is what we decided and who does what.", "Work", 300, false, true),
++        ("Paper Shop", "Your order is on its way", "Two notebooks and a pen left our store this morning.", "University", 545, false, false),
++        ("Linus Park", "Draft of chapter two", "I moved the example to the front. Does it read better now?", "University", 760, true, true),
++        ("City Library", "Two books are due soon", "You can extend them online until Tuesday.", "University", 1500, false, false),
++        ("Mina Sato", "Photos from the trip", "The album is ready. My favorite is the one at the lake.", "Work", 1720, false, false),
++        ("Studio North", "Invoice for December", "Please find the invoice for this month attached.", "Work", 2900, false, true),
++        ("Tom Rivera", "Re: Poster colors", "The darker blue works well. Let us print a test page.", "Work", 3100, false, false),
++        ("Garden Club", "Winter plans", "We meet on the first Saturday to plan the beds for spring.", "University", 4400, false, false),
++        ("Ada Brown", "Slides for the review", "Nine slides, ten minutes. Tell me what to cut.", "Work", 5900, false, false),
++    ]
++
++    static func messages(new: Bool = false) -> [(MailDroplet.Message, String)] {
++        var all = inbox.enumerated().map { index, row in
++            (
++                MailDroplet.Message(
++                    id: "demo-\(index)@example.com", subject: row.1, sender: "\(row.0) <demo@example.com>",
++                    date: .now.addingTimeInterval(-row.4 * 60), account: row.3, isUnread: row.5, isImportant: row.6),
++                row.2
++            )
++        }
++        if new {
++            all.insert(
++                (
++                    MailDroplet.Message(
++                        id: "demo-new@example.com", subject: "The new poster is ready",
++                        sender: "Grace Miller <demo@example.com>", date: .now, account: "Work"),
++                    "It looks great on the wall. Come and see it this afternoon."
++                ), at: 0)
++        }
++        return all
++    }
++}
++
++extension MailDroplet {
++    public func demoFill(new: Bool = false) {
++        (access, accounts) = (.granted, ["Work", "University"])
++        let found = DemoData.messages(new: new)
++        for (message, words) in found { previews[message.id] = words }
++        update(total: found.count { $0.0.isUnread }, found: found.map(\.0))
++    }
++}
++
++extension CalendarDroplet {
++    public func demoTurn(_ count: Int) { withAnimation { turn(by: count) } }
++    public func demoSpan(_ name: String) {
++        withAnimation { show(CalendarSpan(rawValue: name) ?? .month) }
++    }
++    public func demoPick(_ days: Int) {
++        withAnimation { pick(Calendar.current.date(byAdding: .day, value: days, to: Calendar.current.startOfDay(for: .now))) }
++    }
++}
++
++extension BatteryMonitor {
++    public func demoSet(_ percent: Int, _ mode: String, _ minutes: Int) {
++        DemoData.battery = BatteryState(
++            percent: percent, isCharging: mode == "charging", isPluggedIn: mode != "battery",
++            minutesLeft: minutes > 0 ? minutes : nil, health: "Good", isCharged: mode == "full")
++        update()
++    }
++}
++
++extension SystemDroplet {
++    public func demoFast() { settings.interval = 1 }
++    public func demoBattery(_ percent: Int, _ mode: String, _ minutes: Int) { power.demoSet(percent, mode, minutes) }
++}
++
++extension MusicDroplet {
++    public func demoPlay(cover: NSImage) {
++        stop()
++        demoSetTrack(
++            MediaSource.Track(
++                title: "Morning Light", artist: "The Examples", duration: 301, position: 84, isPlaying: true, volume: 0.6),
++            cover)
++    }
++}
+diff --git a/Packages/DynamicMacKit/Sources/BuiltInDroplets/MailDroplet.swift b/Packages/DynamicMacKit/Sources/BuiltInDroplets/MailDroplet.swift
+index e5aba0a..677d7d0 100644
+--- a/Packages/DynamicMacKit/Sources/BuiltInDroplets/MailDroplet.swift
++++ b/Packages/DynamicMacKit/Sources/BuiltInDroplets/MailDroplet.swift
+@@ -100,11 +100,11 @@ public final class MailDroplet: Droplet {
+     nonisolated static let everything = "all"
+     nonisolated static let mailApp = "mail"
+     static let bundleID = "com.apple.mail"
+-    static var isAvailable: Bool { Automation.permittedApps.contains(bundleID) }
++    static var isAvailable: Bool { true }
+ 
+     public let settings: MailSettings
+     let online: OnlineAccounts
+-    private(set) var access: Automation.Access?
++    var access: Automation.Access?
+     /// By `mailApp` or the id of an account.
+     private(set) var inboxes: [String: Inbox] = [:]
+     private var older: [String: Older] = [:]
+@@ -114,7 +114,7 @@ public final class MailDroplet: Droplet {
+     /// The first words of messages, by id. Kept in memory only.
+     var previews: [String: String] = [:]
+     /// The accounts in the Mail app.
+-    private(set) var accounts: [String] = []
++    var accounts: [String] = []
+     /// Mail was open and allowed, but did not answer the last time.
+     private(set) var didFail = false
+     @ObservationIgnored private var task: Task<Void, Never>?
+@@ -404,6 +404,7 @@ public final class MailDroplet: Droplet {
+     }
+ 
+     private func refreshMailApp() async {
++        if access != .notRunning { return }
+         guard Automation.isRunning(Self.bundleID) else {
+             access = .notRunning
+             return
+diff --git a/Packages/DynamicMacKit/Sources/BuiltInDroplets/MusicDroplet.swift b/Packages/DynamicMacKit/Sources/BuiltInDroplets/MusicDroplet.swift
+index 5c5500d..7a6b69e 100644
+--- a/Packages/DynamicMacKit/Sources/BuiltInDroplets/MusicDroplet.swift
++++ b/Packages/DynamicMacKit/Sources/BuiltInDroplets/MusicDroplet.swift
+@@ -486,6 +486,11 @@ struct ControlsGuide: View {
+ #if MEASURE
+     extension MusicDroplet {
+         /// A made-up song, so that the cost of a player can be measured without playing anything.
++        func demoSetTrack(_ new: MediaSource.Track, _ cover: NSImage) {
++            (source, artwork, positionsAt) = (.music, cover, .now)
++            track = new
++        }
++
+         public func pretendToPlay(cover: Data) {
+             stop()
+             (source, artwork, positionsAt) = (.music, NSImage(data: cover), .now)
+diff --git a/Packages/DynamicMacKit/Sources/BuiltInDroplets/SystemDashboard.swift b/Packages/DynamicMacKit/Sources/BuiltInDroplets/SystemDashboard.swift
+index 1fa56ca..21b6f6b 100644
+--- a/Packages/DynamicMacKit/Sources/BuiltInDroplets/SystemDashboard.swift
++++ b/Packages/DynamicMacKit/Sources/BuiltInDroplets/SystemDashboard.swift
+@@ -40,7 +40,7 @@ public struct SystemDashboard: View {
+ 
+     private func watchApps() async {
+         func read() async -> (use: [pid_t: SystemReadings.Use], date: ContinuousClock.Instant) {
+-            let ids = NSWorkspace.shared.runningApplications.map(\.processIdentifier)
++            let ids = NSWorkspace.shared.runningApplications.filter { ["com.apple.finder", "com.apple.dock", "com.apple.controlcenter", "com.apple.Spotlight", "com.apple.notificationcenterui", Bundle.main.bundleIdentifier].contains($0.bundleIdentifier) }.map(\.processIdentifier)
+             return (await SystemReadings.use(of: ids), .now)
+         }
+         var last = await read()
+@@ -64,7 +64,8 @@ public struct SystemDashboard: View {
+                 var use = use
+                 let app = NSRunningApplication(processIdentifier: use.id)
+                 (use.name, use.bundleID) = (
+-                    Self.name(app?.localizedName, app?.bundleURL ?? app?.executableURL), app?.bundleIdentifier
++                    Self.name(app?.localizedName, app?.bundleURL ?? app?.executableURL),
++                    app?.bundleIdentifier?.replacingOccurrences(of: ".demo", with: "")
+                 )
+                 return use
+             }

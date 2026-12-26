@@ -1,0 +1,12 @@
+fill
+enable music
+size 1200 750
+back
+quiet
+place Music and Video
+play
+wait 1
+shot music main
+place Cleaner
+wait 1
+shot cleaner main

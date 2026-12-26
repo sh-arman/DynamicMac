@@ -1,0 +1,23 @@
+fill
+play
+preset Balanced
+enable mail
+quiet
+span Month
+fast
+size 1000 625
+back
+place Dashboard
+wait 3
+rec dashboard main
+wait 1.2
+turn 1
+wait 1.2
+turn -1
+wait 1.4
+newmail
+wait 1.4
+battery 81 charging 42
+wait 2
+shot dashboard main
+stop

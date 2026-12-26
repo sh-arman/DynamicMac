@@ -1,0 +1,85 @@
+---
+import { at } from '../lib/at';
+import '@fontsource-variable/mona-sans/wdth.css';
+import font from '@fontsource-variable/mona-sans/files/mona-sans-latin-wdth-normal.woff2?url';
+import '../styles/global.css';
+import Footer from '../components/Footer.astro';
+import Navigation from '../components/Navigation.astro';
+import { creator } from '../config/creator';
+import { product } from '../config/product';
+import { latest, mainDownload } from '../config/releases';
+
+interface Props {
+  title: string;
+  description: string;
+  isHome?: boolean;
+  isHidden?: boolean;
+}
+const { title, description, isHome = false, isHidden = false } = Astro.props;
+const address = new URL(Astro.url.pathname.replace(/(index)?\.html$/, ''), Astro.site).href;
+const image = new URL(at('og.png'), Astro.site).href;
+const app = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: product.name,
+  description,
+  url: address,
+  image,
+  applicationCategory: 'UtilitiesApplication',
+  operatingSystem: product.minimumSystem,
+  softwareVersion: latest.version,
+  dateModified: latest.date,
+  downloadUrl: mainDownload.url,
+  fileSize: `${Math.round(mainDownload.size / 1000)} KB`,
+  releaseNotes: latest.page,
+  license: 'https://opensource.org/license/mit',
+  isAccessibleForFree: true,
+  offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
+  author: { '@type': 'Person', name: creator.name, sameAs: creator.links.map((link) => link.url) },
+};
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {isHidden ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={address} />}
+    <meta name="theme-color" content="#050a09" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={product.name} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={address} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="DynamicMac: Your Mac. One beautiful command center." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" sizes="64x64" href={at('assets/icons/favicon-64.png')} />
+    <link rel="apple-touch-icon" href={at('assets/icons/apple-touch-icon.png')} />
+    <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
+    {isHome && (
+      <link rel="preload" href={at('assets/videos/hero-poster-1600.webp')} as="image" fetchpriority="high" />
+    )}
+    {isHome && <script is:inline type="application/ld+json" set:html={JSON.stringify(app)} />}
+    <script is:inline>
+      document.documentElement.classList.add('js');
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#content">
+      Skip to the content
+    </a>
+    <Navigation />
+    <main id="content" tabindex="-1">
+      <slot />
+    </main>
+    <Footer />
+    <script>
+      import '../scripts/page';
+    </script>
+  </body>
+</html>

@@ -1,0 +1,59 @@
+fill
+play
+preset Expanded
+fast
+size 1200 750
+quiet
+back
+place System Monitor
+wait 50
+shot system main
+rec system main
+wait 4
+scroll main 700 500 420 70
+wait 3
+scroll main 700 500 -420 60
+wait 1
+stop
+settings Privacy
+wait 1
+shot privacy main
+settings Mail
+wait 1
+shot mail-accounts main
+settings Calendar
+wait 1
+shot calendar-accounts main
+settings General
+wait 1
+rec settings main
+wait 1.4
+settings Mail
+wait 1.4
+settings Layout
+wait 1.6
+settings Appearance
+wait 1.2
+settings Privacy
+wait 1.4
+stop
+settings Appearance
+wait 1
+shot appearance main
+theme light
+wait 1.2
+shot appearance-light main
+theme dark
+settings Layout
+wait 1
+shot layout main
+place Dashboard
+wait 1
+rec search main
+wait 0.3
+palette
+wait 1
+type calendar
+wait 1.4
+shot search main
+stop

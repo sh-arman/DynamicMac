@@ -1,0 +1,22 @@
+---
+import { at } from '../lib/at';
+import { product } from '../config/product';
+---
+
+<a class="logo" href={at('#top')} aria-label={`${product.name}, to the start`}>
+  <img src={at('assets/brand/dynamicmac-icon-64.webp')} width="28" height="28" alt="" />
+  <span>{product.name}</span>
+</a>
+
+<style>
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    color: var(--ink);
+    font-weight: 650;
+    font-stretch: 108%;
+    text-decoration: none;
+  }
+</style>

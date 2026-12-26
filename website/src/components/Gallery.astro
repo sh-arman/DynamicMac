@@ -1,0 +1,137 @@
+---
+// Without JavaScript all pictures are shown below each other.
+import { gallery } from '../config/gallery';
+import Picture from './Picture.astro';
+---
+
+<section class="gallery" id="screenshots">
+  <div class="wrap">
+    <h2>See the whole window.</h2>
+    <div class="tabs" role="tablist" aria-label="Screenshots">
+      {gallery.map((shot, index) => (
+        <button
+          type="button"
+          role="tab"
+          id={`tab-${shot.file}`}
+          aria-controls={`shot-${shot.file}`}
+          aria-selected={index === 0 ? 'true' : 'false'}
+          tabindex={index === 0 ? 0 : -1}
+        >
+          {shot.name}
+        </button>
+      ))}
+    </div>
+    <div class="shots">
+      {gallery.map((shot, index) => (
+        <div
+          class:list={['shot', { on: index === 0 }]}
+          role="tabpanel"
+          id={`shot-${shot.file}`}
+          aria-labelledby={`tab-${shot.file}`}
+        >
+          <Picture
+            path={`/assets/screenshots/${shot.file}`}
+            widths={[800, 1600]}
+            width={1600}
+            height={1000}
+            sizes="(min-width: 1240px) 1180px, 94vw"
+            alt={shot.alt}
+          />
+        </div>
+      ))}
+    </div>
+  </div>
+</section>
+
+<script>
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('.gallery [role=tab]')];
+  const select = (tab: HTMLButtonElement) => {
+    for (const item of tabs) {
+      const isSelected = item === tab;
+      item.setAttribute('aria-selected', String(isSelected));
+      item.tabIndex = isSelected ? 0 : -1;
+      document.getElementById(item.getAttribute('aria-controls')!)!.classList.toggle('on', isSelected);
+    }
+  };
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => select(tab));
+    tab.addEventListener('keydown', (event) => {
+      const goal = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key];
+      if (goal === undefined) return;
+      event.preventDefault();
+      const next = tabs[(goal + tabs.length) % tabs.length]!;
+      select(next);
+      next.focus();
+    });
+  });
+</script>
+
+<style>
+  .gallery {
+    padding-block: clamp(72px, 12vh, 130px);
+    background: url('/assets/images/dunes-1920.webp') center / cover;
+  }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    width: fit-content;
+    max-width: 100%;
+    margin: 28px 0;
+    padding: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-radius: 99px;
+    background: #000;
+  }
+  button {
+    flex: none;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 99px;
+    background: none;
+    color: var(--dim);
+    font: inherit;
+    font-size: 15px;
+    cursor: pointer;
+    transition:
+      background 0.2s,
+      color 0.2s;
+  }
+  button:hover {
+    color: var(--ink);
+  }
+  button[aria-selected='true'] {
+    background: var(--mint);
+    color: #02241b;
+    font-weight: 600;
+  }
+  .shot {
+    margin-bottom: 20px;
+  }
+  .shot :global(img) {
+    filter: drop-shadow(0 30px 50px rgb(0 0 0 / 0.45));
+  }
+  :global(html:not(.js)) .tabs {
+    display: none;
+  }
+  :global(html.js) .shots {
+    display: grid;
+  }
+  :global(html.js) .shot {
+    grid-area: 1 / 1;
+    margin: 0;
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.98);
+    transition:
+      opacity 0.35s,
+      transform 0.45s,
+      visibility 0.35s;
+  }
+  :global(html.js) .shot.on {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+</style>

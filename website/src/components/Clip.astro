@@ -1,0 +1,90 @@
+---
+import { at } from '../lib/at';
+// One recording. Its files load only when it comes near the screen, see scripts/clips.ts.
+interface Props {
+  name: string;
+  /** What happens in it, for people who cannot see it. */
+  label: string;
+  eager?: boolean;
+  width?: number;
+  height?: number;
+  /** Plays with the scroll position instead of by itself. */
+  scrubbed?: boolean;
+}
+const { name, label, eager = false, width = 1600, height = 1000, scrubbed = false } = Astro.props;
+const path = at(`assets/videos/${name}`);
+---
+
+<div class="clip" data-clip data-scrubbed={scrubbed ? '' : undefined}>
+  <video
+    muted
+    loop={!scrubbed}
+    playsinline
+    preload="none"
+    controls
+    {width}
+    {height}
+    aria-label={label}
+    poster={eager ? `${path}-poster-1600.webp` : undefined}
+    data-poster={eager ? undefined : `${path}-poster`}
+  >
+    {!scrubbed && <source src={`${path}.webm`} type="video/webm" />}
+    <source src={`${path}.mp4`} type="video/mp4" />
+  </video>
+  {!scrubbed && (
+    <button class="clip-button" type="button" aria-label="Pause the recording" hidden>
+      <svg class="pause" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M4 3h3v10H4zM9 3h3v10H9z" />
+      </svg>
+      <svg class="play" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M5 2.8v10.4L13 8z" />
+      </svg>
+    </button>
+  )}
+</div>
+
+<style>
+  .clip {
+    position: relative;
+  }
+  video {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #0b1412;
+  }
+  .clip-button {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.55);
+    color: #fff;
+    cursor: pointer;
+    opacity: 0.55;
+    transition:
+      opacity 0.2s,
+      background 0.2s;
+  }
+  .clip-button:hover,
+  .clip-button:focus-visible {
+    opacity: 1;
+    background: #000;
+  }
+  .clip-button svg {
+    width: 16px;
+    fill: currentColor;
+    vertical-align: middle;
+  }
+  .play,
+  .clip-button.is-paused .pause {
+    display: none;
+  }
+  .clip-button.is-paused .play {
+    display: inline;
+  }
+</style>

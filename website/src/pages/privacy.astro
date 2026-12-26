@@ -1,0 +1,24 @@
+---
+// The same text as in the app, so the two cannot drift apart.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { marked } from 'marked';
+import Page from '../layouts/Page.astro';
+
+const path = '../Packages/DynamicMacKit/Sources/AppShell/Resources/PrivacyPolicy.md';
+const policy = await marked.parse(readFileSync(resolve(path), 'utf8'));
+---
+
+<Page
+  title="Privacy policy of DynamicMac"
+  description="What DynamicMac saves, what goes online and how to delete it."
+>
+  <article class="wrap prose">
+    <Fragment set:html={policy} />
+    <h2>This website</h2>
+    <p>
+      This website sets no cookies and has no trackers. Its host sees your internet address, as every web
+      server does.
+    </p>
+  </article>
+</Page>

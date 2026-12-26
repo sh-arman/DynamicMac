@@ -1,0 +1,87 @@
+name: Website
+
+# Builds the site and puts it on GitHub Pages. A new release or the daily run brings in the newest version and its checksum.
+on:
+  push:
+    branches: [arman-main]
+    paths: &paths
+      - website/**
+      - CHANGELOG.md
+      - docs/terms.md
+      - docs/images/**
+      - Packages/DynamicMacKit/Sources/AppShell/Resources/PrivacyPolicy.md
+      - .github/workflows/website.yml
+  pull_request:
+    paths: *paths
+  release:
+    types: [published, edited, deleted]
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.event_name == 'release' && 'release' || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # A release runs on its tag, and only arman-main may publish. So it starts the workflow again there.
+  release:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run website.yml --repo "$GITHUB_REPOSITORY" --ref arman-main
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: website
+    env:
+      # Set the variable SITE_URL in the repository once there is a custom domain.
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci
+      - name: Read the releases and check every download
+        run: npm run releases
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - name: Keep the pictures of the earlier pages
+        run: cp -R ../docs/images dist/images
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          path: website/dist
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/arman-main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

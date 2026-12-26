@@ -1,0 +1,14 @@
+---
+// The same text as docs/terms.md.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { marked } from 'marked';
+import Page from '../layouts/Page.astro';
+
+const text = readFileSync(resolve('../docs/terms.md'), 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '');
+const terms = await marked.parse(text);
+---
+
+<Page title="Terms of DynamicMac" description="DynamicMac is free and open source under the MIT license.">
+  <article class="wrap prose" set:html={terms} />
+</Page>

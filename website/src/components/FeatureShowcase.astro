@@ -1,0 +1,151 @@
+---
+// Pinned recordings on wide screens, a simple column on phones. The same markup does both.
+import { features } from '../config/features';
+import Clip from './Clip.astro';
+---
+
+<section class="showcase" id="features" aria-label="Features">
+  <div class="grid" data-showcase>
+    <div class="stage">
+      {features.map((feature, index) => (
+        <figure class:list={{ on: index === 0 }} style={`order: ${index * 2 + 1}`} data-stage>
+          <Clip name={feature.clip} label={feature.label} />
+        </figure>
+      ))}
+    </div>
+    <div class="steps">
+      {features.map((feature, index) => (
+        <article class:list={{ on: index === 0 }} style={`order: ${index * 2}`} id={feature.id} data-step>
+          <h2>{feature.title}</h2>
+          <p class="lead">{feature.text}</p>
+          <ul>
+            {feature.points.map((point) => (
+              <li>{point}</li>
+            ))}
+          </ul>
+          {feature.detail && <p class="detail">{feature.detail}</p>}
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+
+<script>
+  const steps = [...document.querySelectorAll<HTMLElement>('[data-step]')];
+  const stages = [...document.querySelectorAll<HTMLElement>('[data-stage]')];
+  // A step counts once it crosses the middle of the screen.
+  const observer = new IntersectionObserver(
+    (entries) => {
+      const current = entries.find((entry) => entry.isIntersecting);
+      if (!current) return;
+      const index = steps.indexOf(current.target as HTMLElement);
+      for (const list of [steps, stages])
+        list.forEach((item, place) => item.classList.toggle('on', place === index));
+      document.dispatchEvent(new Event('stagechange'));
+    },
+    { rootMargin: '-50% 0px -50% 0px' },
+  );
+  for (const step of steps) observer.observe(step);
+</script>
+
+<style>
+  .showcase {
+    padding-block: 48px;
+  }
+  .grid {
+    display: flex;
+    flex-direction: column;
+    width: min(1400px, 100% - 40px);
+    margin-inline: auto;
+  }
+  .stage,
+  .steps {
+    display: contents;
+  }
+  figure {
+    margin: 0 0 72px;
+  }
+  figure :global(.clip) {
+    overflow: hidden;
+    border-radius: 14px;
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 30px 80px rgb(0 0 0 / 0.5);
+  }
+  article {
+    padding-bottom: 24px;
+    scroll-margin-top: 88px;
+  }
+  h2 {
+    font-size: clamp(30px, 3.4vw, 50px);
+  }
+  .lead {
+    margin: 16px 0;
+    font-size: 18px;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    padding: 9px 0;
+    border-top: 1px solid var(--line);
+  }
+  .detail {
+    margin: 14px 0 0;
+    font-size: 14px;
+  }
+  @media (min-width: 1000px) {
+    .showcase {
+      padding-block: 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(300px, 4fr) 8fr;
+      gap: clamp(32px, 4vw, 72px);
+    }
+    .steps {
+      display: block;
+      grid-area: 1 / 1;
+    }
+    .stage {
+      display: grid;
+      grid-area: 1 / 2;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      align-items: center;
+      padding-top: 56px;
+    }
+    figure {
+      grid-area: 1 / 1;
+      margin: 0;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(24px) scale(0.985);
+      transition:
+        opacity 0.5s,
+        transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+        visibility 0.5s;
+    }
+    figure.on {
+      opacity: 1;
+      visibility: visible;
+      transform: none;
+    }
+    article {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 56px 0 0;
+      scroll-margin-top: 0;
+      opacity: 0.7;
+      transition: opacity 0.4s;
+    }
+    article.on {
+      opacity: 1;
+    }
+  }
+</style>

@@ -1,0 +1,30 @@
+---
+import { at } from '../lib/at';
+interface Props {
+  /** Without the width and the ending, such as /assets/screenshots/mail */
+  path: string;
+  widths: readonly number[];
+  alt: string;
+  width: number;
+  height: number;
+  sizes?: string;
+  eager?: boolean;
+}
+const { widths, alt, width, height, sizes = '100vw', eager = false } = Astro.props;
+const path = at(Astro.props.path);
+const set = (type: string) => widths.map((size) => `${path}-${size}.${type} ${size}w`).join(', ');
+---
+
+<picture>
+  <source type="image/avif" srcset={set('avif')} sizes={sizes} />
+  <img
+    src={`${path}-${widths.at(-1)}.webp`}
+    srcset={set('webp')}
+    {sizes}
+    {alt}
+    {width}
+    {height}
+    loading={eager ? 'eager' : 'lazy'}
+    decoding="async"
+  />
+</picture>

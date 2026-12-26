@@ -1,0 +1,38 @@
+enable mail
+fill
+place Calendar
+size 1200 750
+back
+quiet
+wait 1
+scroll main 700 500 300 20
+wait 1
+shot calendar main
+rec calendar main
+wait 1
+click main 692 78
+wait 1.7
+click main 888 78
+wait 2
+shot calendar-month main
+click main 960 78
+wait 2
+stop
+place Mail
+wait 1
+shot mail main
+rec mail main
+wait 1
+scroll main 700 500 300 60
+wait 0.7
+scroll main 700 500 -300 50
+wait 0.5
+click main 285 92
+wait 1.7
+click main 285 92
+wait 0.8
+click main 906 92
+wait 0.5
+type poster
+wait 1.8
+stop

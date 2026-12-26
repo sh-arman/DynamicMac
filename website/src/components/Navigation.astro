@@ -1,0 +1,217 @@
+---
+import { at } from '../lib/at';
+// The bar hangs from the top of the page the way the island hangs from the notch, and opens the same way on a phone.
+import { product } from '../config/product';
+import { mainDownload } from '../config/releases';
+import Logo from './Logo.astro';
+
+const items = [
+  ['Product', at('#product')],
+  ['Features', at('#features')],
+  ['Screenshots', at('#screenshots')],
+  ['About', at('#about')],
+  ['Changelog', at('#changelog')],
+  ['GitHub', product.repository],
+] as const;
+---
+
+<header class="island" id="navigation">
+  <div class="bar">
+    <Logo />
+    <nav aria-label="Main">
+      <ul id="menu">
+        {items.map(([name, href]) => (
+          <li>
+            <a {href}>{name}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+    <a class="download" href={mainDownload.url}>
+      Download
+    </a>
+    <button class="toggle" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu">
+      <span></span>
+      <span></span>
+    </button>
+  </div>
+</header>
+
+<script>
+  const island = document.querySelector<HTMLElement>('#navigation')!;
+  const toggle = island.querySelector<HTMLButtonElement>('.toggle')!;
+  const open = (isOpen: boolean) => {
+    island.classList.toggle('is-open', isOpen);
+    toggle.setAttribute('aria-expanded', String(isOpen));
+  };
+  toggle.addEventListener('click', () => open(toggle.getAttribute('aria-expanded') === 'false'));
+  island.querySelector('#menu')!.addEventListener('click', () => open(false));
+  document.addEventListener('click', (event) => {
+    if (!island.contains(event.target as Node)) open(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !island.classList.contains('is-open')) return;
+    open(false);
+    toggle.focus();
+  });
+</script>
+
+<style>
+  .island {
+    position: fixed;
+    z-index: 10;
+    top: 0;
+    left: 50%;
+    width: min(860px, 100% - 48px);
+    transform: translateX(-50%);
+    border-radius: 0 0 24px 24px;
+    background: rgb(0 0 0 / 0.86);
+    backdrop-filter: blur(18px);
+    animation: grow 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+  }
+  /* The small curves where the island meets the edge of the screen. */
+  .island::before,
+  .island::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    width: 12px;
+    height: 12px;
+    background: radial-gradient(circle at 0 100%, transparent 11.5px, rgb(0 0 0 / 0.86) 12px);
+  }
+  .island::before {
+    right: 100%;
+  }
+  .island::after {
+    left: 100%;
+    transform: scaleX(-1);
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 56px;
+    padding: 0 8px 0 18px;
+  }
+  nav {
+    flex: 1;
+  }
+  ul {
+    display: flex;
+    justify-content: center;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li a {
+    display: block;
+    padding: 10px 12px;
+    border-radius: 99px;
+    color: var(--dim);
+    font-size: 14px;
+    text-decoration: none;
+    transition:
+      color 0.2s,
+      background 0.2s;
+  }
+  li a:hover {
+    color: var(--ink);
+    background: rgb(255 255 255 / 0.1);
+  }
+  .download {
+    padding: 10px 18px;
+    border-radius: 99px;
+    background: var(--mint);
+    color: #02241b;
+    font-size: 14px;
+    font-weight: 650;
+    text-decoration: none;
+    transition: background 0.2s;
+  }
+  .download:hover {
+    background: #6df2ca;
+  }
+  .toggle {
+    display: none;
+  }
+  @keyframes grow {
+    from {
+      width: 200px;
+    }
+  }
+  @media (min-width: 821px) {
+    .bar > * {
+      animation: arrive 0.4s 0.35s backwards;
+    }
+    @keyframes arrive {
+      from {
+        opacity: 0;
+      }
+    }
+  }
+  @media (max-width: 820px) {
+    .island {
+      width: min(520px, 100% - 32px);
+    }
+    .bar {
+      flex-wrap: wrap;
+      justify-content: space-between;
+      height: auto;
+      min-height: 56px;
+      padding: 6px 6px 6px 14px;
+    }
+    nav {
+      order: 3;
+      flex: 0 0 100%;
+      display: grid;
+      grid-template-rows: 0fr;
+      visibility: hidden;
+      transition:
+        grid-template-rows 0.35s cubic-bezier(0.2, 0.9, 0.25, 1),
+        visibility 0.35s;
+    }
+    ul {
+      flex-direction: column;
+      overflow: hidden;
+    }
+    li a {
+      padding: 13px 4px;
+      border-radius: 0;
+      color: var(--ink);
+      font-size: 18px;
+      border-top: 1px solid var(--line);
+    }
+    .is-open nav {
+      grid-template-rows: 1fr;
+      visibility: visible;
+    }
+    .download {
+      margin-left: auto;
+      padding: 12px 18px;
+    }
+    .toggle {
+      display: grid;
+      place-content: center;
+      gap: 6px;
+      width: 44px;
+      height: 44px;
+      border: 0;
+      background: none;
+      cursor: pointer;
+    }
+    .toggle span {
+      width: 20px;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--ink);
+      transition: transform 0.3s;
+    }
+    .is-open .toggle span:first-child {
+      transform: translateY(4px) rotate(45deg);
+    }
+    .is-open .toggle span:last-child {
+      transform: translateY(-4px) rotate(-45deg);
+    }
+  }
+</style>
