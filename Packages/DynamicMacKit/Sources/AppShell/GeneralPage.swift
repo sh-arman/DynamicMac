@@ -26,7 +26,6 @@ nonisolated struct GeneralPreferences: Preferences {
 
 struct GeneralPage: View {
     let container: AppContainer
-    @State private var isConfirming = false
 
     var body: some View {
         let login = container.loginItem
@@ -69,21 +68,8 @@ struct GeneralPage: View {
             }
         }
         Section {
-            Button("Reset All Settings…", role: .destructive) { isConfirming = true }
-                .confirmationDialog("Reset all settings?", isPresented: $isConfirming) {
-                    Button("Reset Settings", role: .destructive) { container.resetSettings() }
-                } message: {
-                    Text(
-                        "Resets how the app looks and works. Your clips, files, notes and accounts stay."
-                    )
-                }
             Button("Show Welcome Screen") { container.showOnboarding() }
             Button("Quit DynamicMac") { NSApp.terminate(nil) }
-        }
-        Section {
-            UninstallButton(container: container)
-        } footer: {
-            Text("Dragging the app to the Trash yourself keeps your data, so that a new copy can go on with it.")
         }
     }
 }

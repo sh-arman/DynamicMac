@@ -46,6 +46,27 @@ nonisolated enum OnlineProvider: String, Codable, CaseIterable, Identifiable, Se
         }
     }
 
+    /// Where the user sees which apps have access, and ends it.
+    var accessPage: URL {
+        URL(
+            string: self == .gmail
+                ? "https://myaccount.google.com/connections" : "https://account.microsoft.com/privacy/app-access")!
+    }
+
+    /// What the question before a sign-out says.
+    var disconnecting: String {
+        "Its mail and events leave DynamicMac, and the key leaves your Keychain. "
+            + (self == .gmail
+                ? "Google is asked to end the access." : "Microsoft ends the access only on your account page.")
+    }
+
+    /// Only an answer of the provider counts as the end of the access.
+    var stillHasAccess: String {
+        self == .gmail
+            ? "Google did not confirm that the access of DynamicMac has ended. Remove DynamicMac on your Google account page."
+            : "To end the access at Microsoft too, remove DynamicMac on your Microsoft account page."
+    }
+
     /// Where the browser returns to: a scheme that belongs to this app.
     func returnAddress(_ clientID: String) -> (scheme: String, address: String) {
         switch self {
@@ -300,18 +321,25 @@ nonisolated struct OnlineClient: Sendable {
     }
 
     /// Microsoft offers no such request. There the user removes the app on the account page.
-    func revoke(_ key: String) async {
-        guard provider == .gmail else { return }
-        _ = try? await load(Self.form("https://oauth2.googleapis.com/revoke", ["token": key]))
+    /// - Returns: Whether the provider says that the key no longer works.
+    func revoke(_ key: String) async -> Bool {
+        guard provider == .gmail,
+            let (data, status) = try? await load(Self.form("https://oauth2.googleapis.com/revoke", ["token": key]))
+        else { return false }
+        // Google calls a key invalid that has ended before.
+        return status == 200 || Self.reason(data) == "invalid_token"
+    }
+
+    private static func reason(_ data: Data) -> String? {
+        nonisolated struct Problem: Decodable { let error: String }
+        return try? JSONDecoder().decode(Problem.self, from: data).error
     }
 
     private func token(_ values: [String: String]) async throws -> OnlineTokens {
         let (data, status) = try await load(
             Self.form(provider.tokenAddress, values.merging(["client_id": clientID]) { $1 }))
         if status == 200 { return try Self.decode(data) }
-        nonisolated struct Problem: Decodable { let error: String }
-        let problem = try? JSONDecoder().decode(Problem.self, from: data).error
-        switch problem {
+        switch Self.reason(data) {
         case "invalid_grant", "interaction_required": throw OnlineError.signedOut
         case let reason?: throw OnlineError.rejected(String(reason.prefix(40)))
         case nil: throw OnlineError.refused(status)

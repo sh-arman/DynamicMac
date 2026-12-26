@@ -294,7 +294,7 @@ extension SettingsView.Page {
     /// Other words for what is on the page.
     fileprivate var words: String {
         switch self {
-        case .general: "login start dock menu bar icon reset"
+        case .general: "login start dock menu bar icon quit"
         case .appearance: "dark light glass color background theme"
         case .shortcuts: "keyboard keys hotkey"
         case .permissions: "allow access automation accessibility youtube chrome media controls screen calendar"
@@ -314,6 +314,8 @@ extension SettingsView.Page {
         case .calendar: "events google outlook reminders meetings"
         case .mail: "gmail outlook unread"
         case .music: "spotify player songs youtube chrome safari browser"
+        case .accounts: "disconnect sign out connect gmail google youtube calendar mail services integrations"
+        case .advanced: "reset uninstall remove delete everything problems check diagnose"
         case .privacy: "permissions internet data"
         case .storage: "delete data space"
         case .about: "version creator website license"

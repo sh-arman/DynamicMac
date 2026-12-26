@@ -25,6 +25,8 @@ public final class AppContainer {
     let defaults: UserDefaults
     /// `nil` on throwaway data.
     let installation: Installation?
+    /// Whether this copy is new on data that was there before, so it looks once whether everything still works.
+    var isNewCopy = false
     let general: GeneralSettings
     let loginItem: LoginItemModel
     let onboarding: OnboardingModel
@@ -57,6 +59,7 @@ public final class AppContainer {
     }
 
     struct Storage {
+        let database: AppDatabase
         let clipboard: ClipboardService
         let tray: TrayService
         let notes: NotesService
@@ -93,6 +96,7 @@ public final class AppContainer {
         let appearance = AppearanceSettings(defaults: defaults)
         self.appearance = appearance
 
+        Connections.migrate(defaults)
         let link = Link()
         let notices = NoticeSettings.migrated(in: defaults)
         self.notices = notices
@@ -160,6 +164,7 @@ public final class AppContainer {
                 pasteboard: pasteboard, keyPoster: keyPoster)
             let captureSettings = CaptureSettings(defaults: defaults)
             let opened = Storage(
+                database: database,
                 clipboard: clipboard,
                 tray: TrayService(
                     store: try TrayStore(database: database), pasteboard: pasteboard,
@@ -238,9 +243,19 @@ public final class AppContainer {
 
     public static func live(arguments: [String] = ProcessInfo.processInfo.arguments) -> AppContainer {
         guard arguments.contains(temporaryDataArgument) else {
-            return AppContainer(
-                dataDirectory: URL.applicationSupportDirectory.appending(path: "DynamicMac"), defaults: .standard,
-                pasteboard: .general, loginItem: SystemLoginItem(), installation: .current)
+            let directory = URL.applicationSupportDirectory.appending(path: "DynamicMac")
+            let (installation, loginItem) = (Installation.current, SystemLoginItem())
+            let origin = installation.origin(on: directory, .standard)
+            if origin == .unknown, Installation.asksToStartFresh() {
+                installation.erase(directory, .standard)
+                if loginItem.status != .disabled { try? loginItem.setEnabled(false) }
+            }
+            installation.remember(in: .standard)
+            let container = AppContainer(
+                dataDirectory: directory, defaults: .standard, pasteboard: .general, loginItem: loginItem,
+                installation: installation)
+            container.isNewCopy = [.updated, .unknown].contains(origin) && container.onboarding.isFinished
+            return container
         }
         let name = "DynamicMac.\(UUID().uuidString)"
         // A UI test passes the name of its own pasteboard after the argument.
@@ -280,6 +295,8 @@ public final class AppContainer {
             self?.island.setAwake(isAwake)
         }
         shortcuts.start { [weak self] in self?.run($0) }
+        if installation != nil { Task { await integrations.online.removeOrphans() } }
+        if isNewCopy { checkNewCopy() }
         // Someone who turned off every way in still needs one.
         let isReachable = general.showsMenuBarIcon || general.showsDockIcon || island.isVisible
         if !onboarding.isFinished {
@@ -292,7 +309,7 @@ public final class AppContainer {
         #endif
     }
 
-    /// Everything the user made stays: clips, files, favorite apps, accounts and the folder with screenshots.
+    /// Everything the user made stays: clips, files, favorite apps, accounts, connections and the folder with screenshots.
     func resetSettings() {
         general.reset()
         notices.reset()
@@ -307,9 +324,9 @@ public final class AppContainer {
         tools.downloads.settings.values = tools.downloads.settings.values.restored
         tools.calculator.resetSettings()
         tools.cleaner.settings.values = tools.cleaner.settings.values.restored
-        integrations.calendar.settings.reset()
-        integrations.mail.settings.reset()
-        integrations.music.settings.reset()
+        integrations.calendar.settings.values = integrations.calendar.settings.values.restored
+        integrations.mail.settings.values = integrations.mail.settings.values.restored
+        integrations.music.settings.values = integrations.music.settings.values.restored
         guard let storage else { return }
         storage.clipboard.settings.values = storage.clipboard.settings.values.restored
         storage.notes.settings.reset()

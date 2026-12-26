@@ -26,9 +26,11 @@ struct SettingsView: View {
         case notices = "Notifications"
         case performance = "Performance"
         case permissions = "Permissions"
+        case accounts = "Connected Accounts"
         case privacy = "Privacy"
         case storage = "Storage"
         case shortcuts = "Shortcuts"
+        case advanced = "Advanced"
         case about = "About"
 
         /// Where the page is in the list.
@@ -58,21 +60,23 @@ struct SettingsView: View {
             case .music: "music.note"
             case .performance: "leaf.fill"
             case .permissions: "checkmark.shield.fill"
+            case .accounts: "person.crop.circle.badge.checkmark"
             case .privacy: "hand.raised.fill"
             case .storage: "internaldrive.fill"
+            case .advanced: "wrench.and.screwdriver.fill"
             case .about: "info"
             }
         }
 
         var color: Color {
             switch self {
-            case .general, .storage, .about: .gray
+            case .general, .storage, .advanced, .about: .gray
             case .appearance, .music: .pink
             case .shortcuts: .indigo
             case .island: .black
             case .layout, .tools, .calculator: .orange
             case .notes: .yellow
-            case .clipboard, .fileTray, .mail, .downloads, .permissions: .blue
+            case .clipboard, .fileTray, .mail, .downloads, .permissions, .accounts: .blue
             case .capture: .purple
             case .calendar, .notices: .red
             case .privacy, .system: .teal
@@ -94,8 +98,9 @@ struct SettingsView: View {
         case notices = "Notifications"
         case performance = "Performance"
         case permissions = "Permissions"
-        case privacy = "Privacy and Security"
+        case privacy = "Privacy & Accounts"
         case shortcuts = "Keyboard Shortcuts"
+        case advanced = "Advanced"
         case about = "About"
 
         var id: Self { self }
@@ -113,8 +118,9 @@ struct SettingsView: View {
             case .notices: [.notices]
             case .performance: [.performance]
             case .permissions: [.permissions]
-            case .privacy: [.privacy, .storage]
+            case .privacy: [.accounts, .privacy, .storage]
             case .shortcuts: [.shortcuts]
+            case .advanced: [.advanced]
             case .about: [.about]
             }
         }
@@ -271,6 +277,11 @@ struct SettingsForm: View {
                 MusicOptions(droplet: music)
                 notification(.song)
             }
+        case .accounts:
+            ConnectedAccounts(
+                calendar: calendar, mail: mail, music: music, isOn: { container.droplets.enabledIDs.contains($0) },
+                turnOn: { container.droplets.setEnabled(true, $0) })
+        case .advanced: AdvancedPage(container: container)
         case .privacy:
             if let storage = container.storage {
                 PrivacyPage(container: container, storage: storage)

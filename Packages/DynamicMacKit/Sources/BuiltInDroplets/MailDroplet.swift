@@ -9,7 +9,8 @@ public typealias MailSettings = PreferenceStore<MailPreferences>
 
 public nonisolated struct MailPreferences: Preferences {
     var minutes = 2
-    var usesMailApp = true
+    /// Whether the Mail app is connected.
+    var usesMailApp = false
     /// What the card shows: everything, the Mail app, or one account.
     var source = MailDroplet.everything
     /// Accounts in the Mail app.
@@ -24,6 +25,13 @@ public nonisolated struct MailPreferences: Preferences {
     var showsBesideNotch = false
 
     public init() {}
+
+    /// A reset leaves the connection alone.
+    public var restored: Self {
+        var result = Self()
+        result.usesMailApp = usesMailApp
+        return result
+    }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case minutes = "mailMinutes"
@@ -391,13 +399,20 @@ public final class MailDroplet: Droplet {
         }
     }
 
+    func disconnectMailApp() {
+        settings.usesMailApp = false
+        (inboxes[Self.mailApp], older[Self.mailApp]) = (nil, nil)
+        (accounts, previews, didFail) = ([], [:], false)
+    }
+
     func connect() async {
+        settings.usesMailApp = true
         access = await Automation.access(to: Self.bundleID, asking: true)
         await refresh()
     }
 
     /// - Parameter age: Accounts that were checked more recently than this are left alone.
-    func refresh(olderThan age: TimeInterval = 0) async {
+    public func refresh(olderThan age: TimeInterval = 0) async {
         guard task != nil else { return }
         if Self.isAvailable, settings.usesMailApp { await refreshMailApp() } else { inboxes[Self.mailApp] = nil }
         await refreshAccounts(olderThan: age)

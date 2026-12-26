@@ -55,6 +55,11 @@ public struct AppDatabase: Sendable {
         return database
     }
 
+    /// Whether SQLite can read every page of the file.
+    public func isIntact() async -> Bool {
+        (try? await pool.read { try String.fetchOne($0, sql: "PRAGMA quick_check(1)") }) == "ok"
+    }
+
     /// Call after deleting. The change log beside the database and the backup can both still hold the old content.
     func removeTraces() {
         try? FileManager.default.removeItem(at: backupURL)

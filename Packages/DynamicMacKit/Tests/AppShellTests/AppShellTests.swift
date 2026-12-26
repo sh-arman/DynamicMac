@@ -884,7 +884,8 @@ struct AppShellTests {
         #expect(try await next.ask(account) { $1.access } == "a")
         #expect(next.connected == [account] && next.problem == nil)
         // The new key goes. Those of the earlier builds cannot, and the user is told.
-        #expect(await !next.signOutOfAll())
+        #expect(await next.signOutOfAll() == [OnlineAccounts.leftover])
+        #expect(await next.hasLeftover())
         #expect(await vault.keys.keys.sorted() == ["\(account.id) new", "\(account.id) old"])
         #expect(next.connected.isEmpty && next.problem == OnlineAccounts.leftover)
         // The tests are signed too, if only for this Mac.
@@ -908,7 +909,7 @@ struct AppShellTests {
         await vault.put("r1", as: account.id)
         let again = OnlineAccounts(defaults: defaults, vault: vault, owner: "new") { _ in (Data(), 0) }
         await #expect(throws: OnlineError.signedOut) { try await again.ask(account) { $1.access } }
-        #expect(await new.signOutOfAll())
+        #expect(await new.signOutOfAll().isEmpty)
         #expect(await vault.keys.isEmpty)
     }
 
@@ -1372,6 +1373,9 @@ struct AppShellTests {
         container.island.savePreset(named: "Mine")
         container.integrations.mail.settings.minutes = 15
         container.integrations.music.settings.skippedSites = [.youTube]
+        container.integrations.music.settings.sources = [.safari]
+        container.integrations.mail.settings.usesMailApp = true
+        container.integrations.calendar.settings.usesMac = true
         container.storage?.clipboard.settings.retentionDays = 0
         container.storage?.captureSettings.language = "de-DE"
         container.storage?.captureSettings.screenshotFolder = Data([1])
@@ -1390,8 +1394,11 @@ struct AppShellTests {
             #expect(container.island.currentPreset == .balanced)
             #expect(container.droplets.unused.map(\.info.id) == ["apps", "mail"])
             #expect(container.droplets.columns["timer"] == 1)
-            #expect(container.integrations.mail.settings.values == MailPreferences())
-            #expect(container.integrations.music.settings.values == MusicPreferences())
+            // The connections stay, and nothing else.
+            #expect(
+                container.integrations.mail.settings.usesMailApp && container.integrations.calendar.settings.usesMac)
+            #expect(container.integrations.music.settings.sources == [.safari])
+            #expect(container.integrations.music.settings.skippedSites.isEmpty)
             #expect(container.storage?.clipboard.settings.retentionDays == 0)
             #expect(container.storage?.captureSettings.language == nil)
             #expect(container.storage?.captureSettings.screenshotFolder == Data([1]))
@@ -1418,6 +1425,155 @@ struct AppShellTests {
         #expect(try files.contentsOfDirectory(atPath: caches.path()).isEmpty)
         #expect(try String(contentsOf: file, encoding: .utf8) == "a")
         #expect(!GeneralSettings(defaults: defaults).savesPower)
+    }
+
+    /// Lifecycle test B: macOS may still grant every permission, and still nothing connects.
+    @Test func newDataConnectsNothing() async {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let container = makeContainer()
+        let (calendar, mail, music) = (
+            container.integrations.calendar, container.integrations.mail, container.integrations.music
+        )
+        #expect(!calendar.settings.usesMac && !mail.settings.usesMailApp && music.settings.sources.isEmpty)
+        #expect(!calendar.showsMac && !calendar.isReady && !mail.hasMailbox && mail.sources.isEmpty)
+        #expect(MediaSource.allCases.allSatisfy { music.state(of: $0).connection != .connected })
+        #expect(calendar.macConnection == .off("Not connected") && mail.macConnection == .off("Not connected"))
+        #expect(container.integrations.online.connected.isEmpty)
+    }
+
+    /// Lifecycle test C: an update keeps the data, the settings and what was connected.
+    @Test func anUpdateKeepsDataAndConnections() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        // What 1.1.2 left: it saved no value that was still the first one.
+        defaults.set(true, forKey: "onboardingFinished")
+        defaults.set(false, forKey: "mailUseApp")
+        let first = makeContainer()
+        await first.storage?.notes.load()
+        first.storage?.clipboard.copyText("Sample")
+        #expect(first.storage?.notes.insertCopy(inNewNote: true) == true)
+        first.storage?.notes.saveNow()
+        first.general.savesPower = true
+        #expect(first.integrations.calendar.settings.usesMac && !first.integrations.mail.settings.usesMailApp)
+        #expect(first.integrations.music.settings.sources == Set(MediaSource.allCases))
+        first.integrations.calendar.disconnectMac()
+        first.integrations.music.disconnect(.chrome)
+        let again = makeContainer()
+        #expect(again.general.savesPower && again.onboarding.isFinished)
+        await again.storage?.notes.load()
+        #expect(again.storage?.notes.notes.count == 1)
+        // What was disconnected stays disconnected.
+        #expect(!again.integrations.calendar.settings.usesMac)
+        #expect(again.integrations.music.settings.sources == [.music, .spotify, .safari])
+    }
+
+    @Test func aReinstalledCopyIsNoticed() {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func copy(_ build: Int, _ file: Int?) -> Installation {
+            Installation(app: directory, folders: [], build: build, file: file)
+        }
+        #expect(copy(47, 1).origin(on: directory, defaults) == .fresh)
+        defaults.set(true, forKey: "onboardingFinished")
+        // Data of 1.1.2, which remembered nothing.
+        #expect(copy(47, 1).origin(on: directory, defaults) == .unknown)
+        copy(47, 1).remember(in: defaults)
+        #expect(copy(47, 1).origin(on: directory, defaults) == .same)
+        // Homebrew updates in place, others put a newer copy there.
+        #expect(copy(48, 1).origin(on: directory, defaults) == .same)
+        #expect(copy(48, 2).origin(on: directory, defaults) == .updated)
+        #expect(copy(47, 2).origin(on: directory, defaults) == .unknown)
+        #expect(copy(46, 2).origin(on: directory, defaults) == .unknown)
+        #expect(copy(47, nil).origin(on: directory, defaults) == .same)
+    }
+
+    /// Lifecycle tests A and D: afterwards the next start is like the first one.
+    @Test func afterErasingTheNextStartIsTheFirst() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let installation = Installation(app: directory, folders: [], build: 47, file: 1)
+        defaults.set(true, forKey: "onboardingFinished")
+        let container = makeContainer()
+        installation.remember(in: defaults)
+        #expect(await container.storage?.database.isIntact() == true)
+        #expect(container.integrations.calendar.settings.usesMac)
+        #expect(container.erase())
+        #expect(installation.origin(on: directory, defaults) == .fresh)
+        let next = makeContainer()
+        #expect(!next.onboarding.isFinished && !next.integrations.calendar.settings.usesMac)
+        #expect(next.integrations.music.settings.sources.isEmpty && next.problem == nil)
+    }
+
+    /// Lifecycle test E, without asking macOS for anything.
+    @Test func aPermissionAloneOrASwitchAloneIsNoConnection() {
+        let online = OnlineAccounts(defaults: defaults, vault: TestVault()) { _ in (Data(), 0) }
+        let calendar = CalendarDroplet(defaults: defaults, online: online) { _ in }
+        #expect(calendar.connectionProblems.isEmpty)
+        calendar.settings.usesMac = true
+        #expect(!calendar.showsMac && calendar.macConnection == .problem("Not allowed yet"))
+        #expect(calendar.connectionProblems.map(\.name) == ["Apple Calendar"])
+        calendar.disconnectMac()
+        #expect(calendar.connectionProblems.isEmpty && calendar.store == nil)
+        for (access, expected) in [
+            (Automation.Access.denied, MediaState.denied), (.undecided, .undecided), (.notRunning, .closed),
+        ] {
+            func state(isUsed: Bool) -> MediaState {
+                MediaState(
+                    isAvailable: true, isInstalled: true, isUsed: isUsed, access: access, isBrowser: true,
+                    canControl: nil)
+            }
+            #expect(state(isUsed: true) == expected && state(isUsed: false) == .off)
+        }
+        #expect(
+            MediaState(
+                isAvailable: true, isInstalled: true, isUsed: false, access: .granted, isBrowser: false,
+                canControl: nil) == .off)
+    }
+
+    @Test func signingOutSaysWhatTheProviderAnswered() async throws {
+        let account = OnlineAccount(provider: .gmail, address: "a@example.com")
+        for (status, answer, isEnded) in [
+            (200, "", true), (400, #"{"error":"invalid_token"}"#, true), (503, "", false), (0, "", false),
+        ] {
+            let vault = TestVault()
+            let online = OnlineAccounts(defaults: defaults, vault: vault) { request in
+                #expect(request.url?.absoluteString == "https://oauth2.googleapis.com/revoke")
+                guard status > 0 else { throw URLError(.notConnectedToInternet) }
+                return (Data(answer.utf8), status)
+            }
+            try await online.add(Self.tokens(), from: .gmail)
+            let open = await online.signOutOfAll()
+            // The key goes in any case.
+            #expect(await vault.keys.isEmpty && online.connected.isEmpty)
+            #expect(open == (isEnded ? [] : [account.provider.stillHasAccess]))
+            #expect((online.confirmation != nil) == isEnded && (online.problemPage == nil) == isEnded)
+        }
+    }
+
+    @Test func keysWithoutTheirDataAreRemoved() async throws {
+        let vault = TestVault()
+        for name in ["gmail:a@example.com mine", "gmail:a@example.com other", "gmail:b@example.com"] {
+            await vault.put("r1", as: name)
+        }
+        let online = OnlineAccounts(defaults: defaults, vault: vault, owner: "mine") { _ in (Data(), 200) }
+        await online.removeOrphans()
+        // Reading or deleting those of other builds would make macOS ask or refuse.
+        #expect(await vault.keys.keys.sorted() == ["gmail:a@example.com other", "gmail:b@example.com"])
+        #expect(await vault.reads == 1 && online.confirmation != nil)
+        #expect(await online.hasLeftover())
+        // The key of a connected account stays.
+        try await online.add(Self.tokens(), from: .gmail)
+        await online.removeOrphans()
+        #expect(await vault.keys["gmail:a@example.com mine"] == "r1")
+    }
+
+    @Test func aDamagedDatabaseIsReported() async throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 8192).write(to: directory.appending(path: AppDatabase.fileName))
+        let container = makeContainer()
+        #expect(container.storage == nil)
+        #expect(await container.findProblems().first?.title == container.problem?.message)
+        // A complete reset gets out of it.
+        #expect(container.erase())
+        #expect(makeContainer().problem == nil)
     }
 
     @Test func throwawayDataHasNoInstallation() {

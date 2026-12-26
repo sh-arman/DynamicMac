@@ -40,7 +40,7 @@ struct OnboardingView: View {
                     "capsule.tophalf.filled")
                 feature("Clipboard history", "Press ⇧⌘V to search everything you copied.", "doc.on.clipboard")
                 feature(
-                    "Meetings, mail and music", "Connect them on their pages in this window.",
+                    "Meetings, mail and music", "Nothing is connected until you press Connect.",
                     "link")
                 feature("File tray", "Drag files to the island and take them out anywhere.", "tray.and.arrow.down")
             }
@@ -55,23 +55,26 @@ struct OnboardingView: View {
             }
             .padding(Spacing.medium)
             .cardSurface()
-            Button {
-                if let clipboard = container.storage?.clipboard {
-                    clipboard.settings.isEnabled = savesClipboard
-                    clipboard.refresh()
-                }
-                container.onboarding.finish()
-                container.navigation.route = .place(.dashboard)
-            } label: {
-                Text("Get Started").frame(minWidth: 160)
+            HStack {
+                Button("Connect Services…") { finish(at: .settings(.accounts)) }
+                Button("Get Started") { finish(at: .place(.dashboard)) }
+                    .prominentButton()
+                    .keyboardShortcut(.defaultAction)
             }
-            .prominentButton()
             .controlSize(.large)
-            .keyboardShortcut(.defaultAction)
         }
         .padding(.horizontal, 44)
         .padding(.vertical, Spacing.huge)
         .frame(maxWidth: 600, maxHeight: .infinity)
+    }
+
+    private func finish(at route: Navigation.Route) {
+        if let clipboard = container.storage?.clipboard {
+            clipboard.settings.isEnabled = savesClipboard
+            clipboard.refresh()
+        }
+        container.onboarding.finish()
+        container.navigation.route = route
     }
 
     private func feature(_ title: String, _ detail: String, _ symbol: String) -> some View {
