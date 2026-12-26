@@ -1,17 +1,9 @@
 # DynamicMac 1.1.0
 
-A new layout with more room for mail, and much less work for the graphics chip while something plays.
+The first public release. DynamicMac turns the top of your screen into a small workspace, with or without a notch: what plays, your next meeting, a clipboard history with search, a file tray, notes, a calculator, a timer, a system monitor and more, all in one window and one island.
 
-## New
-
-- Mail shows who wrote, the subject, the first words of messages from Apple Mail, and which account they belong to. You can turn the first words off in the Mail settings. They are not saved.
-- The calendar shows your next event when today is free, and has a way back to today.
-- The Overview layout: calendar, mail and system. Choose it under Settings, Dynamic Island, Layout.
-- The system card is lower when it is wide, and the pages fit a small window.
-
-## Faster
-
-Measured on one MacBook Pro with M2 Pro, with the island open and a made-up song: about 2% of the graphics chip instead of 14%, and about 11% less energy used by the app. The effect on battery life was not measured. [All numbers](https://github.com/sh-arman/DynamicMac/blob/HEAD/docs/performance/PERFORMANCE_BEFORE_AFTER.md), also what did not get better.
+- **Island:** what plays, calendar, mail with the first words of messages from Apple Mail, a system card with a Clean button, and a layout that you arrange yourself.
+- **Light:** measured on one MacBook Pro with M2 Pro, the open island with a made-up song needs about 1% of one core and 2% of the graphics chip. The effect on battery life was not measured. [All numbers](https://github.com/sh-arman/DynamicMac/blob/HEAD/docs/performance/PERFORMANCE_BEFORE_AFTER.md), also what did not get better.
 
 ## Install
 

@@ -2,6 +2,8 @@
 
 ## 1.1.0 (26 December 2026)
 
+The first public release.
+
 ### Added
 - The mail card shows the first words of messages from Apple Mail, and the account when there are several.
 - The calendar card shows the next event when today is free, and a way back to today.
@@ -18,7 +20,7 @@
 - In a small window the calendar page and the options no longer cut off other parts, and the presets no longer overlap.
 - Small gray texts are easier to read.
 
-## 1.0.0 (25 December 2026)
+## 1.0.0, 25 December 2026, not published
 
 ### Added
 - A Take Screenshot button in the island. Copying text from the screen stays in the command search and on its shortcut.
