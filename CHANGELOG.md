@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.1 (not released yet)
+
+### Added
+- A click on a clip shows "Copied" on the clip itself, and each row of the clipboard page has a Copy button under the pointer.
+- Gmail through the accounts of your Mac, like Outlook, for mail and calendar. Signing in inside the app is still there.
+
+### Fixed
+- A video or song shows soon after it starts. The app waited for a message that macOS never sends, and noticed the video only at its next routine look.
+- A page that still loads no longer keeps the browser unasked for a minute.
+- A copy shows up sooner while you use the Mac, and copying from the history is confirmed at once.
+- Command Search no longer has a blue frame when the window opens. The frame appears once you use the Tab key.
+- When Google does not know the app any more, the Mail page says so instead of opening a broken page.
+
 ## 1.1.0 (26 December 2026)
 
 The first public release.

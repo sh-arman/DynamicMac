@@ -88,10 +88,10 @@ All of them are optional. Settings, Privacy shows which ones are allowed. The fu
 ## Known limits
 
 - Without a setting in the browser, YouTube shows only the title and the picture.
-- Gmail sign-in is not verified by Google. It shows a warning, and only a limited number of people can use it.
+- Gmail works best through your Mac: add the account to macOS and use Apple Mail and Calendar. The sign-in inside the app is not verified by Google, shows a warning and lets in only a limited number of people.
 - Outlook has no sign-in of its own. Add the account to macOS and use it through Apple Mail and Calendar.
 - There is no graphics load and no temperature in the system monitor, because macOS has no public way to read them.
-- While a song or video plays, the open island uses more of the graphics chip than it should. The next update works on this.
+- macOS draws a lot while the island opens and closes. This is not solved yet.
 
 The full list, with the reasons, is in [LIMITS.md](docs/LIMITS.md).
 

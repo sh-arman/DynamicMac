@@ -42,5 +42,5 @@ Quit DynamicMac, then replace the app in Applications with the new one. Your dat
 | A screenshot does not work | Allow Screen Recording in the same place, then open DynamicMac again. If it is on already, remove DynamicMac from that list with − and take a screenshot again |
 | Clips are missing | See Settings, Privacy. The history may be paused, the app you copied from ignored, or macOS may block reading the clipboard |
 | YouTube has no buttons | Turn on Allow JavaScript from Apple Events in the browser. Settings, Permissions shows where |
-| Gmail says access is blocked | Google has not checked the app yet and lets only a limited number of people in. Add the account to macOS and use Apple Mail instead |
+| Gmail does not let you in | Google has not checked the app yet and lets only a limited number of people in. In Connect, choose Gmail and follow the steps for your Mac's own accounts |
 | The island is missing | Check Settings, Island. Each display has its own switch, and the island stays away from full-screen apps unless you allow it |
