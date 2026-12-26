@@ -1,5 +1,6 @@
 import BuiltInDroplets
 import CalculatorKit
+import Carbon.HIToolbox
 import CleanKit
 import ClipboardKit
 import DesignSystem
@@ -57,6 +58,9 @@ struct MainView: View {
 
     let container: AppContainer
 
+    /// macOS puts the keyboard on some button when the window opens. Its frame means something only to those who use Tab.
+    @State private var usesTab = false
+
     private var navigation: Navigation { container.navigation }
 
     var body: some View {
@@ -73,6 +77,11 @@ struct MainView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .focusEffectDisabled(!usesTab)
+        .onKeys {
+            if Int($0.keyCode) == kVK_Tab { usesTab = true }
+            return false
+        }
         .disabled(container.palette.isOpen)
         .overlay { if container.palette.isOpen { PaletteView(model: container.palette) } }
         .tracksVisibility()

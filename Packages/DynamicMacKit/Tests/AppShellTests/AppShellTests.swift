@@ -381,6 +381,11 @@ struct AppShellTests {
         #expect(start.duration(to: .now) < .seconds(10))
     }
 
+    @Test func aPageThatStillLoadsIsAskedAgainSoon() {
+        #expect((1...5).map { MusicDroplet.pause(afterMisses: $0, atMost: 8) } == [1, 2, 4, 8, 8])
+        #expect((1...5).map { ScriptRunner.rest(after: $0) } == [3, 12, 48, 60, 60])
+    }
+
     @Test func soundCanBeWatchedMoreThanOnce() {
         let watch = SoundWatch(prefixes: ["test.app.that.does.not.exist"]) {}
         let isPossible = watch.start()
@@ -893,6 +898,16 @@ struct AppShellTests {
         let refused = OnlineClient(provider: .gmail, clientID: "id") { _ in (Data(), 403) }
         await #expect(throws: OnlineError.notAllowed) {
             try await refused.events(try Self.tokens(), in: DateInterval(start: start, duration: 60))
+        }
+    }
+
+    @Test func noticesARegistrationThatIsGone() async throws {
+        func client(_ reason: String) -> OnlineClient {
+            OnlineClient(provider: .gmail, clientID: "id") { _ in (Data(#"{"error":"\#(reason)"}"#.utf8), 400) }
+        }
+        try await client("invalid_grant").checkRegistration()
+        for reason in ["invalid_client", "deleted_client"] {
+            await #expect(throws: OnlineError.unavailable) { try await client(reason).checkRegistration() }
         }
     }
 

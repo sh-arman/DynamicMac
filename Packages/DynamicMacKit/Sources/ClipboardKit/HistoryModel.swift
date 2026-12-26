@@ -77,7 +77,7 @@ public final class HistoryModel {
     func use(_ clip: Clip? = nil, plainText: Bool = false) {
         guard let clip = clip ?? selected else { return }
         close()
-        Task { await service.use(clip, plainText: plainText) }
+        Task { await service.use(clip, plainText: plainText, isInSight: place == .window) }
     }
 
     /// Returns `true` when the key was used here and must not reach the search field.

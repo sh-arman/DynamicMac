@@ -62,8 +62,16 @@ public final class MusicDroplet: Droplet {
     @ObservationIgnored private let waker = Waker()
     @ObservationIgnored private lazy var sound = SoundWatch(
         prefixes: Self.available.flatMap(\.soundProcesses)
-    ) { [weak self] in self?.waker.wake() }
+    ) { [weak self] in
+        self?.heardNews = true
+        self?.waker.wake()
+    }
     @ObservationIgnored private var isRefreshing = false
+    /// How often in a row a player made sound but did not tell what plays, and since when.
+    @ObservationIgnored private var misses = 0
+    /// The sound of a player changed since the last look.
+    @ObservationIgnored private var heardNews = false
+    @ObservationIgnored private var firstMiss: ContinuousClock.Instant?
     /// A pause in Chrome was seen, so its open sound means nothing until then.
     @ObservationIgnored private var isPausedUntil = Date.distantPast
     /// Paused from the island, so the button to go on stays for a while.
@@ -121,7 +129,10 @@ public final class MusicDroplet: Droplet {
         // The open widget refreshes itself, and faster.
         task = Task { [weak self] in
             while !Task.isCancelled {
-                if let self, watchers == 0 { await refresh() }
+                if let self, watchers == 0 {
+                    await refresh()
+                    countMiss()
+                }
                 guard let waker = self?.waker else { return }
                 let pause = self?.pause(hearsSound: hearsSound) ?? 15
                 await waker.sleep(for: .seconds(pause), tolerance: .seconds(pause / 5))
@@ -131,7 +142,32 @@ public final class MusicDroplet: Droplet {
 
     /// While nothing plays, sound ends the pause. A silent video, or music on another speaker, waits for its end.
     private func pause(hearsSound: Bool) -> Double {
-        track == nil && hearsSound ? pace.pick(15, easy: 30, saving: 60) : pace.pick(4, easy: 5, saving: 10)
+        guard track == nil, hearsSound else { return pace.pick(4, easy: 5, saving: 10) }
+        return misses == 0
+            ? pace.pick(15, easy: 30, saving: 60)
+            : Self.pause(afterMisses: misses, atMost: pace.pick(8, easy: 10, saving: 20))
+    }
+
+    /// A page that still loads has no title yet, so the next looks come after 1, 2, 4, 8 seconds.
+    static func pause(afterMisses misses: Int, atMost longest: Double) -> Double {
+        min(pow(2, Double(min(misses, 8) - 1)), longest)
+    }
+
+    /// Remembers whether something plays that nobody could name.
+    private func countMiss() {
+        defer { heardNews = false }
+        if track != nil {
+            // Only the time, never what plays.
+            if let firstMiss {
+                let seconds = firstMiss.duration(to: .now) / .seconds(1)
+                Log.app.notice("Media named after \(seconds, format: .fixed(precision: 1)) s")
+            }
+            (misses, firstMiss) = (0, nil)
+        } else if heardNews || isPausedUntil < .now && active.contains(where: \.isAudible) {
+            (misses, firstMiss) = (misses + 1, firstMiss ?? .now)
+        } else {
+            (misses, firstMiss) = (0, nil)
+        }
     }
 
     /// Sees a pause in Chrome at once, instead of at the next look or when Chrome closes its sound. It ends a minute

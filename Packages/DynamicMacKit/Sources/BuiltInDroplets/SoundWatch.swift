@@ -14,6 +14,10 @@ final class SoundWatch {
         return noErr
     }
 
+    /// macOS never reports a change of `kAudioProcessPropertyIsRunningOutput`, although reading it works. This one also
+    /// counts the microphone, so it only says that it is time to look.
+    private nonisolated static let running = kAudioProcessPropertyIsRunning
+
     private let prefixes: [String]
     private let onChange: () -> Void
     /// Never freed: Core Audio may still be on its way here after a listener was removed.
@@ -52,7 +56,7 @@ final class SoundWatch {
         var address = SoundOutput.address(kAudioHardwarePropertyProcessObjectList)
         AudioObjectRemovePropertyListener(
             AudioObjectID(kAudioObjectSystemObject), &address, Self.listener, context)
-        address = SoundOutput.address(kAudioProcessPropertyIsRunningOutput)
+        address = SoundOutput.address(Self.running)
         for process in watched { AudioObjectRemovePropertyListener(process, &address, Self.listener, context) }
         watched = []
     }
@@ -67,7 +71,7 @@ final class SoundWatch {
     private func follow() {
         guard let context else { return }
         let processes = SoundOutput.processes(of: prefixes, known: watched) ?? []
-        var address = SoundOutput.address(kAudioProcessPropertyIsRunningOutput)
+        var address = SoundOutput.address(Self.running)
         for process in processes where !watched.contains(process) {
             AudioObjectAddPropertyListener(process, &address, Self.listener, context)
         }

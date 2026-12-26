@@ -87,13 +87,15 @@ nonisolated enum OnlineError: Error, Equatable {
     case refused(Int)
     /// The provider named a reason of its own, such as `invalid_client`.
     case rejected(String)
+    /// The provider no longer knows this app.
+    case unavailable
     /// The creator has not turned this service on at Google.
     case serviceOff(String)
 
     func text(_ provider: String) -> String {
         switch self {
         case .cancelled:
-            "The sign-in did not finish. If \(provider) showed “Access blocked”, it is not open to your address yet."
+            "The sign-in did not finish. If \(provider) blocked it, add the account to macOS and connect Apple Mail or Apple Calendar."
         case .offline: "\(provider) could not be reached. Check the internet connection."
         case .signedOut: "\(provider) needs you to sign in again."
         case .notAllowed: "\(provider) did not get your permission for this. Connect again and tick every box there."
@@ -101,6 +103,8 @@ nonisolated enum OnlineError: Error, Equatable {
         case .unreadable: "\(provider) sent an answer DynamicMac does not understand."
         case .refused(let status): "\(provider) refused the request (\(status))."
         case .rejected(let reason): "\(provider) refused the sign-in (\(reason))."
+        case .unavailable:
+            "Signing in to \(provider) here is not available right now. Add the account to macOS and connect Apple Mail or Apple Calendar instead."
         case .serviceOff(let name): "\(name) is not turned on for DynamicMac yet. Only its creator can do that."
         }
     }
@@ -253,6 +257,18 @@ nonisolated struct OnlineClient: Sendable {
         if let error = value("error") { throw error == "access_denied" ? .cancelled : .unreadable }
         guard let code = value("code"), !code.isEmpty else { throw .unreadable }
         return code
+    }
+
+    /// Asks with a code that cannot be right, before the browser opens. Only an app the provider does not know gets
+    /// another answer than that the code is wrong.
+    func checkRegistration() async throws {
+        do {
+            _ = try await exchange("none", verifier: "none")
+        } catch OnlineError.rejected(let reason) where ["invalid_client", "deleted_client"].contains(reason) {
+            throw OnlineError.unavailable
+        } catch OnlineError.signedOut, OnlineError.rejected, OnlineError.refused {
+            return
+        }
     }
 
     func exchange(_ code: String, verifier: String) async throws -> OnlineTokens {

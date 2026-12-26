@@ -93,7 +93,7 @@ final class LaunchTests: XCTestCase {
         main.buttons["Done Cleaning"].click()
         XCTAssertTrue(main.buttons["Clean"].waitForExistence(timeout: 3))
         for (place, title, choice) in [
-            ("Mail", "Connect Mail", "Gmail"), ("Calendar", "Connect Calendar", "Google Calendar"),
+            ("Mail", "Connect Mail", "Gmail…"), ("Calendar", "Connect Calendar", "Google Calendar…"),
         ] {
             main.buttons["place.\(place)"].click()
             let menu = main.descendants(matching: .any).matching(identifier: "connect").firstMatch

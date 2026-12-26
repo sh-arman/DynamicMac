@@ -88,7 +88,15 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
             ? false
             : self == .chrome && VideoLock.isHeld(by: bundleID) ? true : SoundOutput.isActive(in: soundProcesses)
         if hasSound == false, !isWatched { return [] }
-        return Self.sorted(await browserTracks(on: sites), last: last, hasSound: hasSound ?? false)
+        return Self.sorted(
+            await browserTracks(on: sites, playing: last.first(where: \.isPlaying)?.tab), last: last,
+            hasSound: hasSound ?? false)
+    }
+
+    /// Whether it plays something, as far as macOS tells without asking the app. WebKit also plays for other apps.
+    var isAudible: Bool {
+        Automation.isRunning(bundleID)
+            && (self == .chrome && VideoLock.isHeld(by: bundleID) || SoundOutput.isActive(in: soundProcesses) == true)
     }
 
     /// A page that only shows its title does not say whether it plays. Then the sound of the browser tells that
@@ -199,15 +207,20 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
 
     /// Reads the addresses of the open tabs and looks inside YouTube pages only. Private Chrome windows are skipped.
     /// Safari does not say which windows are private.
-    private func browserTracks(on sites: [MediaSite]) async -> [Track] {
+    ///
+    /// A page that loads, or a tab the browser put to sleep, may not answer. After the first one, only the tabs in
+    /// front and the one that played are asked, so that a forgotten tab does not hold up the one that plays.
+    private func browserTracks(on sites: [MediaSite], playing: Tab?) async -> [Track] {
         guard !sites.isEmpty else { return [] }
         let isWanted = sites.flatMap(\.addresses).map { "tabAddress starts with \"\($0)\"" }.joined(separator: " or ")
         let front = self == .chrome ? "active tab index of window w" : "index of current tab of window w"
         let title = self == .chrome ? "title" : "name"
         let isPrivate = self == .chrome ? "mode of window w is \"incognito\"" : "false"
+        let isLast = playing.map { "or (w is \($0.window) and t is \($0.index))" } ?? ""
         let result = await Automation.run(
             """
             set foundTabs to {}
+            set isSlow to false
             repeat with w from 1 to count windows
                 try
                     if not (\(isPrivate)) then
@@ -218,9 +231,15 @@ public nonisolated enum MediaSource: String, CaseIterable, Codable, Identifiable
                             set tabAddress to (item t of tabAddresses) as text
                             if \(isWanted) then
                                 set pageReply to ""
-                                try
-                                    set pageReply to \(scriptCall(Self.readScript, window: "w", tab: "t"))
-                                end try
+                                if not isSlow or t is frontTab \(isLast) then
+                                    try
+                                        with timeout of 1 second
+                                            set pageReply to \(scriptCall(Self.readScript, window: "w", tab: "t"))
+                                        end timeout
+                                    on error number problem
+                                        if problem is -1712 then set isSlow to true
+                                    end try
+                                end if
                                 set end of foundTabs to {w, t, \(title) of tab t of window w, pageReply, ¬
                                     tabAddress starts with "https://music.youtube.com/", t is frontTab, tabAddress}
                             end if

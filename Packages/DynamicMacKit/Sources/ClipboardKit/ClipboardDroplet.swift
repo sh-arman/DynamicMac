@@ -123,7 +123,7 @@ private struct ClipCard: View {
 
     var body: some View {
         Button {
-            Task { await service.use(clip) }
+            Task { await service.use(clip, isInSight: true) }
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 preview
@@ -147,6 +147,7 @@ private struct ClipCard: View {
             .cardSurface(isHighlighted: isHovered || isSelected, radius: Radius.widget)
             .rounded(Radius.widget)
             .contentShape(.rect)
+            .showsCopied(service.copiedID == clip.id)
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }

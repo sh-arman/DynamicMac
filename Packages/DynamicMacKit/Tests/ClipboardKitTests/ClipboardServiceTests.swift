@@ -189,9 +189,30 @@ private nonisolated final class FakeKeyPoster: KeyPoster {
         let one = try #require(service.recent.last)
         #expect(await service.copy(one))
         #expect(pasteboard.string(forType: .string) == "one")
-        try await Task.sleep(for: .milliseconds(500))
+        // First its place says so, then it moves to the front.
+        #expect(service.copiedID == one.id && service.recent.map(\.title) == ["two", "one"])
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(service.copiedID == nil)
         #expect(service.recent.map(\.title) == ["one", "two"])
         #expect(service.recent.map(\.copyCount) == [1, 1])
+    }
+
+    @Test func looksQuicklyWhileSomeoneWorks() {
+        #expect(ClipboardService.pause(withoutInput: 1, at: .easy) == .milliseconds(250))
+        #expect(ClipboardService.pause(withoutInput: 1, at: .saving) == .milliseconds(600))
+        #expect(ClipboardService.pause(withoutInput: 30, at: .full) == .seconds(1))
+    }
+
+    @Test func aSecondCopyTakesTheMark() async throws {
+        service.refresh()
+        for text in ["one", "two"] {
+            copy(text)
+            _ = await titles(after: text)
+        }
+        let (two, one) = (service.recent[0], service.recent[1])
+        #expect(await service.copy(one))
+        #expect(await service.copy(two))
+        #expect(service.copiedID == two.id && service.problem == nil)
     }
 
     @Test func plainTextCopyDropsFormatting() async throws {

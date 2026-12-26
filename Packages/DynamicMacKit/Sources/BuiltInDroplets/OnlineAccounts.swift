@@ -42,9 +42,11 @@ public final class OnlineAccounts {
         (isSigningIn, problem) = (true, nil)
         defer { isSigningIn = false }
         do {
+            let client = OnlineClient(provider: provider, load: load)
+            try await client.checkRegistration()
             // macOS holds this only weakly while the window is open.
             let signIn = OnlineSignIn()
-            let new = try await signIn.run(OnlineClient(provider: provider, load: load))
+            let new = try await signIn.run(client)
             try await add(new, from: provider)
         } catch {
             problem = (error as? OnlineError ?? .offline).text(provider.name)

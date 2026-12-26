@@ -97,7 +97,8 @@ public struct HistoryView: View {
                             ClipRow(
                                 clip: clip, number: index < 9 ? index + 1 : nil,
                                 isSelected: clip.id == model.selectedID,
-                                service: service
+                                service: service,
+                                copy: { model.use(clip) }
                             )
                             .id(clip.id)
                             .onTapGesture(count: 2) { model.use(clip) }
@@ -142,6 +143,7 @@ private struct ClipRow: View {
     let number: Int?
     let isSelected: Bool
     let service: ClipboardService
+    let copy: () -> Void
     @State private var isHovered = false
 
     var body: some View {
@@ -163,12 +165,17 @@ private struct ClipRow: View {
                 Image(systemName: "star.fill").foregroundStyle(.yellow).accessibilityLabel("Favorite")
             }
             if clip.isPinned { Image(systemName: "pin.fill").foregroundStyle(.orange).accessibilityLabel("Pinned") }
-            if let number { Text("⌘\(number)").font(.caption.monospaced()).foregroundStyle(.secondary) }
+            if isHovered {
+                IconButton("Copy", symbol: "doc.on.doc", action: copy)
+            } else if let number {
+                Text("⌘\(number)").font(.caption.monospaced()).foregroundStyle(.secondary)
+            }
         }
         .imageScale(.small)
         .padding(.horizontal, Spacing.small)
         .padding(.vertical, 7)
         .rowSurface(isSelected: isSelected, isHovered: isHovered)
+        .showsCopied(service.copiedID == clip.id)
         .onHover { isHovered = $0 }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)

@@ -62,12 +62,13 @@ actor ScriptRunner {
 
     private var language: OSALanguageInstance?
     private var compiled: [String: OSAScript] = [:]
-    /// Apps that did not answer in time get a rest, so that the others are not kept waiting.
-    private var resting: [String: Date] = [:]
+    /// Apps that did not answer in time get a rest, so that the others are not kept waiting. It grows with each time:
+    /// a browser that only loads a page answers again soon.
+    private var resting: [String: (until: Date, count: Int)] = [:]
 
     /// Sending a script to a closed app would open it, so this does nothing then.
     func run(_ body: String, in bundleID: String) -> ScriptValue? {
-        guard Automation.isRunning(bundleID), resting[bundleID, default: .distantPast] < .now else { return nil }
+        guard Automation.isRunning(bundleID), resting[bundleID].map({ $0.until < .now }) ?? true else { return nil }
         let start = ContinuousClock.now
         let result = execute(
             """
@@ -77,9 +78,17 @@ actor ScriptRunner {
             end tell
             end timeout
             """)
-        if start.duration(to: .now) > .seconds(1.9) { resting[bundleID] = .now.addingTimeInterval(60) }
+        if start.duration(to: .now) > .seconds(1.9) {
+            let count = (resting[bundleID]?.count ?? 0) + 1
+            resting[bundleID] = (.now.addingTimeInterval(Self.rest(after: count)), count)
+        } else {
+            resting[bundleID] = nil
+        }
         return result
     }
+
+    /// 3, 12, 48, and then 60 seconds.
+    static func rest(after count: Int) -> TimeInterval { min(3 * pow(4, Double(min(count, 5) - 1)), 60) }
 
     func execute(_ source: String) -> ScriptValue? {
         guard let language = language ?? makeLanguage() else { return nil }

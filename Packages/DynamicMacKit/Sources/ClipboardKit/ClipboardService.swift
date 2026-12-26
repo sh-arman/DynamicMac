@@ -22,6 +22,9 @@ public final class ClipboardService {
     /// Grows with every change to the history, so views know when to load again.
     public private(set) var revision = 0
     public private(set) var problem: String?
+    /// The clip that was copied a moment ago, so that its place in the list can say so.
+    private(set) var copiedID: Int64?
+    @ObservationIgnored private var copiedTask: Task<Void, Never>?
 
     public let settings: ClipboardSettings
     public let store: ClipStore
@@ -32,7 +35,6 @@ public final class ClipboardService {
     @ObservationIgnored private let pasteboard: NSPasteboard
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var lastCount = 0
-    @ObservationIgnored private var lastChange = ContinuousClock.now
     @ObservationIgnored private var lastPurge = Date.distantPast
     @ObservationIgnored private var frontAppObserver: (any NSObjectProtocol)?
     /// The bundle identifier of the app in front.
@@ -137,7 +139,6 @@ public final class ClipboardService {
         let count = pasteboard.changeCount
         if count != lastCount {
             lastCount = count
-            lastChange = .now
             let app = Self.frontmostApp
             if let app { recentApps.insert(app.bundleID) }
             // The user may have switched apps since the copy, so an ignored app in between counts too.
@@ -145,14 +146,14 @@ public final class ClipboardService {
             frontApp = app?.bundleID
         }
         recentApps = Set([frontApp].compactMap(\.self))
-        return Self.pause(after: lastChange.duration(to: .now), at: pace)
+        return Self.pause(withoutInput: PowerSource.secondsWithoutInput, at: pace)
     }
 
-    /// Copies often come in groups, so right after one the next check comes sooner.
-    static func pause(after quiet: Duration, at pace: Pace) -> Duration {
-        if pace == .saving { return .seconds(1.5) }
-        return quiet < .seconds(60)
-            ? .milliseconds(300) : pace == .full && quiet < .seconds(120) ? .milliseconds(700) : .seconds(1)
+    /// Nobody copies without the keyboard or the pointer, so the checks come quickly only while someone uses them.
+    static func pause(withoutInput seconds: Double, at pace: Pace) -> Duration {
+        seconds < 5
+            ? pace == .saving ? .milliseconds(600) : .milliseconds(250)
+            : pace == .saving ? .milliseconds(1500) : .seconds(1)
     }
 
     private func capture(from app: SourceApp?, isManual: Bool) {
@@ -252,8 +253,8 @@ public final class ClipboardService {
                 onMessage("This item is no longer available", "exclamationmark.circle")
                 return false
             }
+            showCopied(clip.id)
             try await store.touch(clip.id)
-            await reload()
             return true
         } catch {
             report(error, "Could not copy this item.")
@@ -261,12 +262,25 @@ public final class ClipboardService {
         }
     }
 
+    /// The clip moves to the front of the list only after its place has said that it was copied.
+    private func showCopied(_ id: Int64) {
+        copiedTask?.cancel()
+        copiedID = id
+        copiedTask = Task {
+            try? await Task.sleep(for: .milliseconds(1100))
+            guard !Task.isCancelled else { return }
+            copiedID = nil
+            await reload()
+        }
+    }
+
     /// Copies, then presses Command-V in the front app when the user turned that on and allowed it.
-    public func use(_ clip: Clip, plainText: Bool = false) async {
+    /// - Parameter isInSight: The list shows by itself that the clip was copied.
+    public func use(_ clip: Clip, plainText: Bool = false, isInSight: Bool = false) async {
         guard await copy(clip, plainText: plainText) else { return }
         // In front of itself the app has nowhere to paste.
         guard settings.pastesDirectly, keyPoster.isAllowed, !NSApplication.shared.isActive else {
-            onMessage("Copied", "checkmark.circle.fill")
+            if !isInSight { onMessage("Copied", "checkmark.circle.fill") }
             return
         }
         // Lets the front app get the keyboard back first.
