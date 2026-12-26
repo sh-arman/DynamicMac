@@ -205,14 +205,17 @@ private struct CopiedMark: ViewModifier {
             .opacity(isCopied ? 0.35 : 1)
             .overlay {
                 if isCopied {
-                    Label("Copied", systemImage: "checkmark.circle.fill")
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(.green)
-                        .padding(.horizontal, Spacing.medium)
-                        .padding(.vertical, Spacing.snug)
-                        .background(.background, in: .capsule)
-                        .transition(look.motion == .off ? .identity : .scale(scale: 0.5).combined(with: .opacity))
-                        .onAppear { AccessibilityNotification.Announcement("Copied").post() }
+                    Label {
+                        Text("Copied")
+                    } icon: {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    }
+                    .font(.callout.weight(.semibold))
+                    .padding(.horizontal, Spacing.medium)
+                    .padding(.vertical, Spacing.snug)
+                    .background(.background, in: .capsule)
+                    .transition(look.motion == .off ? .identity : .scale(scale: 0.5).combined(with: .opacity))
+                    .onAppear { AccessibilityNotification.Announcement("Copied").post() }
                 }
             }
             .animation(look.motion == .off ? nil : .spring(duration: 0.3, bounce: 0.4), value: isCopied)

@@ -132,7 +132,7 @@ private struct MacAccountSteps: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(Spacing.large)
-        .frame(width: 400)
+        .frame(width: 440)
     }
 
     private var finish: String { app.isConnected ? "Done" : "Connect \(app.name)" }
