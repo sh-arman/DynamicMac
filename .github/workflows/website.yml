@@ -15,6 +15,12 @@ on:
     paths: *paths
   release:
     types: [published, edited, deleted]
+  # While the Pages source is a branch, every push also publishes the plain pages of docs. This puts the site back on top.
+  # With GitHub Actions as the source that build no longer runs, and neither does this.
+  workflow_run:
+    workflows: [pages build and deployment]
+    types: [completed]
+    branches: [arman-main]
   schedule:
     - cron: '17 6 * * *'
   workflow_dispatch:

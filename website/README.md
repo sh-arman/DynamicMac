@@ -28,7 +28,7 @@ Betas and drafts are never offered. If GitHub cannot be reached, the build uses 
 
 ## Online
 
-The site is at <https://sh-arman.github.io/DynamicMac/>, on GitHub Pages. In the repository, Settings, Pages, Source must stay **GitHub Actions**. With a branch as the source, every push would bring back the plain pages of `docs/`. No secrets are needed.
+The site is at <https://sh-arman.github.io/DynamicMac/>, on GitHub Pages. In the repository, Settings, Pages, Source should be **GitHub Actions**. With a branch as the source, every push also publishes the plain pages of `docs/`, and the workflow then publishes the site again, so the old pages can show for about a minute. No secrets are needed.
 
 Every change on `arman-main`, every release and a run each day update it, with the workflow [Website](https://github.com/sh-arman/DynamicMac/actions/workflows/website.yml). GitHub pauses daily runs after 60 days without a commit.
 
