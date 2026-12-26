@@ -903,6 +903,11 @@ struct AppShellTests {
         await new.keep(account)
         #expect(try await new.ask(account) { $1.access } == "b")
         #expect(await vault.keys == ["\(account.id) new": "r1"])
+        // Without the own key, that of the earlier version is left alone, because macOS would ask.
+        #expect(await vault.remove("\(account.id) new"))
+        await vault.put("r1", as: account.id)
+        let again = OnlineAccounts(defaults: defaults, vault: vault, owner: "new") { _ in (Data(), 0) }
+        await #expect(throws: OnlineError.signedOut) { try await again.ask(account) { $1.access } }
         #expect(await new.signOutOfAll())
         #expect(await vault.keys.isEmpty)
     }

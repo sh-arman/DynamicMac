@@ -129,7 +129,8 @@ public final class OnlineAccounts {
 
     private func key(of account: OnlineAccount) async -> String? {
         if let owner = saved.owners[account.id], let key = await vault.read(name(of: account, by: owner)) { return key }
-        return await vault.read(account.id)
+        // The plain name is always from an earlier build, so reading it makes macOS ask.
+        return isReadable(account) ? nil : await vault.read(account.id)
     }
 
     private func save(_ key: String, for account: OnlineAccount) async -> Bool {
