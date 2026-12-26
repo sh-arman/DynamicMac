@@ -20,7 +20,8 @@ cp "Release/How to open.txt" "$disk/"
 cp Release/dmg-layout "$disk/.DS_Store"
 
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
-dmg=$build/DynamicMac-$version.dmg
+# The same name in every release, so releases/latest/download/DynamicMac.dmg is always the newest.
+dmg=$build/DynamicMac.dmg
 hdiutil create -quiet -volname "DynamicMac $version" -srcfolder "$disk" -fs HFS+ -format ULFO "$dmg"
 codesign --sign "$identity" --identifier io.github.sh-arman.DynamicMac.dmg "$dmg"
 
@@ -32,5 +33,5 @@ trap 'hdiutil detach -quiet "$mount"' EXIT
 codesign --verify --deep --strict "$mount/DynamicMac.app"
 for arch in arm64 x86_64; do lipo "$mount/DynamicMac.app/Contents/MacOS/DynamicMac" -verify_arch $arch; done
 [ "$(readlink "$mount/Applications")" = /Applications ]
-(cd "$build" && shasum -a 256 "DynamicMac-$version.dmg" | tee "DynamicMac-$version.dmg.sha256")
+(cd "$build" && shasum -a 256 DynamicMac.dmg | tee DynamicMac.dmg.sha256)
 du -h "$dmg"

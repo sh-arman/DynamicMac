@@ -17,7 +17,7 @@ The steps follow Apple's page [Open a Mac app from an unknown developer](https:/
 The release page lists a SHA-256 checksum. This prints the one of your file, and both must be the same:
 
 ```sh
-shasum -a 256 ~/Downloads/DynamicMac-*.dmg
+shasum -a 256 ~/Downloads/DynamicMac*.dmg
 ```
 
 ## Update
