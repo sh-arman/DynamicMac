@@ -2,13 +2,21 @@
 
 You need macOS 14 or later, on Apple silicon or Intel.
 
-DynamicMac is free and has no paid Apple developer account, so Apple has not checked it. macOS says so the first time you open it. This is what you do once:
-
 1. Open the DMG and drag DynamicMac to the Applications folder. Then eject the DMG.
-2. Open DynamicMac. macOS says that it could not check the app. Press **Done**, not the blue **Move to Trash**, which removes the app.
-3. Open System Settings, then Privacy & Security, and scroll down to Security.
-4. Press Open Anyway next to DynamicMac. The button is there for about an hour after you tried to open the app.
-5. Confirm with your password or Touch ID, and press Open Anyway once more.
+2. Or use [Homebrew](https://brew.sh), and press y when it asks whether to trust this app:
+   `brew install --cask sh-arman/dynamicmac/dynamicmac`
+
+## Open it the first time
+
+<img src="images/first-open.webp" width="220" alt="The warning of macOS: DynamicMac.app Not Opened, with the buttons Move to Trash and Done">
+
+macOS shows "DynamicMac.app Not Opened" and says that Apple could not verify it. This does not mean that malware was found. DynamicMac is free and open source, and Apple checks only apps from paid developer accounts.
+
+1. Open DynamicMac. In the warning, press **Done**. Do not press **Move to Trash**, because that removes the app.
+2. Open **System Settings > Privacy & Security** and scroll down to **Security**.
+3. Next to DynamicMac, press **Open Anyway** and confirm with your Mac password or Touch ID.
+
+You do this once. The button is there for about an hour after you tried to open the app. If you don't see it, open the app again and go back to that page.
 
 The steps follow Apple's page [Open a Mac app from an unknown developer](https://support.apple.com/guide/mac-help/mh40616/mac). Do this only with a copy from the official page of DynamicMac. If you want to be sure, build the app yourself, as [CONTRIBUTING.md](../CONTRIBUTING.md) shows.
 
@@ -22,7 +30,9 @@ shasum -a 256 ~/Downloads/DynamicMac*.dmg
 
 ## Update
 
-Quit DynamicMac, then replace the app in Applications with the new one. Your data stays. macOS may ask you to press Open Anyway again.
+Quit DynamicMac, then replace the app in Applications with the new one. macOS may ask you to press Open Anyway again.
+
+With Homebrew, use `brew upgrade --cask dynamicmac`. It normally keeps your Open Anyway. Your data stays either way.
 
 ## Remove
 
@@ -36,6 +46,7 @@ Quit DynamicMac, then replace the app in Applications with the new one. Your dat
 | What you see | What to do |
 | --- | --- |
 | No Open Anyway button | Open the app once more, then look again within the hour |
+| The app is gone after the warning | Move to Trash was pressed. Put it back from the Trash, or install it again: `brew reinstall --cask dynamicmac` |
 | "DynamicMac is already running" | Another copy is open. Quit it from its icon in the menu bar |
 | No icon in the menu bar or the Dock | Open DynamicMac from Applications again. Its window opens |
 | Pasting right away does nothing | Allow DynamicMac in System Settings, Privacy & Security, Accessibility. If it is already on after an update, turn it off and on |

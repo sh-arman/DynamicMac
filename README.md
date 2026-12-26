@@ -13,15 +13,23 @@ A native macOS app that turns the top of your screen into a small workspace. Eve
 
 **[Download DynamicMac 1.1.1 for macOS](https://github.com/sh-arman/DynamicMac/releases/download/v1.1.1/DynamicMac-1.1.1.dmg)** (7 MB, free, macOS 14 or later)
 
-1. Open the file and drag DynamicMac to Applications.
-2. Open DynamicMac. macOS says that it could not check the app, because it is free and not notarized by Apple. Press **Done**, not the blue Move to Trash, which removes the app.
-3. In System Settings, Privacy & Security, scroll down and press **Open Anyway**. You do this once.
-
-Or with [Homebrew](https://brew.sh). It asks once whether to trust this app, so press y. Then follow steps 2 and 3:
+Open the file and drag DynamicMac to Applications. Or use [Homebrew](https://brew.sh), and press y when it asks whether to trust this app:
 
 ```sh
 brew install --cask sh-arman/dynamicmac/dynamicmac
 ```
+
+### Open it the first time
+
+<img src="docs/images/first-open.webp" width="200" align="right" alt="The warning of macOS: DynamicMac.app Not Opened, with the buttons Move to Trash and Done">
+
+macOS shows "DynamicMac.app Not Opened" and says that Apple could not verify it. This does not mean that malware was found. DynamicMac is free and open source, and Apple checks only apps from paid developer accounts.
+
+1. Open DynamicMac. In the warning, press **Done**. Do not press **Move to Trash**, because that removes the app.
+2. Open **System Settings > Privacy & Security** and scroll down to **Security**.
+3. Next to DynamicMac, press **Open Anyway** and confirm with your Mac password or Touch ID.
+
+You do this once. After an update from a new DMG, macOS may ask again. If you don't see Open Anyway, open the app again and go back to that page.
 
 [The install guide](docs/INSTALL.md) has more: checking the file, updating, removing, and common problems.
 
