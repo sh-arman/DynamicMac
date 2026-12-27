@@ -1,7 +1,7 @@
 ---
 import { at } from '../lib/at';
 import { links, product } from '../config/product';
-import { downloadSize, latest, longDate, mainDownload } from '../config/releases';
+import { downloadSize, latest, longDate, mainDownload, totalDownloads } from '../config/releases';
 
 // Two buttons only when a release has a file for each kind of processor.
 const separate = latest.downloads.filter((file) => file.processor !== 'universal');
@@ -17,6 +17,7 @@ const facts = [
   ['Needs', product.minimumSystem],
   ['Processor', mainDownload.processor === 'universal' ? 'Apple silicon and Intel' : 'See the buttons'],
   ['Size', downloadSize],
+  ['Downloads', totalDownloads],
 ];
 ---
 

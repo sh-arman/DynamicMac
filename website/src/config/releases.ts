@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import saved from '../data/releases.json';
-import { changes, megabytes, type Release } from '../lib/releases.mjs';
+import { changes, downloadCount, megabytes, type Release } from '../lib/releases.mjs';
 
 export const releases = saved as Release[];
 export const latest = releases[0]!;
@@ -12,6 +12,7 @@ export const mainDownload =
   latest.downloads.find((file) => file.processor === 'apple') ??
   latest.downloads[0]!;
 export const downloadSize = megabytes(mainDownload.size);
+export const totalDownloads = downloadCount(releases).toLocaleString('en-US');
 
 const changelog = readFileSync(resolve('..', 'CHANGELOG.md'), 'utf8');
 /** From CHANGELOG.md, or from the text of the release when that has no entry. */

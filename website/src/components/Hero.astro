@@ -1,6 +1,6 @@
 ---
 import { product } from '../config/product';
-import { downloadSize, latest, mainDownload } from '../config/releases';
+import { downloadSize, latest, mainDownload, totalDownloads } from '../config/releases';
 import Clip from './Clip.astro';
 ---
 
@@ -21,7 +21,8 @@ import Clip from './Clip.astro';
       </a>
     </div>
     <p class="facts">
-      Free · Version {latest.version} · {downloadSize} · {product.minimumSystem} · Apple silicon and Intel
+      {totalDownloads} downloads · Free · Version {latest.version} · {downloadSize} · {product.minimumSystem}{' '}
+      · Apple silicon and Intel
     </p>
   </div>
   <div class="stage">

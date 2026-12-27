@@ -1,7 +1,7 @@
 // Reads GitHub's answer. Used by the script that fetches releases, the site and the tests.
 
 /**
- * @typedef {{ name: string, url: string, size: number, sha256: string | null, processor: 'universal' | 'apple' | 'intel' }} Download
+ * @typedef {{ name: string, url: string, size: number, sha256: string | null, processor: 'universal' | 'apple' | 'intel', count: number }} Download
  * @typedef {{ version: string, tag: string, date: string, page: string, downloads: Download[], notes: string[] }} Release
  * @typedef {{ title: string, items: string[] }} Section
  */
@@ -47,6 +47,7 @@ export function stableReleases(answer) {
           size: asset.size,
           sha256: asset.digest?.startsWith('sha256:') ? asset.digest.slice(7) : null,
           processor: processor(asset.name),
+          count: asset.download_count ?? 0,
         })),
       notes: notes(item.body ?? ''),
     }))
@@ -72,6 +73,10 @@ export function changes(text, version) {
       };
     });
 }
+
+/** How often the app was downloaded, all versions together. Checksum files don't count. @param {Release[]} releases */
+export const downloadCount = (releases) =>
+  releases.flatMap((release) => release.downloads).reduce((sum, file) => sum + file.count, 0);
 
 /** Decimal, as Finder counts. @param {number} bytes */
 export const megabytes = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`;

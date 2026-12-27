@@ -1,6 +1,6 @@
 name: Website
 
-# Builds the site and puts it on GitHub Pages. A new release or the daily run brings in the newest version and its checksum.
+# Builds the site and puts it on GitHub Pages. A new release or the timed run brings in the newest version, its checksum and the download count.
 on:
   push:
     branches: [arman-main]
@@ -22,7 +22,7 @@ on:
     types: [completed]
     branches: [arman-main]
   schedule:
-    - cron: '17 6 * * *'
+    - cron: '17 */3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -62,7 +62,7 @@ jobs:
           cache: npm
           cache-dependency-path: website/package-lock.json
       - run: npm ci
-      - name: Read the releases and check every download
+      - name: Read the releases and the download count
         run: npm run releases
         env:
           GITHUB_TOKEN: ${{ github.token }}

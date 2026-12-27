@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { changes, megabytes, notes, processor, stableReleases } from '../src/lib/releases.mjs';
+import { changes, downloadCount, megabytes, notes, processor, stableReleases } from '../src/lib/releases.mjs';
 
 const release = (tag, extra = {}) => ({
   tag_name: tag,
@@ -59,3 +59,12 @@ test('changes finds one version and not another that starts the same', () => {
 });
 
 test('sizes are decimal', () => assert.equal(megabytes(7_421_552), '7.4 MB'));
+
+test('the download count adds the DMGs of all versions, without checksums', () => {
+  const asset = (name, download_count) => ({ name, download_count, state: 'uploaded', size: 1 });
+  const found = stableReleases([
+    release('v1.0.0', { assets: [asset('App.dmg', 5), asset('App.dmg.sha256', 100)] }),
+    release('v1.1.0', { assets: [asset('App.dmg', 7)] }),
+  ]);
+  assert.equal(downloadCount(found), 12);
+});

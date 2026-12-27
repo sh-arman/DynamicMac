@@ -5,7 +5,7 @@
 A native macOS app that turns the top of your screen into a small workspace. Everything stays on your Mac.
 
 [![Version](https://img.shields.io/github/v/release/sh-arman/DynamicMac?label=version)](https://github.com/sh-arman/DynamicMac/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/sh-arman/DynamicMac/total)](https://github.com/sh-arman/DynamicMac/releases)
+[![Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fsh-arman.github.io%2FDynamicMac%2Fdownloads.json)](https://github.com/sh-arman/DynamicMac/releases)
 
 ![The open island with calendar, mail and system](docs/images/island.webp)
 
