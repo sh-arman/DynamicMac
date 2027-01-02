@@ -1,6 +1,6 @@
 /**
  * Everything the site says about the creator. Edit it here and nowhere else.
- * The facts come from "About me" in the README and from https://sh-arman.github.io/website/.
+ * The facts come from "About me" in the README and from https://sh-arman.github.io/.
  */
 export const creator = {
   name: 'Shajedul Hasan Arman',
@@ -18,10 +18,10 @@ export const creator = {
   ],
   /** Shown in this order. Add or remove lines freely. */
   links: [
-    { name: 'Website', url: 'https://sh-arman.github.io/website/' },
+    { name: 'Website', url: 'https://sh-arman.github.io/' },
     { name: 'LinkedIn', url: 'https://www.linkedin.com/in/armanhasan98/' },
     { name: 'GitHub', url: 'https://github.com/sh-arman' },
-    { name: 'Google Scholar', url: 'https://scholar.google.com/citations?user=X2wj0XcAAAAJ&hl=en' },
+    { name: 'Google Scholar', url: 'https://scholar.google.com/citations?user=HgD7uIAAAAAJ&hl=en' },
     { name: 'ResearchGate', url: 'https://www.researchgate.net/profile/Shajedul-Arman/research' },
   ],
   /** Shown in the footer when it is set, for example 'hello@example.com'. */

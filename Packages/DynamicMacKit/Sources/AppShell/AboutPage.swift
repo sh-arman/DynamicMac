@@ -15,7 +15,8 @@ private enum Creator {
     static let emails = ["armanhassan504@gmail.com", "arman98.uap@gmail.com"]
     static let links: [(title: String, symbol: String, address: String)] = [
         ("LinkedIn", "person.crop.square", "https://www.linkedin.com/in/armanhasan98/"),
-        ("Website", "globe", "https://sh-arman.github.io/website/"),
+        ("Website", "globe", "https://sh-arman.github.io/"),
+        ("Google Scholar", "graduationcap", "https://scholar.google.com/citations?user=HgD7uIAAAAAJ&hl=en"),
         ("GitHub", "chevron.left.forwardslash.chevron.right", "https://github.com/sh-arman"),
     ]
 }

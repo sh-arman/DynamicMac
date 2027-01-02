@@ -111,6 +111,6 @@ The full list, with the reasons, is in [LIMITS.md](docs/LIMITS.md).
 
 I'm Shajedul Hasan Arman, a Computer Science PhD student at the University of Central Florida (UCF) and an AI and machine learning researcher. I made DynamicMac as an open-source project.
 
-[Website](https://sh-arman.github.io/website/) · [LinkedIn](https://www.linkedin.com/in/armanhasan98/) · [GitHub](https://github.com/sh-arman) · [Email](mailto:armanhassan504@gmail.com)
+[Website](https://sh-arman.github.io/) · [Google Scholar](https://scholar.google.com/citations?user=HgD7uIAAAAAJ&hl=en) · [LinkedIn](https://www.linkedin.com/in/armanhasan98/) · [GitHub](https://github.com/sh-arman) · [Email](mailto:armanhassan504@gmail.com)
 
 DynamicMac is free under the [MIT license](LICENSE).
