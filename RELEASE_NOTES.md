@@ -1,8 +1,13 @@
-# DynamicMac 1.2.1
+# DynamicMac 1.2.0
 
-- **About:** the new address of the creator's website, and a link to Google Scholar. Nothing else in the app has changed since 1.2.0.
+- **Nothing connects by itself.** Calendar, Mail, music and YouTube each wait for your click, also when macOS still remembers the permission from an earlier copy.
+- **Connected Accounts:** one page with every account and app, its state and a Disconnect button. After Gmail, it says whether Google confirmed the end of the access.
+- **Reset or uninstall:** Settings, Advanced has Reset Settings, Reset Everything and Uninstall DynamicMac, and a check-up.
+- **Installed again?** DynamicMac asks whether to continue with your earlier data or to start fresh.
 
-Your data and connections stay. If you use the Gmail sign-in of the app, it asks once whether to keep it. Keep needs the password of your Mac, Sign In Again does not. When you update from 1.1.2 or before, DynamicMac also asks once about your earlier data. Continue with My Data keeps everything.
+After this update DynamicMac asks that question once. Continue with My Data keeps everything. It also asks once whether to keep your Gmail sign-in. Keep needs the password of your Mac, Sign In Again does not.
+
+macOS keeps the permissions you gave, also after an uninstall. You can turn them off in System Settings, Privacy & Security.
 
 ## Install
 

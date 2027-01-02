@@ -1,10 +1,5 @@
 # Changelog
 
-## 1.2.1 (not released yet)
-
-### Changed
-- The About page has the new address of the creator's website and a link to Google Scholar.
-
 ## 1.2.0 (26 December 2026)
 
 ### Added
